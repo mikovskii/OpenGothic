@@ -4199,6 +4199,15 @@ void Npc::setPerceptionDisable(PercType t) {
 void Npc::startDialog(Npc& pl) {
   if(pl.isDown() || pl.isInAir() || isPlayer())
     return;
+  auto& vm = owner.script().getVm();
+  auto flag = [&](const char* name) {
+    auto sym = vm.find_symbol_by_name(name);
+    return sym && sym->type()==zenkit::DaedalusDataType::INT ? sym->get_int() : -1;
+    };
+  Log::i("[Talk] npc=",hnpc->symbol_index()," perception=",hasPerc(PERC_ASSESSTALK),
+         " starting=",!aiState.started && aiState.funcIni.isValid(),
+         " faded=",flag("SCREENFADED")," fade=",flag("FADESCREENSTATE"),
+         " blocked=",flag("FMQ001_BLOCKDIALOGUE"));
   if(perceptionProcess(pl,nullptr,0,PERC_ASSESSTALK))
     setOther(&pl);
   }

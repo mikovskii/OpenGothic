@@ -1170,6 +1170,7 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
     }
 
   if(fn==ZS_Talk){
+    Log::i("[Talk] ZS_TALK player=",oth && oth->isPlayer());
     if(oth==nullptr || !oth->isPlayer()) {
       Log::e("unxepected perc acton");
       return 0;
@@ -3013,6 +3014,7 @@ int GameScript::npc_getactivespelllevel(std::shared_ptr<zenkit::INpc> npcRef) {
 void GameScript::ai_processinfos(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   auto pl  = owner.player();
+  Log::i("[Talk] AI_ProcessInfos npc=",npc!=nullptr," player=",pl!=nullptr);
   if(pl!=nullptr && npc!=nullptr) {
     aiOutOrderId=0;
     npc->aiPush(AiQueue::aiProcessInfo(*pl));

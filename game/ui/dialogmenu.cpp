@@ -390,6 +390,7 @@ bool DialogMenu::hasContent() const {
 
 bool DialogMenu::onStart(Npc &p, Npc &ot) {
   choice         = ot.dialogChoices(p,except,state==State::PreStart);
+  Log::i("[Talk] choices=",choice.size()," initial=",state==State::PreStart);
   state          = State::Active;
   depth          = 0;
   curentIsPl     = true;

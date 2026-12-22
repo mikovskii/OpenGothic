@@ -1,6 +1,7 @@
 #include "playercontrol.h"
 
 #include <cmath>
+#include <Tempest/Log>
 
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
@@ -168,6 +169,12 @@ void PlayerControl::onKeyPressed(KeyCodec::Action a, Tempest::KeyEvent::KeyType 
     }
 
   if(a==KeyCodec::ActionGeneric) {
+    if(pl && ws==WeaponState::NoWeapon && !pl->interactive() && !dlg.isActive()) {
+      pendingTalk = currentFocus.npc!=nullptr && currentFocus.interactive==nullptr;
+      Tempest::Log::i("[Talk] action npc=",currentFocus.npc!=nullptr,
+                      " interactive=",currentFocus.interactive!=nullptr," busy=",pl->isAiBusy(),
+                      " body=",int(pl->bodyStateMasked()));
+      }
     FocusAction fk = ActGeneric;
     if(this->wantsToMoveForward())
       fk = ActMove;
@@ -270,9 +277,23 @@ void PlayerControl::drawVobRay(DbgPainter& p) const {
   }
 
 void PlayerControl::tickFocus() {
+  auto previous = currentFocus.npc;
   currentFocus = findFocus(&currentFocus);
   setTarget(currentFocus.npc);
 
+  // Both edges of a short click can arrive before the next simulation tick.
+  const bool tap = pendingTalk && !ctrl[Action::ActionGeneric];
+  pendingTalk = false;
+  if(tap) {
+    auto world = Gothic::inst().world();
+    if(world && !world->isCutsceneLock() && !dlg.isActive() && previous &&
+       previous==currentFocus.npc && !currentFocus.interactive && !previous->isDown()) {
+      Tempest::Log::i("[Talk] short click");
+      if(interact(*previous))
+        clearInput();
+      }
+    return;
+    }
   if(!ctrl[Action::ActionGeneric])
     return;
 
@@ -293,6 +314,7 @@ void PlayerControl::tickFocus() {
   }
 
 void PlayerControl::clearFocus() {
+  pendingTalk = false;
   currentFocus = Focus();
   }
 
@@ -437,6 +459,7 @@ bool PlayerControl::canInteract() const {
   }
 
 void PlayerControl::clearInput() {
+  pendingTalk = false;
   movement.reset();
   std::memset(ctrl, 0,sizeof(ctrl));
   std::memset(actrl,0,sizeof(actrl));

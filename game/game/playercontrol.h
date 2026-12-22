@@ -143,6 +143,7 @@ class PlayerControl final {
 
     bool           cacheFocus=false;
     Focus          currentFocus;
+    bool           pendingTalk = false;
     float          rotMouse=0;
     float          rotMouseY=0;
     bool           casting = false;
