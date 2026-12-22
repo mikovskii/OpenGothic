@@ -15,6 +15,7 @@
 #include "world/waypath.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 
 #include <zenkit/addon/daedalus.hh>
@@ -166,6 +167,8 @@ class Npc final {
     void       setStateItem  (MeshObjects::Mesh&& itm, std::string_view slot);
     void       setAmmoItem   (MeshObjects::Mesh&& itm, std::string_view slot);
     void       clearSlotItem (std::string_view slot);
+    bool       putScriptSlot(MeshObjects::Mesh&& mesh, std::string_view slot, int id);
+    bool       removeScriptSlot(std::string_view slot, int id);
     void       setPhysic     (DynamicWorld::NpcItem&& item);
     void       setFatness    (float f);
     void       setScale      (float x,float y,float z);
@@ -557,6 +560,7 @@ class Npc final {
     int32_t                        bdColor = 0;
     float                          bdFatness = 0;
     MdlVisual                      visual;
+    std::map<std::string,int,std::less<>> scriptSlots;
 
     // visual props (cache)
     uint8_t                        durtyTranform=0;

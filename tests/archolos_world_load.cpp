@@ -6,6 +6,7 @@
 #include <bit>
 #include <zenkit/DaedalusVm.hh>
 #include "game/compatibility/waynet32.h"
+#include "game/compatibility/scriptvob.h"
 
 using namespace Compatibility;
 
@@ -32,7 +33,47 @@ struct Instance : zenkit::DaedalusTransientInstance {
   float get_float(const Symbol&,uint16_t) const override { std::abort(); }
   };
 
-static void checkWayNet(zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, const zenkit::WayNet& source) {
+static void checkVobs(zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, zenkit::Vfs& vfs) {
+  assert(ScriptVob::supported(vm));
+  auto& root = mem.deref<oWorld>(world)->GLOBALVOBTREE_FIRSTCHILD;
+  auto a = ScriptVob::insert(mem,world,1,2,3);
+  auto b = ScriptVob::insert(mem,world,4,5,6);
+  auto c = ScriptVob::insert(mem,world,7,8,9);
+  assert(!ScriptVob::erase(mem,world+4,c));
+  assert(ScriptVob::erase(mem,world,b) && !ScriptVob::erase(mem,world,b));
+  assert(ScriptVob::erase(mem,world,c));
+  assert(ScriptVob::fromNode(mem,world,root)->node.data==a);
+  assert(ScriptVob::erase(mem,world,a) && root==0);
+  auto actor = vm.allocate_instance<zenkit::INpc>("NONE_1_JORN");
+  int amount = 0, calls = 0;
+  vm.register_external("NPC_HASITEMS",[&](std::shared_ptr<zenkit::INpc>,int32_t) { return amount; });
+  vm.register_external("INTTOSTRING",[](int32_t n) { return std::to_string(n); });
+  vm.register_external("CONCATSTRINGS",[](std::string_view l,std::string_view r) { return std::string(l)+std::string(r); });
+  auto insert = [&](std::string_view visual,std::string_view wp) {
+    assert(!wp.empty() && root==0);
+    assert(vfs.find(std::string(visual.substr(0,visual.rfind('.')))+".MRM"));
+    return int32_t(ScriptVob::insert(mem,world,1,2,3));
+    };
+  auto attach = [&](std::shared_ptr<zenkit::INpc> npc,std::string_view slot,int32_t id,int32_t slotId) {
+    assert(npc==actor && slotId==21 && (slot=="ZS_BOW" || slot=="ZS_CROSSBOW"));
+    assert(mem.readInt(root+16)==id && uint32_t(mem.readInt(id+184))==world);
+    ++calls;
+    return id;
+    };
+  auto release = [&](int32_t id) { assert(ScriptVob::erase(mem,world,id)); };
+  auto remove = [](std::shared_ptr<zenkit::INpc>,std::string_view,int32_t,int32_t) -> int32_t { std::abort(); };
+  ScriptVob::bind(vm,insert,release,attach,remove);
+  for(amount=0;amount<=11;++amount) {
+    for(auto fn:{"REFRESHBOWQUIVERMODEL","REFRESHCBOWQUIVERMODEL","REFRESHGOBBOQUIVERMODEL"}) {
+      vm.call_function(fn,actor);
+      assert(root==0);
+      }
+    }
+  assert(calls==36);
+  std::cout << "36 temporary quiver insert/attach/delete calls passed" << std::endl;
+  }
+
+static void checkWayNet(zenkit::Vfs& vfs, zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, const zenkit::WayNet& source) {
   std::vector<WayPoint> points;
   for(auto& wp:source.points)
     points.emplace_back(*wp);
@@ -59,15 +100,18 @@ static void checkWayNet(zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, cons
   assert(node==0);
   assert(WayNet32::bind(mem,world,base,points)==base);
   std::cout << "WayNet points=" << points.size() << " first=" << (points.empty() ? "" : points.front().name) << std::endl;
+  if(points.size()>10000)
+    checkVobs(vm,mem,world,vfs);
   mem.free(base);
   }
 
 int main(int argc, char** argv) {
-  if(argc<4)
+  if(argc<5)
     return 2;
   zenkit::Vfs vfs;
   vfs.mount_disk(argv[1]);
   vfs.mount_disk(argv[2]);
+  vfs.mount_disk(argv[3]);
   zenkit::DaedalusScript script;
   script.load(vfs.find("GOTHIC.DAT")->open_read().get());
   assert(WayNet32::supported(script));
@@ -75,6 +119,7 @@ int main(int argc, char** argv) {
   Mem32 mem;
   auto worldPtr = mem.alloc(sizeof(oWorld));
   zenkit::IItem::register_(script);
+  zenkit::INpc::register_(script);
   zenkit::DaedalusVm vm(std::move(script));
   auto instance = [&](int32_t ptr) -> std::shared_ptr<zenkit::DaedalusInstance> {
     return std::make_shared<Instance>(mem,uint32_t(ptr));
@@ -98,7 +143,7 @@ int main(int argc, char** argv) {
     assert(WayNet32::firstPosition(mem,net,count)==Tempest::Vec3(123.f,-4.f,17.f));
     ++inserts;
     });
-  for(int i=3;i<argc;++i) {
+  for(int i=4;i<argc;++i) {
     auto entry = vfs.find(argv[i]);
     if(!entry)
       return 3;
@@ -111,7 +156,7 @@ int main(int argc, char** argv) {
     if(mesh.materials.empty() || mesh.vertices.empty() || !world.way_net)
       return 4;
     count = world.way_net->points.size();
-    checkWayNet(vm,mem,worldPtr,*world.way_net);
-    assert(inserts==unsigned(i-2));
+    checkWayNet(vfs,vm,mem,worldPtr,*world.way_net);
+    assert(inserts==unsigned(i-3));
     }
   }

@@ -50,7 +50,7 @@ class MdlVisual final {
     void                           setRangedWeapon(MeshObjects::Mesh&& bow);
     void                           setShield     (MeshObjects::Mesh&& shield);
     void                           setAmmoItem   (MeshObjects::Mesh&& ammo, std::string_view bone);
-    void                           setSlotItem   (MeshObjects::Mesh&& itm,  std::string_view bone);
+    bool                           setSlotItem   (MeshObjects::Mesh&& itm,  std::string_view bone);
     void                           setStateItem  (MeshObjects::Mesh&& itm,  std::string_view bone);
     void                           clearSlotItem (std::string_view bone);
     bool                           setFightMode  (zenkit::MdsFightMode mode);

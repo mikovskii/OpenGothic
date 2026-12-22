@@ -1,5 +1,6 @@
 #include "directmemory.h"
 #include "waynet32.h"
+#include "scriptvob.h"
 #include "archolosmedia.h"
 
 #include <zenkit/DaedalusScript.hh>
@@ -424,6 +425,13 @@ bool DirectMemory::itemPosition(std::string_view name, Tempest::Vec3& pos) {
   }
 
 void DirectMemory::resetWorldReferences() {
+  const auto world = memGame._ZCSESSION_WORLD;
+  auto root = mem32.deref<oWorld>(world);
+  while(root && root->GLOBALVOBTREE_FIRSTCHILD!=0) {
+    auto node = ptr32_t(root->GLOBALVOBTREE_FIRSTCHILD);
+    if(!ScriptVob::erase(mem32,world,node-uint32_t(offsetof(ScriptVob::Object,node))))
+      break; // Other owners may also expose nodes in the virtual tree.
+    }
   if(wayNetAddress && mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag)) {
     mem32.deref<oWorld>(memGame._ZCSESSION_WORLD)->WAYNET = 0;
     for(uint32_t i=0;i<vm.symbols().size();++i) {
@@ -3375,6 +3383,66 @@ Npc& DirectMemory::dialogSpeaker(Npc& npc) {
   }
 
 void DirectMemory::setupWorldFunctions() {
+  if(vm.find_symbol_by_name("MEM_INSERTVOB") && vm.find_symbol_by_name("OCNPC_PUTINSLOT") &&
+     ScriptVob::supported(vm)) {
+    // The Windows helper borrows a player NPC to make Wld_InsertObject use
+    // the right world. The native session already owns that world.
+    auto insert = [this](std::string_view visual,std::string_view waypoint) -> int32_t {
+      auto& world = gameScript.world();
+      auto wp = world.findPoint(waypoint,false);
+      if(!wp || visual.empty()) {
+        Log::e("[ScriptVob] invalid spawn visual=",visual," wp=",waypoint);
+        return 0;
+        }
+      auto view = world.addView(visual);
+      if(view.isEmpty()) {
+        Log::e("[ScriptVob] missing visual=",visual);
+        return 0;
+        }
+      auto pos = wp->position();
+      itemPosition(waypoint,pos);
+      Matrix4x4 mat;
+      mat.identity();
+      mat.translate(pos.x,pos.y,pos.z);
+      view.setObjMatrix(mat);
+      auto ptr = ScriptVob::insert(mem32,memGame._ZCSESSION_WORLD,pos.x,pos.y,pos.z);
+      world.addScriptView(ptr,std::move(view));
+      Log::i("[ScriptVob] inserted ptr=",ptr," visual=",visual," wp=",waypoint);
+      return int32_t(ptr);
+      };
+    auto release = [this](int32_t id) {
+      if(!ScriptVob::erase(mem32,memGame._ZCSESSION_WORLD,ptr32_t(id))) {
+        Log::e("[ScriptVob] unsupported deletion ptr=",id);
+        return;
+        }
+      gameScript.world().removeScriptView(ptr32_t(id));
+      Log::i("[ScriptVob] deleted ptr=",id);
+      };
+    auto attach = [this](std::shared_ptr<zenkit::INpc> actor,std::string_view slot,
+                         int32_t id,int32_t slotId) -> int32_t {
+      auto& world = gameScript.world();
+      auto mesh = world.scriptView(ptr32_t(id));
+      if(!mesh || !actor || !isLiveNpc(actor) || !ScriptVob::lookup(mem32,memGame._ZCSESSION_WORLD,ptr32_t(id))) {
+        Log::e("[ScriptVob] unsupported slot source ptr=",id," slot=",slot);
+        return 0;
+        }
+      auto npc = static_cast<Npc*>(actor->user_ptr);
+      if(!npc->putScriptSlot(std::move(*mesh),slot,slotId)) {
+        Log::e("[ScriptVob] failed attachment npc=",actor->symbol_index()," slot=",slot);
+        return 0;
+        }
+      world.removeScriptView(ptr32_t(id));
+      Log::i("[ScriptVob] attached ptr=",id," npc=",actor->symbol_index()," slot=",slot);
+      return id;
+      };
+    auto remove = [this](std::shared_ptr<zenkit::INpc> actor,std::string_view slot,
+                         int32_t,int32_t slotId) -> int32_t {
+      if(!actor || !isLiveNpc(actor))
+        return 0;
+      return static_cast<Npc*>(actor->user_ptr)->removeScriptSlot(slot,slotId) ? 1 : 0;
+      };
+    ScriptVob::bind(vm,insert,release,attach,remove);
+    }
   // The script adds extra time through an unsupported 32-bit world timer.
   if(vm.find_symbol_by_name("SCALETIME"))
     vm.override_function("SCALETIME", [this](int percent) {

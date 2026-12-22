@@ -944,6 +944,7 @@ void Npc::setMagicWeapon(Effect&& s) {
   }
 
 void Npc::setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot) {
+  scriptSlots.erase(std::string(slot));
   visual.setSlotItem(std::move(itm),slot);
   }
 
@@ -956,7 +957,25 @@ void Npc::setAmmoItem(MeshObjects::Mesh&& itm, std::string_view slot) {
   }
 
 void Npc::clearSlotItem(std::string_view slot) {
+  scriptSlots.erase(std::string(slot));
   visual.clearSlotItem(slot);
+  }
+
+bool Npc::putScriptSlot(MeshObjects::Mesh&& mesh, std::string_view slot, int id) {
+  if(mesh.isEmpty() || !visual.setSlotItem(std::move(mesh),slot))
+    return false;
+  scriptSlots[std::string(slot)] = id;
+  return true;
+  }
+
+bool Npc::removeScriptSlot(std::string_view slot, int id) {
+  auto it = scriptSlots.find(slot);
+  auto sk = visual.visualSkeleton();
+  if(it==scriptSlots.end() || it->second!=id || !sk || sk->findNode(slot)==size_t(-1))
+    return false;
+  visual.clearSlotItem(slot);
+  scriptSlots.erase(it);
+  return true;
   }
 
 void Npc::updateWeaponSkeleton() {

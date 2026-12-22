@@ -122,6 +122,19 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
     }
   }
 
+void World::addScriptView(uint32_t id, MeshObjects::Mesh&& mesh) {
+  scriptViews.insert_or_assign(id,std::move(mesh));
+  }
+
+MeshObjects::Mesh* World::scriptView(uint32_t id) {
+  auto it = scriptViews.find(id);
+  return it==scriptViews.end() ? nullptr : &it->second;
+  }
+
+void World::removeScriptView(uint32_t id) {
+  scriptViews.erase(id);
+  }
+
 World::~World() {
   }
 

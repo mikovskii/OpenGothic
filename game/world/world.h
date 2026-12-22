@@ -5,6 +5,7 @@
 #include <Tempest/Matrix4x4>
 #include <string>
 #include <functional>
+#include <unordered_map>
 
 #include <zenkit/World.hh>
 
@@ -193,6 +194,9 @@ class World final {
     void                 addSound      (const zenkit::VirtualObject& vob);
 
     void                 invalidateVobIndex();
+    void                 addScriptView(uint32_t id, MeshObjects::Mesh&& mesh);
+    MeshObjects::Mesh*   scriptView(uint32_t id);
+    void                 removeScriptView(uint32_t id);
 
   private:
     const zenkit::IFocus& searchPolicy(const Npc& pl, TargetCollect& collAlgo, TargetType& collType, WorldObjects::SearchFlg& opt) const;
@@ -219,6 +223,7 @@ class World final {
     std::unique_ptr<GlobalEffects>        globFx;
     WorldSound                            wsound;
     WorldObjects                          wobj;
+    std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;
     std::unique_ptr<Npc>                  lvlInspector;
 
     auto         roomAt(const zenkit::BspNode &node) -> std::string_view;

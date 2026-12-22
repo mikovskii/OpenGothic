@@ -193,23 +193,23 @@ void MdlVisual::setMagicWeaponKey(World& owner, SpellFxKey key, int32_t keyLvl) 
   pfx.view.setKey(owner,key,keyLvl);
   }
 
-void MdlVisual::setSlotItem(MeshObjects::Mesh &&itm, std::string_view bone) {
+bool MdlVisual::setSlotItem(MeshObjects::Mesh &&itm, std::string_view bone) {
   if(bone.empty() || skeleton==nullptr)
-    return;
+    return false;
 
   size_t id = skeleton->findNode(bone);
   if(id==size_t(-1))
-    return;
+    return false;
 
   // HACK: light dragon hunter armour
   if(id==head.boneId && !head.view.isEmpty())
-    return;
+    return false;
 
   for(auto& i:item) {
     if(i.boneId==id) {
       i.view=std::move(itm);
       syncAttaches();
-      return;
+      return true;
       }
     }
 
@@ -218,6 +218,7 @@ void MdlVisual::setSlotItem(MeshObjects::Mesh &&itm, std::string_view bone) {
   bind(slt,std::move(itm),slt.bone);
   item.push_back(std::move(slt));
   syncAttaches();
+  return true;
   }
 
 void MdlVisual::setStateItem(MeshObjects::Mesh&& a, std::string_view bone) {
