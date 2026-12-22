@@ -810,6 +810,11 @@ void Gothic::setupCommonScriptClasses(zenkit::DaedalusScript& sc) {
   registerIfExists("C_SNDSYS_CFG",   zenkit::ISoundSystem::register_);
   }
 
+bool Gothic::settingsHas(std::string_view sec, std::string_view name) {
+  return instance->iniFile->has(sec,name) || instance->baseIniFile->has(sec,name) ||
+         instance->defaults->has(sec,name);
+  }
+
 bool Gothic::settingsHasSection(std::string_view sec) {
   if(instance->iniFile->has(sec))
     return true;

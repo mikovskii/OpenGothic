@@ -156,6 +156,7 @@ class Npc final {
     void       setVisualBody (int32_t headTexNr, int32_t teethTexNr,
                               int32_t bodyVer, int32_t bodyColor,
                               std::string_view body, std::string_view head);
+    void       changeFace(int32_t texture) { setVisualBody(texture,vTeeth,vColor,0,body,head); }
     void       updateArmor   ();
     void       setSword      (MeshObjects::Mesh&& sword);
     void       setRangedWeapon(MeshObjects::Mesh&& bow);

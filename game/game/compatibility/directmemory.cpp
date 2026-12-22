@@ -227,6 +227,16 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
     npc.setDirection(wp->direction());
     });
   //
+  if(vm.find_symbol_by_name("NPC_CHANGEFACE.HEADTEX")) {
+    safeOverrideFunction("NPC_CHANGEFACE", [](std::shared_ptr<zenkit::INpc> instance, int texture) {
+      if(!instance || !instance->user_ptr) {
+        Log::e("NPC_CHANGEFACE: missing native NPC");
+        return;
+        }
+      static_cast<Npc*>(instance->user_ptr)->changeFace(texture);
+      });
+    }
+
   safeOverrideFunction("ENABLEMUSICZONE", [this](std::string_view name, int enable) {
     if(!gameScript.world().sound()->enableMusicZone(name,enable!=0))
       Log::e("EnableMusicZone: unknown zone ",name);
@@ -1145,6 +1155,11 @@ void DirectMemory::probePersistence(bool finish) {
   }
 
 void DirectMemory::tick(uint64_t dt) {
+  if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle) {
+    scriptOptions.drain([](auto& section, auto& key, auto& value) {
+      Gothic::settingsSetS(section,key,value);
+      });
+    }
   frameDt = dt;
   memGame.TIMESTEP = floatBitsToInt(float(dt));
   if(restoreQuestCallbacks) {
@@ -2897,24 +2912,24 @@ void DirectMemory::setupzCParserFunctions() {
   }
 
 void DirectMemory::setupInitFileFunctions() {
-  vm.override_function("MEM_GetGothOpt", [](std::string_view sec, std::string_view opt) {
-    return std::string(Gothic::inst().settingsGetS(sec, opt));
+  vm.override_function("MEM_GetGothOpt", [this](std::string_view sec, std::string_view opt) {
+    if(auto value = scriptOptions.get(sec,opt))
+      return *value;
+    return std::string(Gothic::settingsGetS(sec,opt));
     });
   vm.override_function("MEM_GetModOpt", [](std::string_view sec, std::string_view opt) {
     Log::e("TODO: mem_getmodopt(", sec, ", ", opt, ")");
     return std::string("");
     });
-  vm.override_function("MEM_GothOptSectionExists", [](std::string_view sec) {
-    Log::e("TODO: mem_gothoptaectionexists(", sec, ")");
-    return false;
+  vm.override_function("MEM_GothOptSectionExists", [this](std::string_view sec) {
+    return scriptOptions.hasSection(sec) || Gothic::settingsHasSection(sec);
     });
-  vm.override_function("MEM_GothOptExists", [](std::string_view sec, std::string_view opt) {
+  vm.override_function("MEM_GothOptExists", [this](std::string_view sec, std::string_view opt) {
     if(sec=="INTERNAL" && opt=="UnionActivated") {
       // Fake Union, so ikarus won't setup crazy workarounds for unpatched G2.
       return true;
       }
-    Log::e("TODO: mem_gothoptexists(", sec, ", ", opt, ")");
-    return false;
+    return scriptOptions.get(sec,opt).has_value() || Gothic::settingsHas(sec,opt);
     });
   vm.override_function("MEM_ModOptSectionExists", [](std::string_view sec) {
     Log::e("TODO: mem_modoptsectionexists(", sec, ")");
@@ -2924,8 +2939,9 @@ void DirectMemory::setupInitFileFunctions() {
     Log::e("TODO: mem_modoptexists(", sec, ", ", opt, ")");
     return false;
     });
-  vm.override_function("MEM_SetGothOpt", [](std::string_view sec, std::string_view opt, std::string_view v) {
-    Log::e("TODO: mem_setgothopt(", sec, ", ", opt, ", ", v, ")");
+  vm.override_function("MEM_SetGothOpt", [this](std::string_view sec, std::string_view opt, std::string_view v) {
+    if(!scriptOptions.set(sec,opt,v))
+      Log::e("MEM_SetGothOpt: invalid option ",sec,".",opt);
     });
   }
 

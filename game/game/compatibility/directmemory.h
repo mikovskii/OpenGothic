@@ -8,6 +8,7 @@
 #include "game/gamescript.h"
 
 #include "cpu32.h"
+#include "scriptoptions.h"
 #include "mem32.h"
 
 class Interactive;
@@ -79,6 +80,7 @@ class DirectMemory {
       zString data = {};
       };
 
+    Compatibility::ScriptOptions scriptOptions;
     GameScript&         gameScript;
     zenkit::DaedalusVm& vm;
     Mem32               mem32;

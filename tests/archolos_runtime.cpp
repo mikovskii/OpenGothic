@@ -1,5 +1,6 @@
 #include "game/compatibility/archolositems.h"
 #include "game/questlog.h"
+#include "game/compatibility/scriptoptions.h"
 #include "world/musiczone.h"
 #include <zenkit/DaedalusVm.hh>
 #include <zenkit/Vfs.hh>
@@ -9,6 +10,7 @@
 using namespace zenkit;
 
 static void itemFlags(DaedalusVm& vm) {
+  vm.override_function("NPC_CHANGEFACE",[](std::shared_ptr<INpc>,int) {});
   vm.override_function("B_UNFUCKITEMFLAGS",[](std::shared_ptr<INpc>) {});
   vm.override_function("ENABLEMUSICZONE",[](std::string_view,int) {});
   vm.override_function("LOG_MOVETOTOP",[](std::string_view) {});
@@ -48,6 +50,24 @@ int main(int argc, char** argv) {
   script.register_as_opaque("ZCLISTSORT");
   DaedalusVm vm(std::move(script));
   itemFlags(vm);
+  auto manager = vm.find_symbol_by_name("MEMINT_OCINFORMATIONMANAGER_ADDRESS");
+  auto partner = vm.find_symbol_by_name("OCINFORMATIONMANAGER.NPC");
+  assert(manager && partner && manager->get_int()+partner->offset_as_member()==0xaac478);
+  Compatibility::ScriptOptions options;
+  assert(!options.get("GAME","x"));
+  assert(!options.set("GAME","bad=key","value"));
+  assert(!options.set("GAME","x","0\n[OTHER]"));
+  assert(options.set("Game","x",""));
+  assert(options.hasSection("game") && options.get("GAME","X").value().empty());
+  assert(options.set("game","X","1"));
+  int writes = 0;
+  options.drain([&](auto& section, auto& key, auto& value) {
+    ++writes;
+    assert(section=="GAME" && key=="X" && value=="1");
+    assert(options.set("GAME","other","2"));
+    });
+  assert(writes==1 && !options.get("GAME","x") && options.get("game","OTHER")=="2");
+  std::cout << "Dialogue address and script option tests passed\n";
   QuestLog log;
   log.add("a",QuestLog::Note);
   log.addEntry("a","first");
