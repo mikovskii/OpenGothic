@@ -1,4 +1,5 @@
 #include "directmemory.h"
+#include "archolosmedia.h"
 
 #include <zenkit/DaedalusScript.hh>
 #include <Tempest/Log>
@@ -1365,22 +1366,6 @@ void DirectMemory::eventPlayAni(std::string_view ani) {
     return i;
     };
 
-  auto toStr = [](std::string_view ss) {
-    std::string ret;
-    ret.reserve(ss.size());
-    for(size_t i=0; i<ss.size(); ++i) {
-      if(ss[i]=='\\' && i+1<ss.size()) {
-        ++i;
-        if(ss[i]=='_') {
-          ret.push_back(' ');
-          continue;
-          }
-        }
-      ret.push_back(ss[i]);
-      }
-    return ret;
-    };
-
   auto v   = ani.substr(5);
   auto tok = v.substr(0, v.find(' '));
   v = v.substr(v.find(' ')+1);
@@ -1412,16 +1397,25 @@ void DirectMemory::eventPlayAni(std::string_view ani) {
     auto fncID = toInt(args[1]);
     if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
       //NOTE: need support in ZenKit, to use call_function with string&&
-      std::string arg0 = toStr(args[0]);
+      std::string arg0 = Archolos::decodeAiText(args[0]);
       vm.call_function(sym, std::string_view(arg0));
       }
     return;
     }
+  if(tok=="SI" && !args[2].empty()) {
+    auto* sym = vm.find_symbol_by_index(uint32_t(toInt(args[2])));
+    if(sym && sym->name()=="PRINTS_EXT_QUEST") {
+      // Use the same native notification path as PrintS_Ext. The second
+      // argument controls LeGo text color, which the native HUD does not use.
+      Gothic::inst().onPrint(Archolos::decodeAiText(args[0]));
+      return;
+      }
+    }
   if(tok=="SS") {
     auto fncID = toInt(args[2]);
     if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      std::string arg0 = toStr(args[0]);
-      std::string arg1 = toStr(args[1]);
+      std::string arg0 = Archolos::decodeAiText(args[0]);
+      std::string arg1 = Archolos::decodeAiText(args[1]);
       vm.call_function(sym, std::string_view(arg0), std::string_view(arg1));
       }
     return;

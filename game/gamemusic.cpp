@@ -1,4 +1,5 @@
 #include "gamemusic.h"
+#include "game/compatibility/archolosmedia.h"
 #include "gothic.h"
 
 #include <Tempest/Sound>
@@ -437,7 +438,22 @@ void GameMusic::loadFileMusic() {
   loadingFileTheme = nextFileTheme;
   // Own the input before dispatch: decoding never holds the Resources lock or
   // accesses the VFS while another world is loading or shutting down.
-  auto bytes = Resources::getFileData(requestedFile);
+  auto file = requestedFile;
+  if(file.ends_with(".ogg"))
+    file = Archolos::musicFile(std::string_view(file).substr(0,file.size()-4),Resources::hasFile);
+  if(file.empty()) {
+    Log::e("Missing music track: ",requestedFile);
+    return;
+    }
+  if(Archolos::silenceTrack(file)) {
+    fileTheme = nextFileTheme;
+    fileSound = SoundEffect();
+    fileBuffer.reset();
+    fileTails.clear();
+    impl->setEnabled(false);
+    return;
+    }
+  auto bytes = Resources::getFileData(file);
   fileLoad = std::async(std::launch::async, [bytes=std::move(bytes), name=requestedFile]() {
     const auto started = Application::tickCount();
     Tempest::MemReader input(bytes.data(),bytes.size());
@@ -465,7 +481,7 @@ void GameMusic::startFileMusic(bool loop) {
 
 void GameMusic::tick() {
   loadFileMusic();
-  if(fileTheme.file.empty())
+  if(fileTheme.file.empty() || !fileBuffer)
     return;
   const auto length = fileSound.timeLength();
   const auto overlap = fileTheme.loopOverlap<length ? fileTheme.loopOverlap : 0;
