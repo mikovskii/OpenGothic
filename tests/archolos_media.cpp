@@ -10,6 +10,12 @@ int main(int argc, char** argv) {
   if(argc!=2)
     return 2;
   assert(Archolos::decodeAiText(R"(Новое\_задание:\_Под\_палубой)")=="Новое задание: Под палубой");
+  // Raw LeGo CALL SI argument and the bytes expected by the Russian font.
+  assert(Archolos::decodeAiText(R"(\xcd\xee\xe2\xee\xe5\_\xe7\xe0\xe4\xe0\xed\xe8\xe5:\_\xcf\xee\xe4\_\xef\xe0\xeb\xf3\xe1\xee\xe9)")==
+         "\xcd\xee\xe2\xee\xe5\x20\xe7\xe0\xe4\xe0\xed\xe8\xe5\x3a\x20\xcf\xee\xe4\x20\xef\xe0\xeb\xf3\xe1\xee\xe9");
+  assert(Archolos::decodeAiText(R"(\xA8\_\xb8)")=="\xa8 \xb8");
+  assert(Archolos::decodeAiText(R"(\\xcd)") == R"(\xcd)");
+  assert(Archolos::decodeAiText(R"(\xF\xgg)") == R"(\xF\xgg)");
   assert(Archolos::musicFile("02",[](auto&){return true;})=="02.ogg");
   assert(Archolos::musicFile("03",[](auto&){return false;}).empty());
   zenkit::Vfs vfs;
