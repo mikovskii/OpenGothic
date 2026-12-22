@@ -1,4 +1,6 @@
 #include "videowidget.h"
+#include "videosubtitles.h"
+#include "utils/gthfont.h"
 
 #include <Tempest/Painter>
 #include <Tempest/TextCodec>
@@ -237,6 +239,7 @@ struct VideoWidget::Context {
   std::unique_ptr<zenkit::Read> fin;
   Input                         input;
   Bink::Video                   vid;
+  std::vector<Archolos::VideoCue> subtitles;
   uint64_t                      frameTime = 0;
 
   Tempest::Attachment           frameImg;
@@ -306,6 +309,24 @@ void VideoWidget::tick() {
 
   try {
     ctx.reset(new Context(std::move(read)));
+    auto srt = filename.substr(0,filename.rfind('.'))+".SRT";
+    if(Gothic::settingsGetI("GAME","subTitles") && Resources::hasFile(srt)) {
+      try {
+        // The intro can run before the world VM is available.
+        auto bytes = Resources::getFileData(srt);
+        auto dat = Resources::getFileBuffer(Gothic::inst().defaultGameDatFile());
+        zenkit::DaedalusScript script;
+        if(!dat)
+          throw std::runtime_error("missing game script");
+        script.load(dat.get());
+        ctx->subtitles = Archolos::videoCues(std::string(bytes.begin(),bytes.end()),script);
+        Log::i("[Video] ",srt," cues=",ctx->subtitles.size());
+        }
+      catch(const std::exception& e) {
+        Log::e("[Video] ",srt," subtitle error: ",e.what());
+        }
+      }
+    ctx->frameTime = Application::tickCount();
     if(!active) {
       active       = true;
       restoreMusic = GameMusic::inst().isEnabled();
@@ -377,4 +398,22 @@ void VideoWidget::paintEvent(PaintEvent& e) {
   p.setBrush(Brush(*frame,Painter::NoBlend,ClampMode::ClampToEdge));
   p.drawRect(0,(h()-vh)/2,w(),vh,
              0,0,p.brush().w(),p.brush().h());
+  auto fps = ctx->vid.fps();
+  auto text = Archolos::videoText(ctx->subtitles,1000ull*fps.den*ctx->vid.currentFrame()/fps.num);
+  if(text.empty())
+    return;
+  auto scale = Gothic::interfaceScale(this);
+  auto& font = Resources::font(Resources::FontType::Yellow,scale);
+  int pad = std::max(4,int(12*scale));
+  int width = w()*9/10;
+  if(width<=2*pad)
+    return;
+  auto size = font.textSize(width-2*pad,text);
+  int x = (w()-width)/2;
+  int y = std::max(0,std::min(h(),(h()+vh)/2)-size.h-3*pad);
+  p.setBrush(Color(0.35f,0.31f,0.25f,1.f));
+  p.drawRect(x,y,width,size.h+2*pad);
+  p.setBrush(Color(0.10f,0.09f,0.10f,1.f));
+  p.drawRect(x+2,y+2,width-4,size.h+2*pad-4);
+  font.drawText(p,x+pad,y+pad+font.pixelSize(),width-2*pad,size.h,text,Tempest::AlignHCenter);
   }
