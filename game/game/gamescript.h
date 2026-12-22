@@ -84,6 +84,7 @@ class GameScript final {
     void         loadPerc(Serialize& fin);
 
     inline auto& getVm() { return vm; }
+    void         moveTopicToTop(std::string_view name) { quests.moveToTop(name); }
     auto         questLog() const -> const QuestLog&;
 
     const World& world() const;

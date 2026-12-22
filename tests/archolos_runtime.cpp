@@ -1,0 +1,78 @@
+#include "game/compatibility/archolositems.h"
+#include "game/questlog.h"
+#include "world/musiczone.h"
+#include <zenkit/DaedalusVm.hh>
+#include <zenkit/Vfs.hh>
+#include <cassert>
+#include <iostream>
+
+using namespace zenkit;
+
+static void itemFlags(DaedalusVm& vm) {
+  vm.override_function("B_UNFUCKITEMFLAGS",[](std::shared_ptr<INpc>) {});
+  vm.override_function("ENABLEMUSICZONE",[](std::string_view,int) {});
+  vm.override_function("LOG_MOVETOTOP",[](std::string_view) {});
+  auto cls = vm.find_symbol_by_name("ZCLISTSORT");
+  auto node = std::make_shared<DaedalusOpaqueInstance>(*cls,vm.find_class_members(*cls));
+  vm.allocate_instance(node,"UNFUCKITEMFLAGS_HOOK.L");
+  vm.find_symbol_by_name("ZCLISTSORT.DATA")->set_int(2,0,node.get());
+  auto item = vm.allocate_instance<IItem>("ITMI_OLDCOIN");
+  vm.override_function("_^",[&](int addr) -> std::shared_ptr<DaedalusInstance> {
+    if(addr==1)
+      return node;
+    assert(addr==2);
+    return item;
+    });
+  for(int category:{0,1,16,17,32,128})
+    for(uint32_t flags:{0u,16u,17u,0x80000010u,0xffffffffu}) {
+      item->main_flag = category;
+      item->flags = ItemFlag(flags);
+      vm.call_function("UNFUCKITEMFLAGS_HOOK",1);
+      const auto expected = item->flags;
+      item->flags = ItemFlag(flags);
+      Archolos::normalizeItemFlags(*item);
+      assert(item->flags==expected);
+      }
+  std::cout << "30 inventory cases matched Daedalus\n";
+  }
+
+int main(int argc, char** argv) {
+  if(argc!=2)
+    return 2;
+  Vfs vfs;
+  vfs.mount_disk(argv[1]);
+  DaedalusScript script;
+  script.load(vfs.find("GOTHIC.DAT")->open_read().get());
+  IItem::register_(script);
+  INpc::register_(script);
+  script.register_as_opaque("ZCLISTSORT");
+  DaedalusVm vm(std::move(script));
+  itemFlags(vm);
+  QuestLog log;
+  log.add("a",QuestLog::Note);
+  log.addEntry("a","first");
+  log.add("b",QuestLog::Mission);
+  log.add("c",QuestLog::Mission);
+  log.moveToTop("a");
+  log.moveToTop("a");
+  log.moveToTop("absent");
+  assert(log.questCount()==3 && log.quest(0).name=="b" && log.quest(1).name=="c");
+  assert(log.quest(2).section==QuestLog::Note && log.quest(2).entry.at(0)=="first");
+  struct Zone {
+    std::string name;
+    int priority;
+    bool enabled;
+    bool checkPos(int x) const { return x>=0; }
+    };
+  Zone zones[]={{"FISHERS_KAR",5,false},{"FISHERS_FIS",1,true}};
+  Zone fallback{"DEFAULT_DEF",0,true};
+  uint64_t timer=100;
+  assert(MusicZone::select(zones,&fallback,&fallback,1)==zones+1);
+  assert(MusicZone::setEnabled(zones,"FISHERS_KAR",true,timer) && timer==0);
+  assert(MusicZone::select(zones,&fallback,zones+1,1)==zones);
+  assert(MusicZone::select(zones,&fallback,zones,-1)==&fallback);
+  assert(MusicZone::setEnabled(zones,"FISHERS_KAR",false,timer));
+  assert(MusicZone::select(zones,&fallback,zones,1)==zones+1);
+  assert(!MusicZone::setEnabled(zones,"unknown",true,timer));
+  std::cout << "Journal and music zone tests passed\n";
+  }

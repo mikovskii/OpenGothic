@@ -25,6 +25,7 @@ class WorldSound final {
 
     void    setDefaultZone(const zenkit::VZoneMusic& vob);
     void    addZone       (const zenkit::VZoneMusic& vob);
+    bool    enableMusicZone(std::string_view name, bool enabled);
     void    addSound      (const zenkit::VSound&     vob);
 
     Sound   addDlgSound(std::string_view s, const Tempest::Vec3& pos, float range, uint64_t &timeLen);

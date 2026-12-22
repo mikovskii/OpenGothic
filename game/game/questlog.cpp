@@ -1,4 +1,5 @@
 #include "questlog.h"
+#include <algorithm>
 #include "serialize.h"
 
 QuestLog::QuestLog() {
@@ -20,6 +21,13 @@ void QuestLog::setStatus(std::string_view name, QuestLog::Status s) {
     return;
   auto& q  = add(name,Mission);
   q.status = s;
+  }
+
+void QuestLog::moveToTop(std::string_view name) {
+  // The journal displays quests in reverse storage order.
+  auto it = std::find_if(quests.begin(),quests.end(),[name](const Quest& q){ return q.name==name; });
+  if(it!=quests.end())
+    std::rotate(it,it+1,quests.end());
   }
 
 void QuestLog::addEntry(std::string_view name, std::string_view entry) {

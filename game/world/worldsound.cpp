@@ -1,4 +1,5 @@
 #include "worldsound.h"
+#include "musiczone.h"
 
 #include <Tempest/SoundEffect>
 
@@ -38,6 +39,8 @@ struct WorldSound::WSound final {
   };
 
 struct WorldSound::Zone final {
+  bool          enabled = true;
+  int32_t       priority = 0;
   Tempest::Vec3 bbox[2]={};
   std::string   name;
   bool          checkPos(const Tempest::Vec3& v) const { return checkPos(v.x, v.y, v.z); }
@@ -80,8 +83,14 @@ void WorldSound::addZone(const zenkit::VZoneMusic &vob) {
   z.bbox[0] = {vob.bbox.min.x, vob.bbox.min.y, vob.bbox.min.z};
   z.bbox[1] = {vob.bbox.max.x, vob.bbox.max.y, vob.bbox.max.z};
   z.name    = vob.vob_name;
+  z.enabled = vob.enabled && vob.s_local_enabled;
+  z.priority = vob.priority;
 
   zones.emplace_back(std::move(z));
+  }
+
+bool WorldSound::enableMusicZone(std::string_view name, bool enabled) {
+  return MusicZone::setEnabled(zones,name,enabled,nextSoundUpdate);
   }
 
 void WorldSound::addSound(const zenkit::VSound &vob) {
@@ -226,16 +235,7 @@ void WorldSound::tickSoundZone(Npc& player) {
     return;
   nextSoundUpdate = owner.tickCount()+5*1000;
 
-  Zone* zone = def.get();
-  if(currentZone!=nullptr && currentZone->checkPos(plPos)){
-    zone = currentZone;
-    } else {
-    for(auto& z:zones) {
-      if(z.checkPos(plPos)) {
-        zone = &z;
-        }
-      }
-    }
+  Zone* zone = MusicZone::select(zones,def.get(),currentZone,plPos);
 
   gtime time  = owner.time().timeInDay();
   bool  isDay = (gtime(4,0)<=time && time<=gtime(21,0));

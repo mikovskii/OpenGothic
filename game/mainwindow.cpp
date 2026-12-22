@@ -131,6 +131,7 @@ MainWindow::MainWindow(Device& device)
 MainWindow::~MainWindow() {
   GameMusic::inst().stopMusic();
   Gothic::inst().cancelLoading();
+  Gothic::inst().dialogPartnerFn = {};
   device.waitIdle();
   takeWidget(&dialogs);
   takeWidget(&inventory);
@@ -165,6 +166,7 @@ void MainWindow::setupUi() {
   rootMenu.setMainMenu();
 
   Gothic::inst().onDialogPipe  .bind(&dialogs,&DialogMenu::openPipe);
+  Gothic::inst().dialogPartnerFn = [this]() { return dialogs.partner(); };
   Gothic::inst().isNpcInDialogFn = std::bind(&DialogMenu::isNpcInDialog, &dialogs, std::placeholders::_1);
 
   Gothic::inst().onPrintScreen .bind(&dialogs,&DialogMenu::printScreen);

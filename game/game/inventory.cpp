@@ -1,4 +1,5 @@
 #include "inventory.h"
+#include "game/compatibility/archolositems.h"
 
 #include <Tempest/Log>
 
@@ -85,6 +86,11 @@ Inventory::Inventory() {
   }
 
 Inventory::~Inventory() {
+  }
+
+void Inventory::normalizeArcholosItemFlags() {
+  for(auto& item:items)
+    Archolos::normalizeItemFlags(item->handle());
   }
 
 bool Inventory::isEmpty() const {

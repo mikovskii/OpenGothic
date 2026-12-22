@@ -57,8 +57,20 @@ void DirectMemory::memory_instance::set_int(const zenkit::DaedalusSymbol& sym, u
 
 int32_t DirectMemory::memory_instance::get_int(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index * sizeof(int32_t));
-  int32_t v = owner.mem32.readInt(addr);
-  return v;
+  if(index==0 && sym.name()=="OCINFORMATIONMANAGER.NPC") {
+    auto base = owner.vm.find_symbol_by_name("MEMINT_OCINFORMATIONMANAGER_ADDRESS");
+    if(base && address==ptr32_t(base->get_int())) {
+      auto& gothic = Gothic::inst();
+      auto world = gothic.world();
+      if(!world || &world->script()!=&owner.gameScript || !gothic.dialogPartnerFn)
+        return 0;
+      auto npc = gothic.dialogPartnerFn();
+      if(!npc || world->npcById(world->npcId(npc))!=npc)
+        return 0;
+      return int32_t(owner.npcVob(*npc));
+      }
+    }
+  return owner.mem32.readInt(addr);
   }
 
 void DirectMemory::memory_instance::set_float(const zenkit::DaedalusSymbol& sym, uint16_t index, float value) {
@@ -215,10 +227,25 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
     npc.setDirection(wp->direction());
     });
   //
-  safeOverrideFunction("LOG_MOVETOTOP", [](std::string_view topic) {
-    // need to have a projection of 'OCLOGMANAGER_PTR' into mem32
-    Log::e("not implemented call [LOG_MOVETOTOP]");
+  safeOverrideFunction("ENABLEMUSICZONE", [this](std::string_view name, int enable) {
+    if(!gameScript.world().sound()->enableMusicZone(name,enable!=0))
+      Log::e("EnableMusicZone: unknown zone ",name);
     });
+
+  safeOverrideFunction("LOG_MOVETOTOP", [this](std::string_view topic) {
+    gameScript.moveTopicToTop(topic);
+    });
+
+  auto armor = vm.find_symbol_by_name("ITEM_KAT_ARMOR");
+  if(armor && armor->get_int()==ITM_CAT_ARMOR && vm.find_symbol_by_name("UNFUCKITEMFLAGS_HOOK")) {
+    safeOverrideFunction("B_UNFUCKITEMFLAGS", [](std::shared_ptr<zenkit::INpc> instance) {
+      if(!instance || !instance->user_ptr) {
+        Log::e("B_UNFUCKITEMFLAGS: missing native NPC");
+        return;
+        }
+      static_cast<Npc*>(instance->user_ptr)->normalizeArcholosItemFlags();
+      });
+    }
 
   // Disable some high-level functions, until basic stuff is done
   auto dummyfy = [&](std::string_view name, auto hook) {

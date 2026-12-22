@@ -30,6 +30,7 @@ class DialogMenu : public Tempest::Widget {
 
     void openPipe(Npc &player, Npc& npc, AiOuputPipe*& out);
     bool isNpcInDialog(const Npc* npc) const;
+    Npc* partner() const { return isNpcInDialog(nullptr) ? other : nullptr; }
 
     bool isActive() const;
     bool hasContent() const;
