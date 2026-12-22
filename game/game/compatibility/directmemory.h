@@ -44,6 +44,8 @@ class DirectMemory {
     void        invalidateNpcFocus(Npc& npc);
     void        probeNpcFocus(Npc& npc, bool restored);
     void        resetWorldReferences();
+    void        bindWayNet();
+    bool        itemPosition(std::string_view name, Tempest::Vec3& pos);
     void        probeLockFocus(Npc& npc, Interactive& lock, bool restored);
     void        beginWorldTransitionProbe(Npc& npc, Interactive& lock);
     void        checkWorldTransitionProbe(Npc& npc, Interactive* returnedLock);
@@ -84,6 +86,8 @@ class DirectMemory {
     GameScript&         gameScript;
     zenkit::DaedalusVm& vm;
     Mem32               mem32;
+    uint32_t            wayNetAddress = 0;
+    uint32_t            wayNetBytes = 0;
     Cpu32               cpu;
     uint64_t            scriptFingerprint = 0;
     uint64_t            frameDt = 0;

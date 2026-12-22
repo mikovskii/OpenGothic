@@ -67,6 +67,7 @@ class World final {
     const WayPoint*      findNextWayPoint(const Npc &npc) const;
     const WayPoint*      findNextPoint(const WayPoint& pos) const;
 
+    const std::vector<WayPoint>& wayPoints() const { return wmatrix->points(); }
     const WayPoint&      startPoint() const;
     const WayPoint&      deadPoint() const;
 

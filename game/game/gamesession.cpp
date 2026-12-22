@@ -500,6 +500,7 @@ void GameSession::initPerceptions() {
   }
 
 void GameSession::initScripts(bool firstTime) {
+  vm->bindWayNet();
   auto wname = wrld->name();
   auto dot   = wname.rfind('.');
   auto name  = (dot==std::string::npos ? wname : wname.substr(0,dot));

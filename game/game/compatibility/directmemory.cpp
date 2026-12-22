@@ -1,4 +1,5 @@
 #include "directmemory.h"
+#include "waynet32.h"
 #include "archolosmedia.h"
 
 #include <zenkit/DaedalusScript.hh>
@@ -393,7 +394,50 @@ void DirectMemory::pruneFocusNpcs() {
     }
   }
 
+void DirectMemory::bindWayNet() {
+  if(!vm.find_symbol_by_name("ZCWAYNET.WPLIST_NEXT"))
+    return;
+  if(!WayNet32::supported(vm)) {
+    Log::e("[WayNet] unsupported script layout");
+    return;
+    }
+  auto world = mem32.deref<oWorld>(memGame._ZCSESSION_WORLD);
+  if(!world)
+    throw std::runtime_error("Missing virtual oWorld");
+  const auto& points = gameScript.world().wayPoints();
+  wayNetAddress = WayNet32::bind(mem32,memGame._ZCSESSION_WORLD,world->WAYNET,points);
+  wayNetBytes = WayNet32::bytes(points);
+  world->WAYNET = wayNetAddress;
+  if(auto sym = vm.find_symbol_by_name("MEM_WAYNET"); sym && sym->type()==zenkit::DaedalusDataType::INSTANCE)
+    sym->set_instance(mem_ptrtoinst(wayNetAddress));
+  Log::i("[WayNet] points=",points.size()," first=",points.empty() ? "<empty>" : points.front().name);
+  }
+
+bool DirectMemory::itemPosition(std::string_view name, Tempest::Vec3& pos) {
+  if(!wayNetAddress)
+    return false;
+  const auto& points = gameScript.world().wayPoints();
+  if(points.empty() || points.front().name!=name || !mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag))
+    return false;
+  pos = WayNet32::firstPosition(mem32,wayNetAddress,points.size());
+  return pos!=points.front().pos;
+  }
+
 void DirectMemory::resetWorldReferences() {
+  if(wayNetAddress && mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag)) {
+    mem32.deref<oWorld>(memGame._ZCSESSION_WORLD)->WAYNET = 0;
+    for(uint32_t i=0;i<vm.symbols().size();++i) {
+      auto& sym = *vm.find_symbol_by_index(i);
+      if(sym.is_member() || sym.type()!=zenkit::DaedalusDataType::INSTANCE)
+        continue;
+      auto ref = dynamic_cast<memory_instance*>(sym.get_instance().get());
+      if(ref && ref->address>=wayNetAddress && ref->address-wayNetAddress<wayNetBytes)
+        sym.set_instance(nullptr);
+      }
+    mem32.free(wayNetAddress);
+    wayNetAddress = 0;
+    wayNetBytes = 0;
+    }
   for(const auto& [ptr,npc]:focusNpc)
     mem32.writeInt(ptr,0);
   focusNpc.clear();
@@ -1606,7 +1650,7 @@ void DirectMemory::setupEngineMemory() {
   memGame.TIMESTEP         = 1; // used as boolean in anim8
 
   auto& mem_world = *mem32.deref<oWorld>(memGame._ZCSESSION_WORLD);
-  mem_world.WAYNET       = BAD_BUILTIN_PTR; //TODO: add implement some proxy to waynet
+  mem_world.WAYNET       = 0; // Bound after WayMatrix::buildIndex or heap restore.
   mem_world.VOBLIST_NPCS = 0; //BAD_BUILTIN_PTR; // zCListSort*
 
   gameman_Ptr = mem32.alloc(sizeof(GameMgr));

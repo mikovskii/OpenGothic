@@ -70,6 +70,7 @@ class GameScript final {
     void         resetVarPointers();
 
     void         initDialogs();
+    void         bindWayNet();
     void         saveQuests(Serialize& fout);
     void         loadQuests(Serialize& fin);
     void         saveVar(Serialize& fout);

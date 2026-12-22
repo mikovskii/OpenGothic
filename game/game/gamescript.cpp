@@ -449,6 +449,11 @@ void GameScript::initSettings() {
     }
   }
 
+void GameScript::bindWayNet() {
+  if(dma)
+    dma->bindWayNet();
+  }
+
 void GameScript::initDialogs() {
   loadDialogOU();
 
@@ -715,6 +720,7 @@ void GameScript::loadVar(Serialize &fin) {
     }
   if(dma!=nullptr)
     dma->load(fin);
+  bindWayNet();
 
   // Old Archolos saves retained a duplicate overlay after Kurt's fishing cleanup.
   // Recover only the completed, settled scene; preserve active scenes and all
@@ -2144,7 +2150,12 @@ void GameScript::wld_insertitem(int itemInstance, std::string_view spawnpoint) {
   if(spawnpoint.empty() || itemInstance<=0)
     return;
 
-  world().addItem(size_t(itemInstance),spawnpoint);
+  // MEM_InsertItem temporarily changes the first waypoint in script memory.
+  Tempest::Vec3 pos;
+  if(dma && dma->itemPosition(spawnpoint,pos))
+    world().addItem(size_t(itemInstance),pos);
+  else
+    world().addItem(size_t(itemInstance),spawnpoint);
   }
 
 void GameScript::npc_settofightmode(std::shared_ptr<zenkit::INpc> npcRef, int weaponSymbol) {
