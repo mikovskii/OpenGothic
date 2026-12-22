@@ -1,0 +1,16 @@
+diff --git a/src/archive/ArchiveBinary.cc b/src/archive/ArchiveBinary.cc
+index 6175abc..cd84421 100644
+--- a/src/archive/ArchiveBinary.cc
++++ b/src/archive/ArchiveBinary.cc
+@@ -24,5 +24,10 @@ namespace zenkit {
+ 
+-		if (read->read_line_then_ignore("\n") != "END") {
++		if (read->read_line(false) != "END") {
+ 			throw ParserError {"ReadArchiveBinary", "second END missing"};
+ 		}
++
++		// Consume at most one separator. A binary count can itself start with 0x0a.
++		if (!read->eof() && read->read_char() != '\n') {
++			read->seek(-1, Whence::CUR);
++		}
+ 	}
