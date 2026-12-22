@@ -2801,6 +2801,18 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         setOther(act.target);
         act.target->setOther(this);
         act.target->outputPipe = p;
+
+        // The AI queue can keep tickRoutine from running until after AI_StopProcessInfo.
+        // Archolos needs one ZS_TALK_LOOP while the information manager has a partner.
+        auto& script = owner.script();
+        if(isTalk() && aiState.started && aiState.funcLoop.isValid() && act.target->isPlayer() &&
+           owner.isInDialog()) {
+          auto seen = script.findSymbol("ZSTALKBUGFIX2");
+          if(seen && seen->type()==zenkit::DaedalusDataType::INT && seen->get_int()==0) {
+            script.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
+            Log::i("[Talk] opened npc=",hnpc->symbol_index()," partnerSeen=",seen->get_int());
+            }
+          }
         } else {
         queue.pushFront(std::move(act));
         }
@@ -3069,6 +3081,9 @@ void Npc::tickRoutine() {
       }
 
     if(loop!=LOOP_CONTINUE) {
+      if(isTalk())
+        Log::i("[Talk] finished npc=",hnpc->symbol_index()," heroInvisible=",
+               currentOther && currentOther->isPlayer() ? currentOther->handle().aivar[4] : -1);
       clearState(false);
       currentOther  = nullptr;
       currentVictim = nullptr;
@@ -4207,7 +4222,8 @@ void Npc::startDialog(Npc& pl) {
   Log::i("[Talk] npc=",hnpc->symbol_index()," perception=",hasPerc(PERC_ASSESSTALK),
          " starting=",!aiState.started && aiState.funcIni.isValid(),
          " faded=",flag("SCREENFADED")," fade=",flag("FADESCREENSTATE"),
-         " blocked=",flag("FMQ001_BLOCKDIALOGUE"));
+         " blocked=",flag("FMQ001_BLOCKDIALOGUE")," heroInvisible=",pl.handle().aivar[4],
+         " inTalk=",isTalk()," wp=",hnpc->wp);
   if(perceptionProcess(pl,nullptr,0,PERC_ASSESSTALK))
     setOther(&pl);
   }
