@@ -1,4 +1,5 @@
 #include "gothic.h"
+#include "game/compatibility/rumenu.h"
 
 #include <Tempest/Log>
 #include <Tempest/TextCodec>
@@ -725,6 +726,12 @@ zenkit::DaedalusScript Gothic::loadScript(std::string_view datFile, const Script
     auto buf = Resources::getFileBuffer(datFile);
     zenkit::DaedalusScript script;
     script.load(buf.get());
+    if(datFile=="MENU.DAT") {
+      if(auto restored = Archolos::restoreMenuPrototype(script,*buf)) {
+        Log::i("Restored RU MENU_MAIN base constructor");
+        return std::move(*restored);
+        }
+      }
     return script;
     }
 
