@@ -1,3 +1,4 @@
+#include "game/compatibility/archoloshardcore.h"
 #include "mainwindow.h"
 #include "world/triggers/cscamera.h"
 #include "world/objects/item.h"
@@ -179,7 +180,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
   auto st    = Gothic::inst().checkLoading();
 
   if(!Gothic::inst().isInGame() && st==Gothic::LoadState::Idle && background.isEmpty()) {
-    background = Resources::loadTextureUncached("STARTSCREEN.TGA");
+    background = Resources::loadTextureUncached(Archolos::hardcoreEnabled() ? "STARTSCREEN_HARDCORE.TGA" : "STARTSCREEN.TGA");
     if(std::getenv("OPENGOTHIC_PROFILE")!=nullptr && std::getenv("OPENGOTHIC_KMLIB_MENU_PROBE")!=nullptr)
       Log::i("[KMLIB_PROBE] background=",background.w(),"x",background.h());
     }
@@ -1128,7 +1129,7 @@ void MainWindow::startGame(std::string_view slot) {
     setGameImpl(nullptr);
     }
 
-  Gothic::inst().startLoad("LOADING.TGA",[slot=std::string(slot)](std::unique_ptr<GameSession>&& game){
+  Gothic::inst().startLoad(Archolos::hardcoreEnabled() ? "LOADING_HARDCORE.TGA" : "LOADING.TGA",[slot=std::string(slot)](std::unique_ptr<GameSession>&& game){
     game = nullptr; // clear world-memory now
     std::unique_ptr<GameSession> w(new GameSession(slot));
     return w;
@@ -1144,7 +1145,7 @@ void MainWindow::loadGame(std::string_view slot) {
     }
 
   Gothic::inst().setBenchmarkMode(Benchmark::None);
-  Gothic::inst().startLoad("LOADING.TGA",[slot=std::string(slot)](std::unique_ptr<GameSession>&& game){
+  Gothic::inst().startLoad(Archolos::hardcoreEnabled() ? "LOADING_HARDCORE.TGA" : "LOADING.TGA",[slot=std::string(slot)](std::unique_ptr<GameSession>&& game){
     game = nullptr; // clear world-memory now
     Tempest::RFile file(slot);
     Serialize      s(file);

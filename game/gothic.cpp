@@ -1,3 +1,4 @@
+#include "game/compatibility/archoloshardcore.h"
 #include "gothic.h"
 #include "game/compatibility/rumenu.h"
 
@@ -187,6 +188,8 @@ Gothic::Gothic() {
   defaults->set("KEYS", "keyShowMap",     "3200");
   }
 
+  if(Archolos::hardcoreEnabled())
+    defaults->set("HARDCORE","Hardcore_Difficulty",0);
   detectGothicVersion();
 
   std::u16string_view mod = CommandLine::inst().modPath();
@@ -726,13 +729,15 @@ zenkit::DaedalusScript Gothic::loadScript(std::string_view datFile, const Script
     auto buf = Resources::getFileBuffer(datFile);
     zenkit::DaedalusScript script;
     script.load(buf.get());
-    if(datFile=="MENU.DAT") {
-      if(auto restored = Archolos::restoreMenuPrototype(script,*buf)) {
-        Log::i("Restored RU MENU_MAIN base constructor");
-        return std::move(*restored);
-        }
+    auto restored = datFile=="MENU.DAT" ? Archolos::restoreMenuPrototype(script,*buf) : std::nullopt;
+    if(restored)
+      Log::i("Restored RU MENU_MAIN base constructor");
+    auto& active = restored ? *restored : script;
+    if(Archolos::hardcoreEnabled() && (datFile=="MENU.DAT" || datFile==defaultGameDatFile())) {
+      Archolos::enableHardcore(active,datFile!="MENU.DAT");
+      Log::i("Archolos Hardcore enabled for ",datFile);
       }
-    return script;
+    return std::move(active);
     }
 
   const size_t segment = datFile.find_last_of("\\/");
