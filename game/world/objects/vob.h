@@ -12,6 +12,7 @@ class Vob {
   public:
     enum Flags:uint8_t {
       None    = 0,
+      Level   = 0x1 << 2,
       Startup = 0x1 << 0,
       Static  = 0x1 << 1,
       };

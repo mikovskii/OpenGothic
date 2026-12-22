@@ -1,4 +1,5 @@
 #include "world.h"
+#include "world/objects/staticobj.h"
 
 #include <functional>
 #include <future>
@@ -180,6 +181,29 @@ void World::postInit() {
   // game.script()->inserNpc("Snapper",wmatrix->startPoint().name);
   }
 
+void World::indexStatic(StaticObj& obj, const zenkit::VirtualObject& vob) {
+  auto name = vob.vob_name;
+  for(char& c:name)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  uint32_t bits = (vob.show_visual ? 1u : 0u) | (vob.vob_static ? 16u : 0u) |
+                  (vob.cd_static ? 64u : 0u) | (vob.cd_dynamic ? 128u : 0u);
+  named.push_back({std::move(name),&obj,vob.id,bits,bits});
+  }
+
+void World::setStaticFlags(size_t index,uint32_t flags) {
+  auto& v = named.at(index);
+  // As in ObjVisual::setVisual, cd_dynamic controls player collision.
+  if(((v.flags^flags)&0x81)!=0) {
+    if(!v.object->setScriptFlags((flags&1)!=0,(flags&128)!=0)) {
+      Tempest::Log::e("[VobList] missing mesh for ",v.name);
+      return;
+      }
+    Tempest::Log::i("[VobList] applied name=",v.name," id=",v.id," visible=",(flags&1)!=0,
+                    " collision=",(flags&128)!=0);
+    }
+  v.flags = flags;
+  }
+
 void World::load(Serialize &fin) {
   fin.setContext(this);
   fin.setEntry("worlds/",wname,"/world");
@@ -194,6 +218,19 @@ void World::load(Serialize &fin) {
       p->guild = guild;
     }
 
+  if(fin.setEntry("worlds/",wname,"/named-static-flags")) {
+    uint32_t count=0;
+    fin.read(count);
+    if(count>named.size())
+      throw std::runtime_error("Invalid named static count");
+    for(uint32_t i=0;i<count;++i) {
+      uint32_t index,id,bits;
+      fin.read(index,id,bits);
+      if(index>=named.size() || named[index].id!=id)
+        throw std::runtime_error("Named static does not match world");
+      setStaticFlags(index,bits);
+      }
+    }
   wobj.load(fin);
   npcPlayer = wobj.findHero();
   }
@@ -207,6 +244,14 @@ void World::save(Serialize &fout) {
     fout.write(bsp.sectors[i].name,bsp.sectorsData[i].guild);
     }
 
+  auto count = std::count_if(named.begin(),named.end(),[](auto& v){ return v.flags!=v.original; });
+  if(count>0) {
+    fout.setEntry("worlds/",wname,"/named-static-flags");
+    fout.write(uint32_t(count));
+    for(uint32_t i=0;i<named.size();++i)
+      if(named[i].flags!=named[i].original)
+        fout.write(i,named[i].id,named[i].flags);
+    }
   wobj.save(fout);
   }
 

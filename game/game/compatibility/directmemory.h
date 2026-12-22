@@ -86,6 +86,7 @@ class DirectMemory {
     GameScript&         gameScript;
     zenkit::DaedalusVm& vm;
     Mem32               mem32;
+    uint32_t            staticBase = 0, staticBytes = 0;
     uint32_t            wayNetAddress = 0;
     uint32_t            wayNetBytes = 0;
     Cpu32               cpu;

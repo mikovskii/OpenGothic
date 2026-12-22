@@ -1,6 +1,7 @@
 #include "directmemory.h"
 #include "waynet32.h"
 #include "scriptvob.h"
+#include "namedvobs.h"
 #include "archolosmedia.h"
 
 #include <zenkit/DaedalusScript.hh>
@@ -56,6 +57,11 @@ void DirectMemory::memory_instance::set_int(const zenkit::DaedalusSymbol& sym, u
     Log::d("");
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sizeof(int32_t));
   owner.mem32.writeInt(addr, value);
+  if(owner.staticBase && address>=owner.staticBase && address-owner.staticBase<owner.staticBytes &&
+     (address-owner.staticBase)%NamedVobs::stride==0 && sym.name()=="ZCVOB.BITFIELD" && index==0) {
+    const auto i = (address-owner.staticBase)/NamedVobs::stride;
+    owner.gameScript.world().setStaticFlags(i,uint32_t(value));
+    }
   }
 
 int32_t DirectMemory::memory_instance::get_int(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
@@ -396,6 +402,9 @@ void DirectMemory::pruneFocusNpcs() {
   }
 
 void DirectMemory::bindWayNet() {
+  auto bits = vm.find_symbol_by_name("ZCVOB.BITFIELD");
+  if(bits && bits->offset_as_member()==NamedVobs::bitfield && vm.find_symbol_by_name("MEM_SEARCHALLVOBSBYNAME"))
+    staticBase = NamedVobs::bind(mem32,memGame._ZCSESSION_WORLD,gameScript.world().namedStatics(),staticBytes);
   if(!vm.find_symbol_by_name("ZCWAYNET.WPLIST_NEXT"))
     return;
   if(!WayNet32::supported(vm)) {
@@ -432,20 +441,25 @@ void DirectMemory::resetWorldReferences() {
     if(!ScriptVob::erase(mem32,world,node-uint32_t(offsetof(ScriptVob::Object,node))))
       break; // Other owners may also expose nodes in the virtual tree.
     }
-  if(wayNetAddress && mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag)) {
-    mem32.deref<oWorld>(memGame._ZCSESSION_WORLD)->WAYNET = 0;
+  if(staticBase || wayNetAddress) {
     for(uint32_t i=0;i<vm.symbols().size();++i) {
       auto& sym = *vm.find_symbol_by_index(i);
       if(sym.is_member() || sym.type()!=zenkit::DaedalusDataType::INSTANCE)
         continue;
       auto ref = dynamic_cast<memory_instance*>(sym.get_instance().get());
-      if(ref && ref->address>=wayNetAddress && ref->address-wayNetAddress<wayNetBytes)
+      if(ref && ((ref->address>=wayNetAddress && ref->address-wayNetAddress<wayNetBytes) ||
+                 (ref->address>=staticBase && ref->address-staticBase<staticBytes)))
         sym.set_instance(nullptr);
       }
-    mem32.free(wayNetAddress);
-    wayNetAddress = 0;
-    wayNetBytes = 0;
     }
+  if(staticBase && mem32.isAllocation(staticBase,staticBytes,NamedVobs::tag))
+    mem32.free(staticBase);
+  if(wayNetAddress && mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag)) {
+    root->WAYNET = 0;
+    mem32.free(wayNetAddress);
+    }
+  wayNetAddress = wayNetBytes = 0;
+  staticBase = staticBytes = 0;
   for(const auto& [ptr,npc]:focusNpc)
     mem32.writeInt(ptr,0);
   focusNpc.clear();
@@ -2852,9 +2866,17 @@ void DirectMemory::setupUtilityFunctions() {
     return int32_t(c ^ 0xFFFFFFFF);
     });
 
+  if(vm.find_symbol_by_name("MEM_ARRAYUNIQUE") && vm.find_symbol_by_name("MEM_SEARCHALLVOBSBYNAME"))
+    vm.override_function("MEM_ARRAYUNIQUE",[this](int32_t array) {
+      if(!NamedVobs::unique(mem32,ptr32_t(array)))
+        Log::e("[VobList] invalid array for MEM_ArrayUnique");
+      });
   const ptr32_t QSORT_G2 = 8195951;
-  cpu.register_thiscall(QSORT_G2, [](ptr32_t base, int numElt, int eltSize, ptr32_t pCmp) {
-    Log::e("LeGo: TODO: QSORT_G2(...)");
+  cpu.register_cdecl(QSORT_G2, [this](ptr32_t base, int numElt, int eltSize, ptr32_t pCmp) {
+    if(!NamedVobs::sort(mem32,base,numElt,eltSize,pCmp))
+      Log::e("[VobList] unsupported sort count=",numElt," width=",eltSize," comparator=",pCmp);
+    else if(numElt>1)
+      Log::i("[VobList] sorted count=",numElt);
     });
 
   const ptr32_t ZERROR__SETTARGET = 4513616;
@@ -3508,7 +3530,14 @@ void DirectMemory::setupWorldFunctions() {
     });
 
   const ptr32_t OCWORLD__SEARCHVOBLISTBYNAME_G2 = 7866048;
-  cpu.register_thiscall(OCWORLD__SEARCHVOBLISTBYNAME_G2, [](ptr32_t pWorld, std::string vob, ptr32_t pOutArr) {
-    Log::e("LeGo: OCWORLD__SEARCHVOBLISTBYNAME_G2(", vob, ")");
+  cpu.register_thiscall(OCWORLD__SEARCHVOBLISTBYNAME_G2, [this](ptr32_t pWorld, std::string vob, ptr32_t pOutArr) {
+    const auto n = pWorld==memGame._ZCSESSION_WORLD ?
+      NamedVobs::search(mem32,gameScript.world().namedStatics(),staticBase,vob,pOutArr) : -1;
+    if(n<0)
+      Log::e("[VobList] invalid world or result array name=",vob);
+    else if(n==0)
+      Log::d("[VobList] no static mesh name=",vob);
+    else
+      Log::i("[VobList] found name=",vob," count=",n);
     });
   }

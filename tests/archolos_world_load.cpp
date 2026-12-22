@@ -7,6 +7,7 @@
 #include <zenkit/DaedalusVm.hh>
 #include "game/compatibility/waynet32.h"
 #include "game/compatibility/scriptvob.h"
+#include "game/compatibility/namedvobs.h"
 
 using namespace Compatibility;
 
@@ -32,6 +33,65 @@ struct Instance : zenkit::DaedalusTransientInstance {
   void set_float(const Symbol&,uint16_t,float) override { std::abort(); }
   float get_float(const Symbol&,uint16_t) const override { std::abort(); }
   };
+
+static void checkNamedVobs(zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, const zenkit::World& source) {
+  struct Entry { std::string name; uint32_t flags; };
+  std::vector<Entry> entries;
+  auto visit = [&](auto& recurse, const auto& objects) -> void {
+    for(auto& obj:objects) {
+      if(obj->type==zenkit::VirtualObjectType::zCVob && !obj->vob_name.empty() && obj->visual &&
+         obj->visual->type==zenkit::VisualType::MULTI_RESOLUTION_MESH) {
+        auto name = obj->vob_name;
+        for(auto& c:name)
+          c = char(std::toupper(static_cast<unsigned char>(c)));
+        entries.push_back({name,uint32_t(obj->show_visual | (obj->cd_dynamic<<7))});
+        }
+      recurse(recurse,obj->children);
+      }
+    };
+  visit(visit,source.world_vobs);
+  auto bits = vm.find_symbol_by_name("ZCVOB.BITFIELD")->offset_as_member();
+  assert(bits==NamedVobs::bitfield);
+  auto cmp = uint32_t(vm.find_symbol_by_name("MEMINT_QSORT.COMPARE_G2")->get_int());
+  assert(cmp==NamedVobs::compareG2);
+  uint32_t bytes = 0;
+  auto base = NamedVobs::bind(mem,world,entries,bytes);
+  assert(base && mem.findAllocation(bytes,NamedVobs::tag)==base);
+  auto out = mem.alloc(sizeof(zCArray));
+  auto array = mem.deref<zCArray>(out);
+  auto clear = [&]() {
+    mem.free(array->ptr);
+    *array = {};
+    };
+  assert(NamedVobs::search(mem,entries,base,"__absent__",out)==0);
+  assert(NamedVobs::unique(mem,out));
+  assert(NamedVobs::search(mem,entries,base,"spacer",out)==32);
+  auto data = static_cast<ptr32_t*>(mem.derefv(array->ptr,32*4));
+  std::reverse(data,data+32);
+  assert(!NamedVobs::sort(mem,array->ptr,33,4,0));
+  assert(!NamedVobs::sort(mem,array->ptr,32,8,cmp));
+  assert(!NamedVobs::sort(mem,array->ptr,-1,4,cmp));
+  assert(NamedVobs::sort(mem,array->ptr,32,4,cmp));
+  assert(std::is_sorted(data,data+32));
+  assert(NamedVobs::unique(mem,out) && array->numInArray==32);
+  data[0] = data[1];
+  assert(NamedVobs::unique(mem,out) && array->numInArray==31);
+  clear();
+  int requested = 0;
+  vm.override_function("CHANGEVOBCOLLISION",[&](std::string_view name,int32_t,int32_t,int32_t dynamic,int32_t show) {
+    assert(!dynamic && !show);
+    assert(NamedVobs::search(mem,entries,base,std::string(name),out)==1);
+    auto ptr = uint32_t(mem.readInt(array->ptr));
+    assert((mem.readInt(ptr+bits)&0x81)==0x81 && mem.readInt(ptr+184)==int32_t(world));
+    ++requested;
+    clear();
+    });
+  vm.call_function("MG101_DISABLECOLLISION");
+  assert(requested==50);
+  mem.free(out);
+  mem.free(base);
+  std::cout << "MG101: 50 collision targets, 32 SPACER objects and pointer sorting passed" << std::endl;
+  }
 
 static void checkVobs(zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, zenkit::Vfs& vfs) {
   assert(ScriptVob::supported(vm));
@@ -155,6 +215,8 @@ int main(int argc, char** argv) {
               << " vertices=" << mesh.vertices.size() << " roots=" << world.world_vobs.size() << std::endl;
     if(mesh.materials.empty() || mesh.vertices.empty() || !world.way_net)
       return 4;
+    if(std::string_view(argv[i])=="ARCHOLOS_MAINLAND.ZEN")
+      checkNamedVobs(vm,mem,worldPtr,world);
     count = world.way_net->points.size();
     checkWayNet(vfs,vm,mem,worldPtr,*world.way_net);
     assert(inserts==unsigned(i-3));

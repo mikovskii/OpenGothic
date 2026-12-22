@@ -727,7 +727,7 @@ void WorldObjects::addStatic(StaticObj* obj) {
   }
 
 void WorldObjects::addRoot(const std::shared_ptr<zenkit::VirtualObject>& vob, bool startup) {
-  auto p = Vob::load(nullptr,owner,*vob,(startup ? Vob::Startup : Vob::None) | Vob::Static);
+  auto p = Vob::load(nullptr,owner,*vob,(startup ? Vob::Startup : Vob::None) | Vob::Static | Vob::Level);
   if(p==nullptr)
     return;
   rootVobs.emplace_back(std::move(p));

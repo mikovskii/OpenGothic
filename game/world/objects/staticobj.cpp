@@ -13,6 +13,16 @@ StaticObj::StaticObj(Vob* parent, World& world, const zenkit::VirtualObject& vob
   visual.setObjMatrix(transform());
 
   scheme = vob.visual->name;
+  if((flags & Flags::Level) && !vob.vob_name.empty() &&
+     (vob.visual->type==zenkit::VisualType::MESH || vob.visual->type==zenkit::VisualType::MULTI_RESOLUTION_MESH))
+    world.indexStatic(*this,vob);
+  }
+
+bool StaticObj::setScriptFlags(bool visible, bool collision) {
+  if(!visual.setMeshFlags(world,visible,collision))
+    return false;
+  visual.setObjMatrix(transform());
+  return true;
   }
 
 void StaticObj::moveEvent() {

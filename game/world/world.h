@@ -193,6 +193,15 @@ class World final {
     void                 addFreePoint  (const Tempest::Vec3& pos, const Tempest::Vec3& dir, std::string_view name);
     void                 addSound      (const zenkit::VirtualObject& vob);
 
+    struct NamedStatic {
+      std::string name;
+      StaticObj*  object;
+      uint32_t    id;
+      uint32_t    original, flags;
+      };
+    void                 indexStatic(StaticObj& obj, const zenkit::VirtualObject& vob);
+    const auto&          namedStatics() const { return named; }
+    void                 setStaticFlags(size_t index,uint32_t flags);
     void                 invalidateVobIndex();
     void                 addScriptView(uint32_t id, MeshObjects::Mesh&& mesh);
     MeshObjects::Mesh*   scriptView(uint32_t id);
@@ -223,6 +232,7 @@ class World final {
     std::unique_ptr<GlobalEffects>        globFx;
     WorldSound                            wsound;
     WorldObjects                          wobj;
+    std::vector<NamedStatic>              named;
     std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;
     std::unique_ptr<Npc>                  lvlInspector;
 

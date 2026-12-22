@@ -125,6 +125,20 @@ void ObjVisual::setVisual(const zenkit::IItem& hitem, World& world, bool staticD
     }
   }
 
+bool ObjVisual::setMeshFlags(World& world, bool visible, bool collision) {
+  if(type!=M_Mesh || mesh.proto==nullptr)
+    return false;
+  if(!visible)
+    mesh.view = MeshObjects::Mesh();
+  else if(mesh.view.isEmpty())
+    mesh.view = world.addStaticView(mesh.proto,false);
+  if(!collision)
+    mesh.physic = PhysicMesh();
+  else if(mesh.physic.isEmpty())
+    mesh.physic = PhysicMesh(*mesh.proto,*world.physic(),false);
+  return true;
+  }
+
 void ObjVisual::setVisual(const zenkit::VirtualObject& vob, World& world, bool staticDraw) {
   cleanup();
 

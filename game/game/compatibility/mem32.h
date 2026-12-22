@@ -85,6 +85,7 @@ class Mem32 {
     ptr32_t pinAddress(std::string_view comment) const;
     Type    nextScriptReferenceType() const;
     Type    regionType(ptr32_t address, uint32_t size) const;
+    ptr32_t findAllocation(uint32_t size, std::string_view comment) const;
     bool    isAllocation(ptr32_t address, uint32_t size, std::string_view comment) const;
 
   private:

@@ -129,6 +129,13 @@ Mem32::Type Mem32::regionType(ptr32_t address, uint32_t size) const {
   throw std::runtime_error("Missing compatibility reference region");
   }
 
+Mem32::ptr32_t Mem32::findAllocation(uint32_t size, std::string_view comment) const {
+  for(auto& r:region)
+    if(r.comment==comment && isAllocation(r.address,size,comment))
+      return r.address;
+  return 0;
+  }
+
 bool Mem32::isAllocation(ptr32_t address, uint32_t size, std::string_view comment) const {
   // Splitting/coalescing regions and snapshot loading preserve address order.
   const auto r = std::lower_bound(region.begin(),region.end(),address,[](const Region& r, ptr32_t ptr) {
