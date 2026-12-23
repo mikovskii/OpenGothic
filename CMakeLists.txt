@@ -77,6 +77,20 @@ file(GLOB_RECURSE OPENGOTHIC_SOURCES
     "game/*.h"
     "game/*.cpp")
 
+if(APPLE AND NOT IOS)
+  set(ARCHOLOS_SHARED_SOURCES
+      game/game/compatibility/cpu32.cpp
+      game/game/compatibility/mem32.cpp
+      game/game/questlog.cpp
+      game/world/waypoint.cpp)
+  list(TRANSFORM ARCHOLOS_SHARED_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+  list(REMOVE_ITEM OPENGOTHIC_SOURCES ${ARCHOLOS_SHARED_SOURCES})
+  add_library(archolos_shared STATIC ${ARCHOLOS_SHARED_SOURCES})
+  target_compile_options(archolos_shared PRIVATE "$<TARGET_PROPERTY:Gothic2Notr,COMPILE_OPTIONS>")
+  target_link_libraries(archolos_shared PUBLIC zenkit PRIVATE Tempest)
+  target_link_libraries(${PROJECT_NAME} archolos_shared)
+endif()
+
 target_sources(${PROJECT_NAME} PRIVATE ${OPENGOTHIC_SOURCES} ${ObjCSOURCES} icon.rc)
 
 # shaders
@@ -168,6 +182,11 @@ endif()
 
 include_directories(lib/bullet3/src)
 target_link_libraries(${PROJECT_NAME} BulletDynamics BulletCollision LinearMath)
+
+if(TARGET archolos_shared)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
 
 # script for launching in binary directory
 if(WIN32)

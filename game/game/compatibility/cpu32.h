@@ -5,17 +5,22 @@
 #include <vector>
 #include <functional>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <unordered_map>
+#include <utility>
 
 #include "mem32instances.h"
 
-class DirectMemory;
 class Mem32;
 
 class Cpu32 {
   public:
     using ptr32_t = Compatibility::ptr32_t;
 
-    Cpu32(DirectMemory& owner, Mem32& mem32);
+    using AddressName = std::function<std::string_view(ptr32_t)>;
+
+    Cpu32(Mem32& mem32, AddressName addressName);
 
     void exec(const ptr32_t basePc, const uint8_t* code, size_t len);
 
@@ -57,7 +62,7 @@ class Cpu32 {
       }
 
   private:
-    DirectMemory&         owner;
+    AddressName           addressName;
     Mem32&                mem32;
     std::vector<uint32_t> stack;
     uint32_t              eax = 0;

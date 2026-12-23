@@ -118,7 +118,8 @@ const std::string& DirectMemory::memory_instance::get_string(const zenkit::Daeda
   }
 
 
-DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScript(owner), vm(vm), cpu(*this, mem32) {
+DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
+  : gameScript(owner), vm(vm), cpu(mem32, [this](ptr32_t address) { return demangleAddress(address); }) {
   // Virtual pointers include bytecode/symbol addresses: accept snapshots only
   // for the same script, including string literals and original constants.
   scriptFingerprint = 14695981039346656037ull;

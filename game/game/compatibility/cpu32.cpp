@@ -4,12 +4,13 @@
 #include <unordered_set>
 #include <cstring>
 
-#include "directmemory.h"
+#include "mem32.h"
 
 using namespace Tempest;
 using namespace Compatibility;
 
-Cpu32::Cpu32(DirectMemory& owner, Mem32& mem32):owner(owner), mem32(mem32){
+Cpu32::Cpu32(Mem32& mem32, AddressName addressName)
+  : addressName(std::move(addressName)), mem32(mem32) {
   stack.reserve(1024);
   }
 
@@ -247,7 +248,7 @@ void Cpu32::callFunction(ptr32_t func) {
   if(!once.insert(func).second)
     return;
 
-  auto str = owner.demangleAddress(func);
+  auto str = addressName(func);
   if(!str.empty())
     Log::d("ASMINT_OP_call: unknown external function: \"", str, "\"");else
     Log::d("ASMINT_OP_call: unknown external function: ", func);
