@@ -1,0 +1,54 @@
+diff --git a/src/ModelScript.cc b/src/ModelScript.cc
+index 71907dd..16fb3ba 100644
+--- a/src/ModelScript.cc
++++ b/src/ModelScript.cc
+@@ -184,7 +184,7 @@ namespace zenkit {
+ 		proto::read_chunked<ModelScriptBinaryChunkType>(
+ 		    r,
+ 		    "ModelScript.Binary",
+-		    [&script, &ani_index](Read* c, ModelScriptBinaryChunkType type) {
++		    [&script, &ani_index](Read* c, ModelScriptBinaryChunkType type, size_t& end) {
+ 			    switch (type) {
+ 			    case ModelScriptBinaryChunkType::MESH_AND_TREE: {
+ 				    MdsSkeleton mat {};
+@@ -285,14 +285,36 @@ namespace zenkit {
+ 			    }
+ 			    case ModelScriptBinaryChunkType::MODEL_TAG: {
+ 				    MdsModelTag tag {};
+-				    (void) c->read_int();
+-
+-				    auto event_type = c->read_line(false);
++				    // F590 has a tag name, a bone and optional empty fields. The next
++				    // chunk can start with 0x20 (F520), so skip whitespace only inside F590.
++				    auto field = [c, end]() {
++					    std::string value;
++					    while (c->tell() < end && !c->eof()) {
++						    auto ch = c->read_char();
++						    if (ch == '\n' || ch == '\r' || ch == '\0') break;
++						    value.push_back(ch);
++					    }
++					    return value;
++				    };
++				    auto start = c->tell();
++				    auto event_type = field();
++				    if (event_type != "DEF_HIT_LIMB" && event_type != "HIT_LIMB" && end - start >= 4) {
++					    // Also accept legacy records with a four-byte prefix.
++					    c->seek(static_cast<ssize_t>(start + 4), Whence::BEG);
++					    event_type = field();
++				    }
+ 				    if (event_type != "DEF_HIT_LIMB" && event_type != "HIT_LIMB") {
+ 					    ZKLOGW("ModelScript", "Unexpected type for modelTag: \"%s\"", event_type.c_str());
+ 				    }
+
+-				    tag.bone = c->read_line(true);
++				    tag.bone = field();
++				    while (c->tell() < end && !c->eof()) {
++					    auto ch = c->read_char();
++					    if (ch != '\n' && ch != '\r' && ch != '\t' && ch != ' ' && ch != '\0') {
++						    c->seek(-1, Whence::CUR);
++						    break;
++					    }
++				    }
+ 				    script.model_tags.push_back(std::move(tag));
+ 				    break;
+ 			    }
