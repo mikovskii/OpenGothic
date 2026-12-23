@@ -51,27 +51,17 @@ python3 tools/prepare_fonts.py
 python3 tools/check_assets.py "$game"
 [[ "${1:-}" != --prepare ]] || exit 0
 if [[ "${1:-}" != --run ]]; then
-  if [[ ! -e OpenGothic/.git ]]; then
-    git clone --recurse-submodules --branch archolos/performance-v092 https://github.com/Lu2cz/OpenGothic.git OpenGothic
-  fi
-  if [[ "$(git -C OpenGothic branch --show-current)" == archolos/performance-v092 ]]; then
-    git -C OpenGothic switch -c archolos/native-2-ru
-  fi
-  [[ "$(git -C OpenGothic branch --show-current)" == archolos/native-2-ru ]] || {
-    echo "Проверьте текущую ветку OpenGothic"; exit 1
-  }
-  git -C OpenGothic submodule update --init --recursive
-  for patchFile in "$root"/OpenGothic/patches/zenkit-{binary-header,model-tag}.patch; do
-    if ! git -C OpenGothic/lib/ZenKit apply --reverse --check "$patchFile" 2>/dev/null; then
-      git -C OpenGothic/lib/ZenKit apply "$patchFile"
+  git submodule update --init --recursive
+  for patchFile in "$root"/patches/zenkit-{binary-header,model-tag}.patch; do
+    if ! git -C lib/ZenKit apply --reverse --check "$patchFile" 2>/dev/null; then
+      git -C lib/ZenKit apply "$patchFile"
     fi
   done
-  git -C OpenGothic log -5 --oneline
-  git -C OpenGothic submodule status --recursive
-  git -C OpenGothic diff --stat v0.92...HEAD || echo "Не удалось сравнить с v0.92"
+  git log -5 --oneline
+  git submodule status --recursive
   if ! command -v cmake >/dev/null; then brew install cmake; fi
   if ! command -v glslangValidator >/dev/null; then brew install glslang; fi
-  cmake -S OpenGothic -B work/build -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DTEMPEST_BUILD_METAL=ON -DTEMPEST_BUILD_VULKAN=OFF
+  cmake -S . -B work/build -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DTEMPEST_BUILD_METAL=ON -DTEMPEST_BUILD_VULKAN=OFF
   cmake --build work/build --target Gothic2Notr --parallel 4
 fi
 binary="$root/work/build/opengothic/Gothic2Notr"

@@ -8,7 +8,7 @@ for test in ru_menu hardcore world_load runtime media subtitles model_tags; do
     extra=("$build/CMakeFiles/Gothic2Notr.dir/game/game/questlog.cpp.o" -Wl,-dead_strip)
   elif [[ "$test" == media || "$test" == world_load ]]; then
     engine="$build/lib/Tempest/Engine"
-    extra=(-isystem OpenGothic/lib/Tempest/Engine/include "$engine/libTempest.a"
+    extra=(-isystem lib/Tempest/Engine/include "$engine/libTempest.a"
            "$engine/thirdparty/minivorbis/libminivorbis.a" -Wl,-dead_strip -framework AppKit -framework CoreVideo)
     if [[ "$test" == world_load ]]; then
       obj="$build/CMakeFiles/Gothic2Notr.dir/game"
@@ -16,7 +16,7 @@ for test in ru_menu hardcore world_load runtime media subtitles model_tags; do
     fi
   fi
   clang++ -O2 -std=c++20 -arch arm64 -Wall -Wextra -Werror -DZKNO_REM=1 -D_ZK_WITH_MMAP=1 \
-    -IOpenGothic/game -isystem OpenGothic/lib/ZenKit/include "OpenGothic/tests/archolos_$test.cpp" \
+    -Igame -isystem lib/ZenKit/include "tests/archolos_$test.cpp" \
     "${extra[@]}" "$build/lib/ZenKit/libzenkit.a" "$build/lib/ZenKit/vendor/libsquish/libsquish.a" -lz -o "work/check-$test"
 done
 work/check-model_tags work/native-ru/Data/{KM_Anims.mod,Anims.vdf,Anims_Addon.vdf}

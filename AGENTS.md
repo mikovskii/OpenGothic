@@ -1,86 +1,47 @@
-# Archolos on macOS
+# Archolos Native — контекст для следующего ИИ-агента
 
-## Goal
-Make Archolos playable from beginning to end on the target Mac: reliable story
-progression, saves, essential gameplay/UI/audio, and acceptable performance.
-Full Windows DLL or general LeGo/Ikarus parity is not required.
+Снимок на 23 декабря 2026 года. Общайся с владельцем по-русски. Перед изменениями сверь этот снимок с текущей веткой, файлами и свежим игровым журналом. Приоритет имеют последняя задача пользователя и фактическое состояние проекта.
 
-## Sources of truth
-- Roadmap and completion contract: https://github.com/Lu2cz/OpenGothic/issues/1
-- Board: https://github.com/users/Lu2cz/projects/1
-- Evidence, scope, acceptance and progress: the assigned GitHub issue.
-- Implementation: commits and pull requests in Lu2cz's forks.
-- Build/test/launch environment: docs/archolos/environment.md.
-- Recreate after local removal: docs/archolos/recreate-workspace.md (back up private data first).
-- Evidence retention and archive recovery: docs/archolos/storage-retention.md.
-- Initial compatibility audit: docs/archolos/lego-ikarus-audit.md (dated evidence).
-- ARCHOLOS_DEVELOPMENT.md is historical; read only relevant sections.
-Do not duplicate the backlog or completed-work history here.
+## С чего продолжить
 
-## Starting an issue
-- Read this file, the assigned issue, and relevant linked evidence/code.
-- Check branch, worktree changes and pinned dependencies before editing.
-- Use one substantial issue per Codex task and isolated branch/worktree.
-- Base issue branches on origin/archolos/performance-v092 until migration lands.
-- Use explicit --repo Lu2cz/OpenGothic for gh issues/PRs; origin is our fork.
-- Record the task link/ID, branch and worktree in the issue when starting.
-- Keep one active implementation/test run initially; coordinate builds/game runs
-  and installation into shared app bundles. Do not spawn agents without a request.
-- Advance the assigned scope autonomously; record newly found unrelated work in
-  linked issues rather than expanding this task into a library-wide rewrite.
+Ближайшая техническая задача — выяснить, какой фрагмент x86 вызывает ошибки Cpu32 при старте Archolos 2.0 RU. Сначала воспроизведи один вызов и зафиксируй ожидаемый результат тестом. Затем внеси минимальное исправление. Если пользователь дал другую задачу, следуй ей.
 
-## Model selection
-- Choose by uncertainty and failure risk, not expected diff size.
-- Focus/memory, saves, world transitions and NPC synchronization: strongest coding
-  model with high reasoning; unclear UI/parser investigations also start strong.
-- Established small fixes and documentation: faster, cheaper model when adequate.
-- Reassess after diagnosis; acceptance and regression standards stay unchanged.
-- Record recommended tier/reasoning, actual model/settings when exposed, and why
-  in the issue handoff. Never infer an unexposed model from the recommendation.
-- Respect task API override rules; when a tier cannot be selected, retain and
-  disclose the configured default. Do not silently switch a running task's model.
+Цель — полное прохождение The Chronicles of Myrtana: Archolos 2.0 Mod of the Decade Edition с русской локализацией на Apple Silicon. Движок OpenGothic, C++, ARM64, Metal. Без Wine, CrossOver, Rosetta, DXVK и DXMT. Цель 60+ FPS пока не подтверждена измерениями. В дальнейшем нужны Retina, полноэкранный режим, DualSense и упаковка в приложение macOS. World.swift остаётся диагностическим просмотрщиком геометрии.
 
-## Engineering
-- Trace the real flow; fix shared causes when evidence supports them.
-- Reuse existing mechanisms; prefer the smallest correct implementation.
-- Distinguish confirmed failures, hypotheses and untested compatibility gaps.
-- Verify through real gameplay entry points and appropriate regression checks.
-- Static callers, absent warnings and synthetic checkpoints alone do not prove
-  gameplay correctness, visible rendering or campaign completion.
-- Installed scripts are 1.2.11; reference decompilation is 1.2.7, not exact source.
-- Snapshot mapping ABI changes require explicit version/compatibility review.
+## Репозиторий
 
-## Boundaries and authorization
-- GitHub administration, issues, branches, pushes and PRs in Lu2cz's project forks
-  are authorized. Earlier local-only instructions are superseded for these forks.
-- Upstream submissions remain a separate user decision; do not send unsolicited
-  messages or PRs to Try/OpenGothic or other upstream projects.
-- Preserve user saves, original assets/installers and known-good binaries.
-- Use private save/config copies and new output directories for testing.
-- Do not commit game assets, personal saves, credentials or raw private logs.
-- Leave cursor behavior unchanged unless explicitly requested.
-- Defer Steam/GOG/Discord services and legacy Windows debug/renderer emulation;
-  gameplay LeGo View/Render UI remains in scope when demonstrated.
-- Prefix shell commands with rtk; use rtk proxy when raw output is needed.
-- Give the single launch command from the environment guide, not script contents.
+- Ветка `archolos/native-2-ru` в mikovskii/OpenGothic объединяет движок, лаунчер и тесты. Работай из корня. Не клонируй движок внутри и не дублируй инструменты.
+- Базовая ревизия Lu2cz/OpenGothic — `67293f4d` из `archolos/performance-v092`. Результаты для 1.2.11 нельзя переносить на 2.0 без проверки. [Прежние правила проекта](docs/archolos/project-instructions.md) и [окружение](docs/archolos/environment.md) описывают исходный форк 1.2.11.
+- Прочти [инструкции по запуску](docs/archolos-native/README.md), [статус](docs/archolos-native/PROJECT_STATUS.md) и [проблемы](docs/archolos-native/KNOWN_ISSUES.md). Проверь ветку и адреса репозиториев. Не публикуй новые коммиты, PR и сообщения без согласия владельца.
+- Если есть локальный файл `work/archolos-notes.md`, сверь его с текущей задачей и последним игровым журналом.
 
-## Finishing and handing off
-- Update the issue with cause, commits/PR, verification and material limitations.
-- State whether the playable app was updated and identify its exact source/build.
-- Update README campaign progress when new story evidence is verified; date it and
-  link the issue. Keep synthetic exploration separate and avoid a running history.
-- Move the board status honestly: Backlog, Ready, In progress, Needs verification,
-  Done. Close only when acceptance is satisfied; pending player checks stay open.
-- Push meaningful checkpoints to the fork. Integrate verified fixes through a PR
-  targeting our working branch; do not replace the playable app before validation.
-- Leave a concise issue handoff if unfinished. Keep raw evidence local and link
-  reproducible instructions plus a public-safe summary.
-- After implementation/testing finish, apply storage-retention.md and remove the
-  clean published issue worktree/build, even while player verification is pending.
-  Retain one useful input per scenario, compact GitHub verification and one paired
-  rollback; keep extra evidence only for a documented unresolved investigation.
+## Безопасность данных и сборка
 
-## Maintaining this file
-Update only durable goals, constraints, workflow or authoritative reference links.
-Replace obsolete instructions; do not append debugging notes or milestone history.
-Keep this file around 80 lines or fewer. Use issues for changing project state.
+Steam читаем только из `~/Library/Application Support/Steam/steamapps/common/TheChroniclesOfMyrtana/`. Лаунчер готовит `work/native-ru/`, использует отдельные профили `work/session/` и `work/session-hardcore/`. При наличии DLC Hardcore включён по умолчанию. Не удаляй и не заменяй сохранения. Для экспериментов используй отдельные слоты или копии профиля. Не коммить ресурсы, сохранения, логи, бинарники и персональные данные.
+
+Команды для Fish из корня проекта. Встроенные скрипты запускай напрямую по их shebang. После переноса требуется новая сборка из-за абсолютных путей CMake.
+
+```fish
+git status -sb
+git remote -v
+git submodule status --recursive
+git -C lib/ZenKit diff --stat
+./Archolos.command --build
+./tools/check_native.command
+./Archolos.command --run
+python3 tools/check_session.py
+```
+
+Проверяй код возврата каждого шага. Для диагностики Metal есть `./Archolos.command --metal`. Для обычного профиля используй `env ARCHOLOS_HARDCORE=0 ./Archolos.command --run`. Сравнивай одинаковые профили и игровые действия. При отсутствии устройства Metal в среде агента отдельно отметь, что визуальный тест не выполнен.
+
+Лаунчер собирает Release arm64 с Metal без Vulkan, проверяет архитектуру и зависимости `work/build/opengothic/Gothic2Notr`. Параметры запуска — `-g <абсолютный путь к work/native-ru> -game:TheChroniclesOfMyrtana.ini -window -rt 0 -gi 0 -bl 0`. Текущие параметры старта — `ARCHOLOS_MAINLAND.ZEN`, `PC_HERO`.
+
+Сохраняй закреплённые версии Tempest и ZenKit. Не используй `submodule update --remote`. Изменённый `lib/ZenKit` ожидаем после применения `patches/zenkit-binary-header.patch` и `zenkit-model-tag.patch`. Сверь diff до правок. Не сбрасывай чужие изменения. Изменения зависимости оформляй воспроизводимым патчем и тестом в движке.
+
+## Проверка
+
+Пользователь подтвердил старт на корабле, управление и разговоры с NPC. Полное прохождение, сохранения и переходы между мирами требуют дальнейшей проверки. Для ошибок Cpu32 смотри `game/game/compatibility/` и тесты `tests/archolos_*.cpp`.
+
+## Завершение задачи
+
+Сравни один и тот же сценарий до и после. Не скрывай ошибки заглушками. Ноль предупреждений не доказывает правильное поведение. При падении сохрани журнал и стек LLDB. Обнови PROJECT_STATUS.md и KNOWN_ISSUES.md в docs/archolos-native/, укажи проверенную ревизию, профиль, команды, результаты и непроверенные пункты. Делай небольшие локальные коммиты в текущей ветке. Обновляй в этом файле ближайшую задачу и важные изменения контекста.

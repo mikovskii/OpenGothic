@@ -28,3 +28,9 @@ internal/
 
 #os
 .DS_Store
+
+# Local Archolos game data, profiles, logs and build products
+/work/
+/outputs/
+/World
+/tools/__pycache__/
