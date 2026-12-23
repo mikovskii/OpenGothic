@@ -4,7 +4,7 @@
 
 ## С чего продолжить
 
-[Этап 1](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнен. [Контрольный прогон](docs/archolos-native/PROJECT_STATUS.md#stage-1) записан для `e6bb712b`. Продолжай с этапа 2 в уже созданном `~/Developer/ArcholosNative-compat` на ветке `refactor/compat-core`. Первое изменение кода — отдельный воспроизводимый тест одного вызова `cpu.exec`. Используй синтетические данные. Сравни журналы `work/logs/stage1/ship-regular.log` и `ship-hardcore.log` в этом каталоге. При другой задаче следуй запросу пользователя.
+[Этапы 1 и 2](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. [Отчёт этапа 2](docs/archolos-native/PROJECT_STATUS.md#stage-2) относится к `ed1037cf`. Продолжай с этапа 3 в `~/Developer/ArcholosNative-compat` на ветке `refactor/compat-core`. Поиск имён отделён от Cpu32. Следующий шаг — интерфейс гостевой памяти с проверкой границ. До и после изменений запусти [отдельный тест Cpu32](docs/archolos-native/README.md) и сравни журналы с `work/logs/stage2/`. Тест фиксирует остановку при декодировании адресного операнда. Если задача пользователя другая, следуй ей.
 
 Цель — полное прохождение The Chronicles of Myrtana: Archolos 2.0 Mod of the Decade Edition с русской локализацией на Apple Silicon. Движок OpenGothic, C++, ARM64, Metal. Без Wine, CrossOver, Rosetta, DXVK и DXMT. Цель 60+ FPS пока не подтверждена измерениями. В дальнейшем нужны Retina, полноэкранный режим, DualSense и упаковка в приложение macOS. World.swift остаётся диагностическим просмотрщиком геометрии.
 
