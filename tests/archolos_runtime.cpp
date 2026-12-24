@@ -1,5 +1,5 @@
 #include "game/compatibility/mem32instances.h"
-#include "game/compatibility/archolositems.h"
+#include "game/compatibility/archolos/items.h"
 #include "game/questlog.h"
 #include "game/compatibility/scriptoptions.h"
 #include "world/musiczone.h"

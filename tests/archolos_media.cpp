@@ -1,4 +1,4 @@
-#include "game/compatibility/archolosmedia.h"
+#include "game/compatibility/archolos/media.h"
 #include <Tempest/MemReader>
 #include <Tempest/Sound>
 #include <zenkit/Vfs.hh>
@@ -16,8 +16,14 @@ int main(int argc, char** argv) {
   assert(Archolos::decodeAiText(R"(\xA8\_\xb8)")=="\xa8 \xb8");
   assert(Archolos::decodeAiText(R"(\\xcd)") == R"(\xcd)");
   assert(Archolos::decodeAiText(R"(\xF\xgg)") == R"(\xF\xgg)");
-  assert(Archolos::musicFile("02",[](auto&){return true;})=="02.ogg");
-  assert(Archolos::musicFile("03",[](auto&){return false;}).empty());
+  assert(Archolos::menuMusic([](std::string_view){return true;})=="02.ogg");
+  assert(Archolos::menuMusic([](std::string_view f){return f!="02.ogg";})=="02.oga");
+  assert(Archolos::menuMusic([](std::string_view f){return f!="ARCHOLOS_MAINLAND.ZEN";}).empty());
+  assert(Archolos::musicRequest("").empty());
+  assert(Archolos::musicFile("03.ogg",[](auto&){return false;}).empty());
+  assert(Archolos::musicFile("03.wav",[](auto&){return false;})=="03.wav");
+  assert(Archolos::musicZoneField(true,true)==std::string_view("MUSICZONE.NIGHTFIGHT"));
+  assert(Archolos::musicZoneField(false,false)==std::string_view("MUSICZONE.DAY"));
   zenkit::Vfs vfs;
   vfs.mount_disk(argv[1]);
   auto exists = [&](const std::string& file){ return vfs.find(file)!=nullptr; };
@@ -32,7 +38,7 @@ int main(int argc, char** argv) {
       if(!name.ends_with(".OGA"))
         continue;
       auto stem = name.substr(0,name.size()-4);
-      auto file = Archolos::musicFile(stem,exists);
+      auto file = Archolos::musicFile(Archolos::musicRequest(stem),exists);
       assert(!file.empty());
       auto stream = vfs.find(file)->open_read();
       stream->seek(0,zenkit::Whence::END);

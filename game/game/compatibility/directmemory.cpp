@@ -1,9 +1,10 @@
 #include "directmemory.h"
+#include "archolos/items.h"
 #include "zenginarguments.h"
 #include "waynet32.h"
 #include "scriptvob.h"
 #include "namedvobs.h"
-#include "archolosmedia.h"
+#include "archolos/media.h"
 
 #include <zenkit/DaedalusScript.hh>
 #include <Tempest/Log>
@@ -252,8 +253,7 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     gameScript.moveTopicToTop(topic);
     });
 
-  auto armor = vm.find_symbol_by_name("ITEM_KAT_ARMOR");
-  if(armor && armor->get_int()==ITM_CAT_ARMOR && vm.find_symbol_by_name("UNFUCKITEMFLAGS_HOOK")) {
+  if(Archolos::needsItemFlagHook(vm)) {
     safeOverrideFunction("B_UNFUCKITEMFLAGS", [](std::shared_ptr<zenkit::INpc> instance) {
       if(!instance || !instance->user_ptr) {
         Log::e("B_UNFUCKITEMFLAGS: missing native NPC");
@@ -1348,8 +1348,7 @@ void DirectMemory::updateMusic() {
   if(track<=0 && musicZone!=nullptr) {
     const bool night = (musicTags&GameMusic::Ngt)!=0;
     const bool fight = (musicTags&(GameMusic::Fgt|GameMusic::Thr))!=0;
-    auto field = fight ? (night ? "MUSICZONE.NIGHTFIGHT" : "MUSICZONE.DAYFIGHT") :
-                         (night ? "MUSICZONE.NIGHT" : "MUSICZONE.DAY");
+    auto field = Archolos::musicZoneField(night,fight);
     track = vm.find_symbol_by_name(field)->get_int(0,musicZone.get());
     }
   if(track<=0)
@@ -1366,10 +1365,9 @@ void DirectMemory::updateMusic() {
   if(instance==nullptr)
     instance = vm.init_opaque_instance(sym);
   GameMusic::FileTheme theme;
-  theme.file = vm.find_symbol_by_name("MUSICTRACK.FILENAME")->get_string(0,instance.get());
+  theme.file = Archolos::musicRequest(vm.find_symbol_by_name("MUSICTRACK.FILENAME")->get_string(0,instance.get()));
   if(theme.file.empty())
     return;
-  theme.file += ".ogg";
   const auto duration = [&](const char* name) {
     return uint64_t(std::max(0,vm.find_symbol_by_name(name)->get_int(0,instance.get())));
     };

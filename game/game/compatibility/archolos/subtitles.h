@@ -7,6 +7,10 @@
 #include <vector>
 
 namespace Archolos {
+inline std::string subtitleFile(const std::string& video) {
+  return video.substr(0,video.rfind('.'))+".SRT";
+  }
+
 struct VideoCue {
   uint64_t begin, end;
   std::string text;

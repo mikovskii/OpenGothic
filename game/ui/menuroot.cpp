@@ -1,5 +1,5 @@
 #include "menuroot.h"
-#include "game/compatibility/archolosmedia.h"
+#include "game/compatibility/archolos/media.h"
 
 #include <Tempest/Log>
 
@@ -115,12 +115,10 @@ void MenuRoot::setPlayer(const Npc &pl) {
   }
 
 void MenuRoot::processMusicTheme() {
-  if(current!=nullptr && !Gothic::inst().isInGame() &&
-     Resources::hasFile("ARCHOLOS_MAINLAND.ZEN")) {
-    // KmLib InitializeMenu hardcodes track 02 and a 7651 ms overlapping loop.
-    auto file = Archolos::musicFile("02",Resources::hasFile);
+  if(current!=nullptr && !Gothic::inst().isInGame()) {
+    auto file = Archolos::menuMusic(Resources::hasFile);
     if(!file.empty()) {
-      GameMusic::inst().setMusic(GameMusic::FileTheme{file,7651,0,0});
+      GameMusic::inst().setMusic(GameMusic::FileTheme{file,Archolos::menuLoopOverlapMs,0,0});
       return;
       }
     }

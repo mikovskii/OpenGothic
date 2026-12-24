@@ -1,5 +1,5 @@
 #include "inventory.h"
-#include "game/compatibility/archolositems.h"
+#include "game/compatibility/archolos/items.h"
 
 #include <Tempest/Log>
 

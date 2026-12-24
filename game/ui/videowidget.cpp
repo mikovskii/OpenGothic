@@ -1,5 +1,5 @@
 #include "videowidget.h"
-#include "videosubtitles.h"
+#include "game/compatibility/archolos/subtitles.h"
 #include "utils/gthfont.h"
 
 #include <Tempest/Painter>
@@ -309,7 +309,7 @@ void VideoWidget::tick() {
 
   try {
     ctx.reset(new Context(std::move(read)));
-    auto srt = filename.substr(0,filename.rfind('.'))+".SRT";
+    auto srt = Archolos::subtitleFile(filename);
     if(Gothic::settingsGetI("GAME","subTitles") && Resources::hasFile(srt)) {
       try {
         // The intro can run before the world VM is available.

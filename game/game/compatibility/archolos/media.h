@@ -1,20 +1,39 @@
 #pragma once
 
 #include <charconv>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
 namespace Archolos {
+inline const char* musicZoneField(bool night, bool fight) {
+  if(fight)
+    return night ? "MUSICZONE.NIGHTFIGHT" : "MUSICZONE.DAYFIGHT";
+  return night ? "MUSICZONE.NIGHT" : "MUSICZONE.DAY";
+  }
+
+inline std::string musicRequest(std::string_view stem) {
+  return stem.empty() ? std::string{} : std::string(stem)+".ogg";
+  }
+
 template<class Exists>
-std::string musicFile(std::string_view stem, Exists exists) {
-  std::string file(stem);
-  file += ".ogg";
-  if(!exists(file)) {
+std::string musicFile(std::string file, Exists exists) {
+  if(file.ends_with(".ogg") && !exists(file)) {
     file.back() = 'a';
     if(!exists(file))
       return {};
     }
   return file;
+  }
+
+// KmLib InitializeMenu uses track 02 with an overlapping loop.
+inline constexpr uint64_t menuLoopOverlapMs = 7651;
+
+template<class Exists>
+std::string menuMusic(Exists exists) {
+  if(!exists("ARCHOLOS_MAINLAND.ZEN"))
+    return {};
+  return musicFile(musicRequest("02"),exists);
   }
 
 inline bool silenceTrack(std::string_view file) {

@@ -1,5 +1,5 @@
 #include "gamemusic.h"
-#include "game/compatibility/archolosmedia.h"
+#include "game/compatibility/archolos/media.h"
 #include "gothic.h"
 
 #include <Tempest/Sound>
@@ -438,9 +438,7 @@ void GameMusic::loadFileMusic() {
   loadingFileTheme = nextFileTheme;
   // Own the input before dispatch: decoding never holds the Resources lock or
   // accesses the VFS while another world is loading or shutting down.
-  auto file = requestedFile;
-  if(file.ends_with(".ogg"))
-    file = Archolos::musicFile(std::string_view(file).substr(0,file.size()-4),Resources::hasFile);
+  auto file = Archolos::musicFile(requestedFile,Resources::hasFile);
   if(file.empty()) {
     Log::e("Missing music track: ",requestedFile);
     return;

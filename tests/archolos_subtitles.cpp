@@ -1,4 +1,4 @@
-#include "ui/videosubtitles.h"
+#include "game/compatibility/archolos/subtitles.h"
 #include <zenkit/Vfs.hh>
 #include <zenkit/Stream.hh>
 #include <cassert>
@@ -7,6 +7,8 @@
 int main(int argc, char** argv) {
   if(argc!=3)
     return 2;
+  assert(Archolos::subtitleFile("INTROKM.bik")=="INTROKM.SRT");
+  assert(Archolos::subtitleFile("OUTROKM")=="OUTROKM.SRT");
   zenkit::Vfs vfs;
   vfs.mount_disk(argv[1]);
   vfs.mount_disk(argv[2]);
