@@ -1,6 +1,5 @@
-#include "game/compatibility/archoloshardcore.h"
 #include "gothic.h"
-#include "game/compatibility/rumenu.h"
+#include "game/compatibility/archolos/scripts.h"
 
 #include <Tempest/Log>
 #include <Tempest/TextCodec>
@@ -188,8 +187,7 @@ Gothic::Gothic() {
   defaults->set("KEYS", "keyShowMap",     "3200");
   }
 
-  if(Archolos::hardcoreEnabled())
-    defaults->set("HARDCORE","Hardcore_Difficulty",0);
+  Archolos::applyHardcoreDefaults(*defaults);
   detectGothicVersion();
 
   std::u16string_view mod = CommandLine::inst().modPath();
@@ -539,6 +537,8 @@ void Gothic::implStartLoadSave(std::string_view banner,
                                bool load,
                                const std::function<std::unique_ptr<GameSession>(std::unique_ptr<GameSession>&&)> f) {
   loadTex = banner.empty() ? Texture2d() : Resources::loadTextureUncached(banner);
+  if(load && !banner.empty())
+    Log::d("Loading background: ",banner," ",loadTex.w(),"x",loadTex.h());
   loadProgress.store(0);
 
   auto zero=LoadState::Idle;
@@ -727,17 +727,9 @@ std::unique_ptr<zenkit::DaedalusVm> Gothic::createPhoenixVm(std::string_view dat
 zenkit::DaedalusScript Gothic::loadScript(std::string_view datFile, const ScriptLang lang) {
   if(Resources::hasFile(datFile)) {
     auto buf = Resources::getFileBuffer(datFile);
-    zenkit::DaedalusScript script;
-    script.load(buf.get());
-    auto restored = datFile=="MENU.DAT" ? Archolos::restoreMenuPrototype(script,*buf) : std::nullopt;
-    if(restored)
-      Log::i("Restored RU MENU_MAIN base constructor");
-    auto& active = restored ? *restored : script;
-    if(Archolos::hardcoreEnabled() && (datFile=="MENU.DAT" || datFile==defaultGameDatFile())) {
-      Archolos::enableHardcore(active,datFile!="MENU.DAT");
-      Log::i("Archolos Hardcore enabled for ",datFile);
-      }
-    return std::move(active);
+    return Archolos::loadScript(*buf,datFile,defaultGameDatFile(),[](const auto&... args) {
+      Log::i(args...);
+      });
     }
 
   const size_t segment = datFile.find_last_of("\\/");

@@ -1,4 +1,4 @@
-#include "game/compatibility/archoloshardcore.h"
+#include "game/compatibility/archolos/hardcore.h"
 #include "gamemenu.h"
 
 #include <Tempest/Painter>
@@ -871,12 +871,7 @@ void GameMenu::execSingle(Item &it, int slideDx, KeyCodec::Action hint) {
         exitFlag = true;
         break;
       case zenkit::MenuItemSelectAction::START_MENU: {
-        std::string_view target = onSelAction_S[i];
-        if(i==0 && it.name=="MENUITEM_HARDCORE_LEVEL_START") {
-          const int difficulty = Gothic::settingsGetI("HARDCORE","Hardcore_Difficulty");
-          target = Archolos::difficultyTarget(it.name,onSelAction_S,difficulty);
-          Log::i("Hardcore difficulty=",difficulty," menu=",target);
-          }
+        const auto target = Archolos::menuTarget(it.name,onSelAction_S,i,Gothic::settingsGetI);
         if(vm->find_symbol_by_name(target) != nullptr)
           owner.pushMenu(new GameMenu(owner,keyCodec,*vm,target,keyClose()));
         break;

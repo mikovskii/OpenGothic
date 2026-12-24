@@ -1,4 +1,4 @@
-#include "game/compatibility/rumenu.h"
+#include "game/compatibility/archolos/rumenu.h"
 #include <zenkit/DaedalusVm.hh>
 #include <zenkit/Vfs.hh>
 #include <zenkit/addon/daedalus.hh>
