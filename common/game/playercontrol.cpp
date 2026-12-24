@@ -251,6 +251,9 @@ void PlayerControl::onPadAttack(PadAttack a, bool pressed) {
     return;
     }
 
+  if(a!=PadAttack::Aim)
+    aimPadAttack(*pl);
+
   actrl[ActGeneric] = ctrl[Action::ActionGeneric];
   switch(a) {
     case PadAttack::Forward:
@@ -276,6 +279,49 @@ void PlayerControl::onPadAttack(PadAttack a, bool pressed) {
     }
   }
 
+void PlayerControl::aimPadAttack(Npc& pl) {
+  const auto ws = pl.weaponState();
+  padAim = std::nullopt;
+  if(!padFree || targetLock || (ws!=WeaponState::Fist && ws!=WeaponState::W1H && ws!=WeaponState::W2H))
+    return;
+
+  const float base = padHeading ? *padHeading : pl.rotation();
+  auto&       w    = pl.world();
+  Npc*        best = nullptr;
+  float       rate = 0;
+  for(uint32_t i=0; i<w.npcCount(); ++i) {
+    auto npc = w.npcById(i);
+    if(npc==nullptr || npc==&pl || npc->isDead())
+      continue;
+    // others have to be chosen by the player
+    if(npc!=currentFocus.npc && (npc->isDown() || w.script().personAttitude(*npc,pl)!=ATT_HOSTILE))
+      continue;
+    const auto  dp    = npc->centerPosition()-pl.centerPosition();
+    const float score = Gamepad::attackScore(dp.length(), Gamepad::angleDiff(pl.angleDir(dp.x,dp.z),base), padHeading.has_value());
+    if(score<0 || (best!=nullptr && score>=rate) || !pl.canSeeNpc(*npc,true))
+      continue;
+    best = npc;
+    rate = score;
+    }
+
+  if(best!=nullptr) {
+    const auto dp = best->centerPosition()-pl.centerPosition();
+    padAim           = pl.angleDir(dp.x,dp.z);
+    currentFocus     = Focus();
+    currentFocus.npc = best;
+    setTarget(best);
+    }
+  else if(padHeading) {
+    padAim = *padHeading;
+    }
+  padAimUntil = w.tickCount()+250;
+  }
+
+void PlayerControl::setPadSwim(const Gamepad::Swim& dir) {
+  setPadMove(0,0,std::nullopt);
+  padSwim = dir;
+  }
+
 void PlayerControl::setPadMove(float forward, float side, std::optional<float> heading) {
   auto w  = Gothic::inst().world();
   auto pl = w!=nullptr ? w->player() : nullptr;
@@ -288,6 +334,7 @@ void PlayerControl::setPadMove(float forward, float side, std::optional<float> h
   movement.strafeRightLeft.pad = strafe ? side : 0;
   movement.turnRightLeft  .pad = strafe ? 0 : side;
   padHeading                   = heading;
+  padSwim                      = std::nullopt;
   }
 
 void PlayerControl::toggleTargetLock() {
@@ -807,10 +854,18 @@ void PlayerControl::implMove(uint64_t dt) {
     return;
     }
 
+  if(padSwim && pl.isDive()) {
+    implSwim(pl,*padSwim,dt);
+    return;
+    }
+
+  if(padAim && !pl.isAttackAnim() && w->tickCount()>=padAimUntil)
+    padAim = std::nullopt;
+
   int rotation = 0;
-  if(allowRot && padHeading) {
-    const float step = 720.f*(float(dt)/1000.f);
-    const float diff = Gamepad::angleDiff(*padHeading,rot);
+  if(allowRot && (padHeading || padAim)) {
+    const float step = (padAim ? 1080.f : 720.f)*(float(dt)/1000.f);
+    const float diff = Gamepad::angleDiff(padAim ? *padAim : *padHeading,rot);
     rot      += std::min(std::max(diff,-step),step);
     rotation  = std::abs(diff)<1.f ? 0 : (diff>0 ? -1 : 1);
     rotMouse  = 0;
@@ -1190,6 +1245,24 @@ void PlayerControl::quitPicklock(Npc& pl) {
   inv.close();
   pickLockProgress = 0;
   pl.setInteraction(nullptr);
+  }
+
+void PlayerControl::implSwim(Npc& pl, const Gamepad::Swim& dir, uint64_t dt) {
+  const float dtF    = float(dt)/1000.f;
+  auto        follow = [](float from, float to, float step) {
+    return from + std::min(std::max(Gamepad::angleDiff(to,from),-step),step);
+    };
+  rotMouse     = 0;
+  rotMouseY    = 0;
+  runAngleDest = 0;
+
+  if(dir.move) {
+    if(dir.turn)
+      pl.setDirection(follow(pl.rotation(),dir.yaw,360.f*dtF));
+    pl.setDirectionY(follow(pl.rotationY(),dir.pitch,180.f*dtF));
+    }
+  pl.setAnimRotate(0);
+  pl.setAnim(dir.move ? Npc::Anim::Move : Npc::Anim::Idle);
   }
 
 void PlayerControl::assignRunAngle(Npc& pl, float rotation, uint64_t dt) {

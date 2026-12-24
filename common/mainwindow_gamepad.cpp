@@ -616,9 +616,25 @@ void MainWindow::tickGamepad(uint64_t dt) {
 
   // The camera orbits the hero, and the stick sets the direction relative to it.
   const bool orbit = Gothic::settingsGetI("GAMEPAD","modernMovement")!=0 && !camera->isFirstPerson() &&
-                     !pl->isDive() && pl->interactive()==nullptr;
+                     pl->interactive()==nullptr;
+  const auto ws    = pl->weaponState();
+  const bool melee = (ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H);
+  const bool run   = orbit && (ws==WeaponState::NoWeapon || (melee && !player.hasTargetLock()));
   const float view = camera->spin().y;
-  if(orbit && pl->weaponState()==WeaponState::NoWeapon) {
+  player.setPadFree(run);
+  if(orbit && pl->isDive()) {
+    padCamera = true;
+    float vertical = 0;
+    for(auto& i:padHeld) {
+      if(i.command==Command::Jump)
+        vertical -= 1;
+      if(i.command==Command::Use && player.focus().item==nullptr)
+        vertical += 1;
+      }
+    player.setPadSwim(Gamepad::swimDirection(move,view,camera->spin().x,vertical));
+    return;
+    }
+  if(run) {
     padCamera = true;
     if(amount<=0.f) {
       player.setPadMove(0,0,std::nullopt);

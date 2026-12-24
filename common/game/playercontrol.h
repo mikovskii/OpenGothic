@@ -1,6 +1,7 @@
 #pragma once
 
 #include "world/focus.h"
+#include "utils/gamepad.h"
 #include "utils/keycodec.h"
 #include "constants.h"
 
@@ -44,6 +45,10 @@ class PlayerControl final {
     void  onPadAttack(PadAttack a, bool pressed);
     /// @param heading direction to run to, in degrees; turns the hero instead of strafing
     void  setPadMove(float forward, float side, std::optional<float> heading);
+    /// Free swimming under water. Replaces setPadMove until its next call.
+    void  setPadSwim(const Gamepad::Swim& dir);
+    /// The camera is free: attacks turn the hero to an enemy.
+    void  setPadFree(bool v) { padFree = v; }
     void  toggleTargetLock();
     bool  hasTargetLock() const { return targetLock; }
     void  switchTarget(bool right);
@@ -160,6 +165,10 @@ class PlayerControl final {
     WeaponAction   wctrlLast = WeaponAction::WeaponMele; //!< Reminder for weapon toggle.
 
     std::optional<float> padHeading;                     //!< Direction of the stick, if it turns the hero.
+    std::optional<Gamepad::Swim> padSwim;
+    std::optional<float> padAim;                         //!< Direction of the running attack.
+    uint64_t       padAimUntil=0;
+    bool           padFree=false;
     bool           targetLock=false;
     uint8_t        lastSpell=0;
 
@@ -196,6 +205,8 @@ class PlayerControl final {
     void           processLadder(Npc& pl, Interactive& inter, KeyCodec::Action key);
     void           quitPicklock(Npc& pl);
     void           setPos(std::array<float,3> a, uint64_t dt, float speed);
+    void           implSwim(Npc& pl, const Gamepad::Swim& dir, uint64_t dt);
+    void           aimPadAttack(Npc& pl);
     void           assignRunAngle(Npc& pl, float rotation, uint64_t dt);
     void           setAnimRotate (Npc& pl, float rotation, int anim, bool force, uint64_t dt);
     void           processAutoRotate(Npc& pl, float& rot, uint64_t dt);

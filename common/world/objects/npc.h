@@ -89,6 +89,7 @@ class Npc final {
 
     bool       setPosition (float x,float y,float z);
     bool       setPosition (const Tempest::Vec3& pos);
+    static float angleDir(float x,float z);
     void       setDirection(const Tempest::Vec3& pos);
     void       setDirection(float rotation);
     void       setDirectionY(float rotation);
@@ -556,7 +557,6 @@ class Npc final {
     void      saveTrState(Serialize& fout) const;
     void      loadTrState(Serialize& fin);
 
-    static float angleDir(float x,float z);
 
     uint8_t   calcAniComb() const;
     uint64_t  perceptionTimeClampt() const;

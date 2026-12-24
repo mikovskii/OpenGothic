@@ -1121,7 +1121,7 @@ void MainWindow::tickCamera(uint64_t dt) {
       auto spin = camera.spin();
       if(pl->interactive()==nullptr && !pl->isDown() && !padCamera)
         spin.y = pl->rotation();
-      if(pl->isDive() && !camera.isMarvin())
+      if(pl->isDive() && !camera.isMarvin() && !padCamera)
         spin.x = -pl->rotationY();
       camera.setSpin(spin);
       camera.setTarget(pos);

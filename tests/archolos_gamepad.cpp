@@ -59,6 +59,30 @@ int main() {
   assert(direction({0,-0.9f},none,RightUp)==RightDown);
 
   assert(std::abs(angleDiff(170,-170)+20)<0.01f);
+
+  // under water the stick follows the camera, buttons add the vertical part
+  {
+  auto near = [](float a, float b) { return std::abs(angleDiff(a,b))<0.1f; };
+  auto s = swimDirection({0,1},40,0,0);
+  assert(s.move && s.turn && near(s.yaw,40) && near(s.pitch,0));
+  s = swimDirection({0,1},40,30,0);    // looks down
+  assert(near(s.yaw,40) && near(s.pitch,-30));
+  s = swimDirection({0,-1},40,30,0);   // backs off, away from the bottom
+  assert(near(s.yaw,220) && near(s.pitch,30));
+  s = swimDirection({1,0},40,30,0);
+  assert(near(s.yaw,-50) && near(s.pitch,0));
+  s = swimDirection({0,1},40,0,1);
+  assert(near(s.yaw,40) && near(s.pitch,45));
+  s = swimDirection({0,0},40,30,-1);   // straight down keeps the heading
+  assert(s.move && !s.turn && near(s.pitch,-90));
+  assert(!swimDirection({0,0},40,30,0).move);
+  }
+
+  // an attack goes to the enemy at the stick, not to the closest one
+  assert(attackScore(300,10,true)<attackScore(150,60,true));
+  assert(attackScore(150,120,true)<0);
+  assert(attackScore(150,120,false)>=0 && attackScore(150,120,false)<attackScore(450,0,false));
+  assert(attackScore(600,0,false)<0);
   assert(std::abs(angleDiff(-540,10)-170)<0.01f);
   // layout of the player
   std::map<std::pair<std::string,std::string>,std::string> ini = {

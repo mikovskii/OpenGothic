@@ -62,6 +62,41 @@ enum class Command : uint8_t {
 
 inline bool has(Button mask, Button b) { return (mask & b)!=Button::None; }
 
+/// Direction under water, in degrees.
+struct Swim {
+  bool  move  = false;
+  bool  turn  = false; // yaw is valid: the hero doesn't go straight up or down
+  float yaw   = 0;
+  float pitch = 0;     // up is positive
+  };
+
+/// @param viewPitch elevation of the camera, positive if it looks down
+/// @param vertical  1 to rise, -1 to go down
+inline Swim swimDirection(Tempest::Vec2 stick, float viewYaw, float viewPitch, float vertical) {
+  constexpr float toDeg = 180.f/float(M_PI);
+  const float ahead = stick.y*std::cos(viewPitch/toDeg);
+  const float up    = vertical - stick.y*std::sin(viewPitch/toDeg);
+  const float flat  = std::sqrt(ahead*ahead + stick.x*stick.x);
+  Swim ret;
+  ret.move = flat>0.01f || std::abs(up)>0.01f;
+  ret.turn = flat>0.1f;
+  if(ret.turn)
+    ret.yaw = viewYaw - std::atan2(stick.x,ahead)*toDeg;
+  if(ret.move)
+    ret.pitch = std::atan2(up,flat)*toDeg;
+  return ret;
+  }
+
+/// How well an enemy fits an attack, the lowest is the best. Negative if it doesn't.
+/// @param angle between the enemy and the stick, or the hero if the stick is released
+inline float attackScore(float distance, float angle, bool stick) {
+  constexpr float range = 500;
+  angle = std::abs(angle);
+  if(distance>range || (stick && angle>70.f))
+    return -1;
+  return distance/range + angle/180.f*(stick ? 2.f : 0.5f);
+  }
+
 inline bool isRepeatable(Command c) { return Command::Up<=c && c<=Command::Right; }
 
 /// @param held   Buttons that were already down.
