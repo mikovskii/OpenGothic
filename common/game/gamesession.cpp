@@ -1,4 +1,5 @@
 #include "gamesession.h"
+#include "compatibility/archolos/scripts.h"
 #include "savegameheader.h"
 
 #include <Tempest/Log>
@@ -83,7 +84,8 @@ GameSession::GameSession(std::string file) {
   Gothic::inst().setLoadingProgress(70);
 
   const bool testMode = false;
-  if(!testMode)
+  const bool heroFirst = Archolos::requiresHeroForInit(vm->getVm());
+  if(!testMode && !heroFirst)
     initScripts(true);
 
   std::string_view hero = testMode ? "PC_ROCKEFELLER" : Gothic::inst().defaultPlayer();
@@ -108,6 +110,8 @@ GameSession::GameSession(std::string file) {
     wrld->createPlayer(hero);
   wrld->postInit();
 
+  if(!testMode && heroFirst)
+    initScripts(true);
   wrld->triggerOnStart(true);
   cam->reset(wrld->player());
   Gothic::inst().setLoadingProgress(96);
@@ -398,7 +402,9 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
     wrld->load(fin);
     }
 
-  initScripts(wss.isEmpty());
+  const bool heroFirst = Archolos::requiresHeroForInit(vm->getVm());
+  if(!heroFirst)
+    initScripts(wss.isEmpty());
 
   if(1) {
     // put hero to world
@@ -407,6 +413,8 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   if(auto hero = wrld->player())
     vm->setInstanceNPC("HERO",*hero);
 
+  if(heroFirst)
+    initScripts(wss.isEmpty());
   wrld->triggerOnStart(wss.isEmpty());
 
   if(vm->hasSymbolName("_LEGO_CHANGELEVELHOOKEND"))

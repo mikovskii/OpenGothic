@@ -5,6 +5,12 @@
 
 namespace Archolos {
 
+// INIT_FEATURES_ALWAYS changes the hero's face during INIT_GLOBAL.
+inline bool requiresHeroForInit(zenkit::DaedalusScript& script) {
+  return script.find_symbol_by_name("INIT_FEATURES_ALWAYS")!=nullptr &&
+         script.find_symbol_by_name("NPC_CHANGEFACE.HEADTEX")!=nullptr;
+  }
+
 // Only scripts resolved by their full archive name receive parser hooks.
 template<class Log>
 zenkit::DaedalusScript loadScript(zenkit::Read& input, std::string_view datFile,

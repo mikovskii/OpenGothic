@@ -26,11 +26,15 @@ static int checkMode(const char* root, bool hardcore) {
     return 3;
   auto log = [](const auto&... args) { (std::cout << ... << args) << '\n'; };
   auto content = Archolos::loadScript(*game->open_read(),"GOTHIC.DAT","GOTHIC.DAT",log);
+  if(!Archolos::requiresHeroForInit(content))
+    return 10;
   if(content.find_symbol_by_name("SAVE_VERSION")->get_int()!=(hardcore ? 102 : 2) ||
      content.find_symbol_by_name("HARDCORE")->get_int()!=int(hardcore))
     return 4;
 
   auto script = Archolos::loadScript(*menu->open_read(),"MENU.DAT","GOTHIC.DAT",log);
+  if(Archolos::requiresHeroForInit(script))
+    return 11;
   if(script.find_symbol_by_name("HARDCORE")->get_int()!=int(hardcore))
     return 5;
   IMenu::register_(script);
