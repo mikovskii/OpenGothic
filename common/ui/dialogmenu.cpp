@@ -333,8 +333,11 @@ bool DialogMenu::aiOutput(Npc &npc, std::string_view msg, Npc* speaker) {
   if(std::getenv("OPENGOTHIC_PROFILE")!=nullptr && std::getenv("OPENGOTHIC_TRIALOG_TRACE")!=nullptr) {
     auto& vm = Gothic::inst().world()->script().getVm();
     auto value = [&](const char* name) { auto s=vm.find_symbol_by_name(name); return s!=nullptr ? s->get_int() : 0; };
+    // Script name of the speaker: display names depend on the game language.
+    auto* who = vm.find_symbol_by_index((speaker!=nullptr ? speaker : &npc)->instanceSymbol());
     Log::i("[TRIALOG] output=",msg," actor=",npc.displayName()," label=",pl==&npc ? "player" : current.speaker,
            " running=",value("TRIA_RUNNING")," self=",value("TRIA_SELF")," last=",value("TRIA_LAST"),
+           " speaker=",who!=nullptr ? who->name() : "",
            " text=",Gothic::inst().world()->script().messageByName(msg));
     }
   auto game = Gothic::inst().gameSession();

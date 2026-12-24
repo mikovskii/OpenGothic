@@ -48,9 +48,9 @@ try:
             "[CAPTAIN_PROBE] select DIA_JORN_Q101_WHATSUP_NO" in trace), "Missing Jorn captain choice"
     assert "Go bother someone else." not in trace, "Empty dialogue selected an unrelated subtitle"
     assert "_TRIA_Copy: Invalid NPC" not in trace, "Legacy speaker swapping still ran"
-    for message, speaker in (("TRIA_Jorn_Q101_JornTrialog_01_03", "Jorn"),
-                             ("TRIA_Timo_Q101_TimoTrialog_06_03", "Timo")):
-        assert re.search(r"output=" + re.escape(message) + r" actor=.*? label=" + speaker + r" running=", trace), message
+    for message, speaker in (("TRIA_Jorn_Q101_JornTrialog_01_03", "NONE_1_JORN"),
+                             ("TRIA_Timo_Q101_TimoTrialog_06_03", "NONE_6_TIMO")):
+        assert re.search(r"output=" + re.escape(message) + r" .*? speaker=" + speaker + r" text=", trace), message
     assert re.search(r"output=TRIA_Captain_Q101_TimoTrialog_08_04 actor=(.+?) label=\1 running=", trace)
     assert "[CAPTAIN_PROBE] complete" in trace, "Cutscene did not return control"
     assert "[CAPTAIN_PROBE] save finalized" in trace, "Save did not finish"
