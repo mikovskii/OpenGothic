@@ -1,5 +1,54 @@
 # Archolos Native • 24 декабря 2026
 
+## Рабочая ветка после этапа 6
+
+24 декабря 2026 года по решению владельца продолжили разработку в `~/Developer/ArcholosNative` на `integration/upstream-20261224`. Проверенная ревизия — `aa94f40f`. Ветка `refactor/compat-core` сохранена на `e29778de`, её сборка — в `work/build-refactor-e29778de/`. Каталог `work/stage6-integration` оставлен для сравнения на `aa94f40f` с отсоединённым HEAD. Прежние команды сравнения двух каталогов ниже описывают состояние до переключения.
+
+После `git submodule sync --recursive` и `git submodule update --init --recursive` сверили изменения Tempest и ZenKit с контрольным каталогом. Патчи совпали побайтно. Чистая сборка CMake Release arm64 с Metal в `work/build/`, `./Archolos.command --build` и `./tools/check_native.command` прошли, 9/9 тестов. SHA-256 Gothic2Notr — `cbe1835db8d54c28ab488d1eaccce6a0e9ec4addf3c222d610d723c05e04c698`. Журналы сборки — `work/logs/integration-main/`.
+
+Отдельный профиль Hardcore, сложность 2, запуск `zsh work/logs/stage6/smoke.sh main`. С контрольным `fixed` совпали 175/175 строк по `python3 work/logs/integration-main/compare.py main` и полный отчёт `python3 tools/check_session.py work/logs/stage6/main/run.log`. HERO = PC_HERO, версия 102, разговор с NPC 86192 завершён. Пользовательские сохранения и переходы между мирами не проверяли. Следующий этап — 7.
+
+<a id="stage-6"></a>
+## Этап 6. Пробное слияние с Try/OpenGothic
+
+24 декабря 2026 года. Для обоих сравнений использован один результат `git fetch upstream master` с `https://github.com/Try/OpenGothic.git` — `3a094287c9feedcef5c1f63e9c0621bd5c24051a`. Общая база — `2855fa51957bac9e7ce83f938ec127a0ab3badce`. Оба запуска `git merge-tree --write-tree --name-only <ревизия> 3a094287` вернули 1. Считали записи CONFLICT каждого типа.
+
+| Ревизия | Содержимое | Добавлен с обеих сторон | Расположение | Подмодули |
+|---|---:|---:|---:|---:|
+| До рефакторинга `7710c7c8528873abc4affe71a52b3faa1c1128f6` | 16 | 1 | 10 | 2 |
+| После этапа 5 `83bc5eecd62be12732cbf8bd0dcc5b3b3c455a02` | 18 | 1 | 17 | 2 |
+
+Дополнительные конфликты содержимого возникли в CMakeLists.txt и cpu32.h. Upstream перенёс общие исходники из `game/` в `common/`, поэтому Git запросил расположение новых файлов адаптера и правил мода. В обеих версиях независимо добавлен AGENTS.md. Число конфликтов не показывает, работает ли игра.
+
+В `work/stage6-integration` создали ветку `integration/upstream-20261224` от `83bc5eec` и выполнили `git merge --no-commit --no-ff 3a094287`. Сохранили локальные инструкции и README. Общий код и исходники тестовой библиотеки перенесли в `common/`, сохранили пути include относительно этого каталога. Адаптировали вызовы отрисовки, звука, интерфейса и поиска цели. Все изменения интеграции изолированы от `refactor/compat-core`.
+
+- Tempest перешёл с Lu2cz `fb9fa22d` на Try `0049742c`. Обновились получение кадра через swapchain и цикл событий macOS. Исправление переполнения длины звука уже есть. Локальный патч возвращает измерение GPU и размер окна профиля, устраняет ссылку на удалённый заголовок и заменяет T_LIKELY на атрибут C++20.
+- ZenKit перешёл с Lu2cz `6fa71bfb` на GothicKit `ddf27dec`. Оба патча заголовков и тегов применились без изменений. Отдельным патчем перенесли из форка поле INpc::focus_vob и точный поиск реплики с тестом. В upstream также изменилось чтение alpha_test и MultiResolutionMesh.
+- Взяли .gitmodules и закреплённые версии upstream, включая dmusic `4e3c9968` и новый rapidjson `f54b0e47`. Bullet и TinySoundFont остались на прежних ревизиях. Использовали `git submodule update --init --recursive` без --remote.
+
+Пробное слияние — `a2d87bebc3e5d0de1704d2cb54997151b87636ed`. В нём изменение upstream `8453b238` оставляло HERO пустым во время INIT_GLOBAL. В `aa94f40fc02b26537e6e1ecbbbc57b3bbd546874` вернули создание героя до инициализации для скриптов с INIT_FEATURES_ALWAYS и NPC_CHANGEFACE.HEADTEX. В тесте archolos_hardcore проверили распознавание игровых скриптов и меню в обоих режимах.
+
+Чистая сборка в каталоге интеграции после `./Archolos.command --prepare` и применения патчей лаунчера:
+
+```fish
+cmake -S . -B work/clean -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DTEMPEST_BUILD_METAL=ON -DTEMPEST_BUILD_VULKAN=OFF
+cmake --build work/clean --target Gothic2Notr archolos_native_tests --parallel 10
+./tools/check_native.command work/clean
+```
+
+Первую сборку остановил удалённый заголовок Tempest. После адаптации повторили сборку с нуля, после исправления HERO пересобрали изменённые цели. Итоговый ARM64 SHA-256 — `da4b05b5bc31779bf1b0d06c7d8afbba37808c86e0576ca3c137f6503946fd5f`. Прошли 9/9 тестов, включая семь миров и 558 MSB без диагностики f590.
+
+Журналы находятся в основном каталоге `work/logs/stage6/`. Отдельные профили Hardcore, сложность 2, scaleVideos=-1, OPENGOTHIC_ARCHOLOS_HARDCORE=1, OPENGOTHIC_CAPTAIN_SKIP=1, OPENGOTHIC_PROFILE=1, параметры лаунчера с -nomenu. Команды для новых имён профилей — `zsh work/logs/stage6/smoke.sh before2` и `zsh work/logs/stage6/clean.sh fixed2`. Для сохранённых запусков сравнили `python3 tools/check_session.py` по каждому run.log и `python3 work/logs/stage6/compare.py fixed`.
+
+| Проверка | before · 83bc5eec | after · a2d87beb | fixed · aa94f40f |
+|---|---:|---:|---:|
+| NPC_CHANGEFACE без NPC | 0 | 1 | 0 |
+| HERO при INIT_GLOBAL | PC_HERO | NULL | PC_HERO |
+| Версия сохранений | 102 | 102 | 102 |
+| Завершён разговор с NPC 86192 | да | да | да |
+
+Совпали все 175 выбранных строк даже в промежуточной сборке. Регрессию выявило сравнение счётчиков check_session.py. После исправления отчёты before и fixed идентичны. На снимке fixed/profile.png видны каюта и герой. За 180 кадров при 1280×720 получили 79,66 и 67,88 FPS соответственно. По одному прогону нельзя оценить устойчивую производительность. [Ограничения](KNOWN_ISSUES.md#stage-6).
+
 <a id="primary-worktree"></a>
 ## Основной рабочий каталог
 

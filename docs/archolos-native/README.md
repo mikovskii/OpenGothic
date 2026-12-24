@@ -4,7 +4,7 @@
 
 ## Локальная разработка
 
-Основной каталог — `~/Developer/ArcholosNative`, локальная ветка — `refactor/compat-core`. Здесь находятся Git, подмодули, лаунчер, тесты и журналы в `work/logs/stage1/` – `stage5/`. Для сравнения с версией до рефакторинга используйте `git diff 7710c7c8 HEAD`. Вспомогательный каталог `ArcholosNative-compat` для сборки и запуска не требуется.
+Основной каталог — `~/Developer/ArcholosNative`, рабочая ветка — `integration/upstream-20261224`. Здесь находятся Git, подмодули, лаунчер, тесты и журналы в `work/logs/stage1/` – `stage6/`. Для сравнения с версией до рефакторинга используйте `git diff 7710c7c8 HEAD`. Для сравнения с версией до обновления upstream используйте `git diff e29778de HEAD`. Каталоги `ArcholosNative-compat` и `work/stage6-integration` для разработки не нужны.
 
 ## Первая сборка
 
@@ -23,7 +23,7 @@ cd ArcholosNative
 ./Archolos.command --run
 ```
 
-Сборка создаёт локальную копию игровых ресурсов в `work/native-ru/`, формирует INI и исправляет дату копии архива шрифтов. Затем лаунчер инициализирует закреплённые подмодули, применяет два патча из `patches/` к ZenKit и собирает Release arm64 с Metal. Бинарник находится в `work/build/opengothic/Gothic2Notr`. После сборки `git status` показывает локальные изменения в `lib/ZenKit`. Проверить их можно через `git -C lib/ZenKit diff`.
+Сборка создаёт локальную копию игровых ресурсов в `work/native-ru/`, формирует INI и исправляет дату копии архива шрифтов. Затем лаунчер инициализирует закреплённые подмодули, применяет три патча к ZenKit и один к Tempest из `patches/` и собирает Release arm64 с Metal. Бинарник находится в `work/build/opengothic/Gothic2Notr`. После сборки `git status` показывает локальные изменения в `lib/ZenKit` и `lib/Tempest`. Проверить их можно через `git -C lib/ZenKit diff` и `git -C lib/Tempest diff`.
 
 ## Запуск и профили
 

@@ -4,13 +4,13 @@
 
 ## С чего продолжить
 
-[Этапы 1–5](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. [Отчёт этапа 5](docs/archolos-native/PROJECT_STATUS.md#stage-5) относится к `28c38c7d`. Продолжай с этапа 6 из `~/Developer/ArcholosNative` на ветке `refactor/compat-core`. Сравни исходную ревизию `7710c7c8` и текущий HEAD с одной ревизией upstream. Для пробных слияний используй отдельные рабочие каталоги по плану. Правила мода находятся в `game/game/compatibility/archolos/`. Сравнивай запуски с `work/logs/stage5/`. [Ограничения](docs/archolos-native/KNOWN_ISSUES.md#stage-5) включают ручную проверку сложности и переходы в Hardcore. При другой задаче следуй запросу пользователя.
+[Этапы 1–6](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. Работай только в основном каталоге `~/Developer/ArcholosNative` на `integration/upstream-20261224`. Продолжай с этапа 7. Сверь журнал `work/logs/stage6/main/run.log` с контрольным `work/logs/stage6/fixed/run.log` и старым журналом из плана. Для ASMINT сначала зафиксируй PC, границы блока и ожидаемое поведение синтетическим тестом. [Этап 6](docs/archolos-native/PROJECT_STATUS.md#stage-6) и [ограничения](docs/archolos-native/KNOWN_ISSUES.md#stage-6). При другой задаче следуй запросу пользователя.
 
 Цель — полное прохождение The Chronicles of Myrtana: Archolos 2.0 Mod of the Decade Edition с русской локализацией на Apple Silicon. Движок OpenGothic, C++, ARM64, Metal. Без Wine, CrossOver, Rosetta, DXVK и DXMT. Цель 60+ FPS пока не подтверждена измерениями. В дальнейшем нужны Retina, полноэкранный режим, DualSense и упаковка в приложение macOS. World.swift остаётся диагностическим просмотрщиком геометрии.
 
 ## Репозиторий
 
-- Все изменения, сборки и тесты выполняй из корня `~/Developer/ArcholosNative`. Вспомогательный worktree `ArcholosNative-compat` оставлен для сравнения на `7710c7c8`. Он может отсутствовать. Для сравнения достаточно `git diff 7710c7c8 HEAD`. Не клонируй движок внутри и не дублируй инструменты.
+- Ветка `refactor/compat-core` сохранена на `e29778de`. Каталоги `work/stage6-integration` и `../ArcholosNative-compat` оставлены для сравнения на `aa94f40f` и `7710c7c8`. Не дублируй там правки. Сравнить код можно через `git diff e29778de HEAD`.
 - Базовая ревизия Lu2cz/OpenGothic — `67293f4d` из `archolos/performance-v092`. Результаты для 1.2.11 нельзя переносить на 2.0 без проверки. [Прежние правила проекта](docs/archolos/project-instructions.md) и [окружение](docs/archolos/environment.md) описывают исходный форк 1.2.11.
 - Прочти [инструкции по запуску](docs/archolos-native/README.md), [статус](docs/archolos-native/PROJECT_STATUS.md) и [проблемы](docs/archolos-native/KNOWN_ISSUES.md). Проверь ветку и адреса репозиториев. Не публикуй новые коммиты, PR и сообщения без согласия владельца.
 - Если есть локальный файл `work/archolos-notes.md`, сверь его с текущей задачей и последним игровым журналом.
@@ -26,6 +26,7 @@ git status -sb
 git remote -v
 git submodule status --recursive
 git -C lib/ZenKit diff --stat
+git -C lib/Tempest diff --stat
 ./Archolos.command --build
 ./tools/check_native.command
 ./Archolos.command --run
@@ -36,11 +37,11 @@ python3 tools/check_session.py
 
 Лаунчер собирает Release arm64 с Metal без Vulkan, проверяет архитектуру и зависимости `work/build/opengothic/Gothic2Notr`. Параметры запуска — `-g <абсолютный путь к work/native-ru> -game:TheChroniclesOfMyrtana.ini -window -rt 0 -gi 0 -bl 0`. Текущие параметры старта — `ARCHOLOS_MAINLAND.ZEN`, `PC_HERO`.
 
-Сохраняй закреплённые версии Tempest и ZenKit. Не используй `submodule update --remote`. Изменённый `lib/ZenKit` ожидаем после применения `patches/zenkit-binary-header.patch` и `zenkit-model-tag.patch`. Сверь diff до правок. Не сбрасывай чужие изменения. Изменения зависимости оформляй воспроизводимым патчем и тестом в движке.
+Сохраняй закреплённые версии Tempest и ZenKit. Не используй `submodule update --remote`. Лаунчер применяет к `lib/ZenKit` три патча `patches/zenkit-*.patch`, к `lib/Tempest` — `patches/tempest-profile.patch`. Оба подмодуля после сборки отмечены как изменённые. Сверь diff до правок. Не сбрасывай чужие изменения. Изменения зависимости оформляй воспроизводимым патчем и тестом в движке.
 
 ## Проверка
 
-Пользователь подтвердил старт на корабле, управление и разговоры с NPC. Полное прохождение, сохранения и переходы между мирами требуют дальнейшей проверки. Для ошибок Cpu32 смотри `game/game/compatibility/` и тесты `tests/archolos_*.cpp`.
+Пользователь подтвердил старт на корабле, управление и разговоры с NPC. Полное прохождение, сохранения и переходы между мирами требуют дальнейшей проверки. Для ошибок Cpu32 смотри `common/game/compatibility/` и тесты `tests/archolos_*.cpp`.
 
 ## Завершение задачи
 
