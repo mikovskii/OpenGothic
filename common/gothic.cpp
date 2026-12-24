@@ -186,6 +186,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("GAME", "mouseSensitivity",    0.5f);
   defaults->set("GAME", "invCatOrder",         "COMBAT,POTION,FOOD,ARMOR,MAGIC,RUNE,DOCS,OTHER,NONE");
   defaults->set("GAME", "invMaxColumns",       5);
+  defaults->set("GAME", "modernInventory",     1);
   defaults->set("GAME", "animatedWindows",     1);
   defaults->set("GAME", "useGothic1Controls",  1);
   defaults->set("GAME", "highlightMeleeFocus", 0);

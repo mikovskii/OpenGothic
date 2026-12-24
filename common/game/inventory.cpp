@@ -850,6 +850,45 @@ void Inventory::applyArmor(Item &it, Npc &owner, int32_t sgn) {
     }
   }
 
+const Item* Inventory::equipped(EquipSlot s) const {
+  const Item* slots[EquipSlots] = {armor,belt,amulet,ringL,ringR};
+  return s<EquipSlots ? slots[s] : nullptr;
+  }
+
+bool Inventory::fits(const Item& it, EquipSlot s) {
+  // same order as in Inventory::use
+  const auto mflag = uint32_t(it.mainFlag());
+  const auto flag  = uint32_t(it.itemFlag());
+  if((flag & ITM_SHIELD) || (mflag & (ITM_CAT_NF | ITM_CAT_FF | ITM_CAT_RUNE)))
+    return false;
+  if(mflag & ITM_CAT_ARMOR)
+    return s==Armor;
+  if(flag & ITM_BELT)
+    return s==Belt;
+  if(flag & ITM_AMULET)
+    return s==Amulet;
+  return (flag & ITM_RING) && (s==RingL || s==RingR);
+  }
+
+bool Inventory::equipAt(EquipSlot s, size_t cls, Npc& owner) {
+  if(s>=EquipSlots)
+    return false;
+  Item** slots[EquipSlots] = {&armor,&belt,&amulet,&ringL,&ringR};
+  Item*& slot = *slots[s];
+  if(cls==size_t(-1)) {
+    setSlot(slot,nullptr,owner,false);
+    return true;
+    }
+  Item* it = findByClass(cls);
+  if(it==nullptr || !fits(*it,s))
+    return false;
+  if(slot==it)
+    return true;
+  if(it->count()<=it->equipCount())
+    return false; // all of them are in use
+  return setSlot(slot,it,owner,false);
+  }
+
 bool Inventory::use(size_t cls, Npc &owner, uint8_t slotHint, bool force) {
   Item* it=findByClass(cls);
   if(it==nullptr)

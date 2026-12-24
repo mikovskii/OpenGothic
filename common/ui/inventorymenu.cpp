@@ -19,34 +19,25 @@ using namespace Tempest;
 static constexpr int headerTop     = 70;
 static constexpr int headerSpacing = 30;
 
-struct InventoryMenu::Page {
-  Page()=default;
-  Page(const Page&)=delete;
-  virtual ~Page()=default;
+size_t InventoryMenu::Page::size() const {
+  if(is(nullptr))
+    return 0;
+  size_t ret = 0;
+  for(auto it=iterator(); it.isValid(); ++it)
+    ret++;
+  return ret;
+  }
 
-  size_t                      size() const {
-    if(is(nullptr))
-      return 0;
-    size_t ret = 0;
-    auto it = iterator();
-    while(it.isValid()) {
-      ret++;
-      ++it;
-      }
-    return ret;
-    }
-  Inventory::Iterator         get(size_t id) const {
-    auto it = iterator();
-    for(size_t i=0; i<id && it.isValid(); ++i)
-      ++it;
-    return it;
-    }
+Inventory::Iterator InventoryMenu::Page::get(size_t id) const {
+  auto it = iterator();
+  for(size_t i=0; i<id && it.isValid(); ++i)
+    ++it;
+  return it;
+  }
 
-  virtual bool                is(const Inventory* i) const { return i==nullptr; }
-  virtual Inventory::Iterator iterator() const { throw std::runtime_error("index out of range");  }
-
-  int32_t                     category = 0;
-  };
+Inventory::Iterator InventoryMenu::Page::iterator() const {
+  throw std::runtime_error("index out of range");
+  }
 
 struct InventoryMenu::InvPage : InventoryMenu::Page {
   InvPage(const Inventory& i):inv(i){}
@@ -266,6 +257,7 @@ void InventoryMenu::setupCategories() {
   categoryG1     = Gothic::settingsGetI("GAME","invCatG1Mode")!=0;
   categoryOnLast = Gothic::settingsGetI("GAME","invCatChangeOnLast")!=0;
   infoItem       = nullptr;
+  focus          = Focus::Grid;
 
   if(!categoryG1)
     category = 0; else
@@ -290,7 +282,7 @@ bool InventoryMenu::setCategory(int pos) {
   category = size_t(pos);
   applyCategory();
   for(size_t i=(categoryG1 ? 1 : 0); i<2; ++i) {
-    pageLocal[i].sel   -= std::min(pageLocal[i].sel, pageLocal[i].scroll*columsCount);
+    pageLocal[i].sel   -= std::min(pageLocal[i].sel, pageLocal[i].scroll*columns());
     pageLocal[i].scroll = 0;
     }
   return true;
@@ -308,19 +300,20 @@ bool InventoryMenu::shiftCategory(int dir, bool force) {
 
   auto& sel = activePageSel();
   if(dir<0)
-    return sel.sel%columsCount==0 && setCategory(int(category)-1);
-  if((sel.sel+1)%columsCount!=0 && sel.sel+1<activePage().size())
+    return sel.sel%columns()==0 && setCategory(int(category)-1);
+  if((sel.sel+1)%columns()!=0 && sel.sel+1<activePage().size())
     return false;
   if((categoryG1 && !isPlayerPage()) || !setCategory(int(category)+1))
     return false;
   // stay at the right edge, so the same key goes on to the next category
-  sel.sel += columsCount-1-sel.sel%columsCount;
+  sel.sel += columns()-1-sel.sel%columns();
   return true;
   }
 
 void InventoryMenu::switchCategory(int dir) {
   if(state==State::Closed || state==State::LockPicking)
     return;
+  focus = Focus::Grid;
   shiftCategory(dir,true);
   adjustScroll();
   update();
@@ -329,8 +322,8 @@ void InventoryMenu::switchCategory(int dir) {
 size_t InventoryMenu::selectedItem() {
   if(state==State::Closed || state==State::LockPicking)
     return size_t(-1);
-  auto it = activePage().get(activePageSel().sel);
-  return it.isValid() ? it->clsId() : size_t(-1);
+  auto* it = infoTarget();
+  return it!=nullptr ? it->clsId() : size_t(-1);
   }
 
 bool InventoryMenu::processCategoryKey(const KeyEvent& e) {
@@ -358,6 +351,9 @@ void InventoryMenu::processMove(KeyEvent& e) {
   auto       key   = keycodec.tr(e);
   const bool left  = key==KeyCodec::Left  || key==KeyCodec::RotateL;
   const bool right = key==KeyCodec::Right || key==KeyCodec::RotateR;
+  if(isModern() && state==State::Equip &&
+     moveModern(right ? 1 : (left ? -1 : 0), key==KeyCodec::Back ? 1 : (key==KeyCodec::Forward ? -1 : 0)))
+    return;
   if((left || right) && shiftCategory(left ? -1 : 1, (e.modifier&Event::M_Shift)==Event::M_Shift))
     return;
 
@@ -374,7 +370,7 @@ void InventoryMenu::processMove(KeyEvent& e) {
 void InventoryMenu::moveLeft(bool usePage) {
   auto& sel = activePageSel();
 
-  if(usePage && sel.sel%columsCount==0 && page>0)
+  if(usePage && sel.sel%columns()==0 && page>0)
     page--;
   else if(sel.sel>0)
     sel.sel--;
@@ -385,7 +381,7 @@ void InventoryMenu::moveRight(bool usePage) {
   auto&        sel    = activePageSel();
   const size_t pCount = pagesCount();
 
-  if(usePage && ((sel.sel+1u)%columsCount==0 || sel.sel+1u==pg.size() || pg.size()==0) && page+1u<pCount)
+  if(usePage && ((sel.sel+1u)%columns()==0 || sel.sel+1u==pg.size() || pg.size()==0) && page+1u<pCount)
     page++;
   else if(sel.sel+1<pg.size())
     sel.sel++;
@@ -394,8 +390,8 @@ void InventoryMenu::moveRight(bool usePage) {
 void InventoryMenu::moveUp() {
   auto& sel = activePageSel();
 
-  if(sel.sel>=columsCount)
-    sel.sel -= columsCount;
+  if(sel.sel>=columns())
+    sel.sel -= columns();
   else
     moveLeft(false);
   }
@@ -404,8 +400,8 @@ void InventoryMenu::moveDown() {
   auto& pg  = activePage();
   auto& sel = activePageSel();
 
-  if(sel.sel+columsCount<pg.size())
-    sel.sel += columsCount;
+  if(sel.sel+columns()<pg.size())
+    sel.sel += columns();
   else
     moveRight(false);
   }
@@ -417,6 +413,10 @@ void InventoryMenu::keyDownEvent(KeyEvent &e) {
     }
 
   infoItem = nullptr; // the action may change what is known about the item
+  if(isModern() && keyModern(e)) {
+    update();
+    return;
+    }
   processMove(e);
 
   if(processCategoryKey(e)) {
@@ -481,7 +481,9 @@ void InventoryMenu::mouseDownEvent(MouseEvent &e) {
   if(state==State::LockPicking)
     return;
 
-  if (e.button==MouseEvent::ButtonLeft)
+  if (e.button==MouseEvent::ButtonLeft && focus==Focus::Replace)
+    acceptReplacement();
+  else if (e.button==MouseEvent::ButtonLeft && focus==Focus::Grid)
     onItemAction(Item::NSLOT);
   else if (e.button==MouseEvent::ButtonRight)
     close();
@@ -506,17 +508,30 @@ void InventoryMenu::mouseWheelEvent(MouseEvent &e) {
   scrollDelta += e.delta;
   if(scrollDelta>0) {
     for(int i=0;i<scrollDelta/120;++i)
-      moveUp();
+      if(!moveModern(0,-1))
+        moveUp();
     scrollDelta %= 120;
     } else {
     for(int i=0;i<-scrollDelta/120;++i)
-      moveDown();
+      if(!moveModern(0,1))
+        moveDown();
     scrollDelta %= 120;
     }
   adjustScroll();
   }
 
+size_t InventoryMenu::columns() const {
+  if(isModern())
+    return state==State::Ransack ? 3 : 5;
+  return columsCount;
+  }
+
 size_t InventoryMenu::rowsCount() const {
+  if(isModern()) {
+    if(state!=State::Ransack || pageOth==nullptr)
+      return 5;
+    return std::clamp<size_t>((pageOth->size()+2)/3,1,3);
+    }
   const int iy=std::max(headerTop,margins().top)+headerHeight()+headerSpacing;
   return size_t((h()-iy-infoHeight()-std::max(20,margins().bottom))/slotSize().h);
   }
@@ -681,11 +696,30 @@ void InventoryMenu::onTakeStuff() {
   adjustScroll();
   }
 
+void InventoryMenu::takeAll() {
+  if(player==nullptr || pageOth==nullptr || (state!=State::Chest && state!=State::Ransack))
+    return;
+  for(int i=0; i<1000; ++i) {
+    auto it = pageOth->get(0);
+    if(!it.isValid())
+      break;
+    const size_t cls = it->clsId(), size = pageOth->size();
+    if(state==State::Chest)
+      player->addItem(cls,*chest,it.count()); else
+      player->addItem(cls,*trader,it.count());
+    if(pageOth->size()>=size)
+      break;
+    }
+  infoItem = nullptr;
+  adjustScroll();
+  update();
+  }
+
 void InventoryMenu::adjustScroll() {
   auto& page = activePage();
   auto& sel  = activePageSel();
   sel.sel = std::min(sel.sel, std::max<size_t>(page.size(),1)-1);
-  while(sel.sel<sel.scroll*columsCount) {
+  while(sel.sel<sel.scroll*columns()) {
     if(sel.scroll<=1){
       sel.scroll=0;
       return;
@@ -694,7 +728,7 @@ void InventoryMenu::adjustScroll() {
     }
 
   const size_t hcount=rowsCount();
-  while(sel.sel>=(sel.scroll+hcount)*columsCount) {
+  while(sel.sel>=(sel.scroll+hcount)*columns()) {
     sel.scroll+=1;
     }
   }
@@ -709,6 +743,11 @@ void InventoryMenu::drawAll(Painter &p, Npc &player, DrawPass pass) {
 
   if(state==State::LockPicking)
     return;
+
+  if(isModern()) {
+    drawModern(p,pass);
+    return;
+    }
 
   const int wcount = int(columsCount);
   const int hcount = int(rowsCount());
@@ -879,6 +918,17 @@ void InventoryMenu::drawHeader(Painter &p, std::string_view title, int x, int y)
   fnt.drawText(p,x+(dw-tw)/2,y+dh/2+th/2,title);
   }
 
+void InventoryMenu::refreshInfo(const Item& r) {
+  auto* world = Gothic::inst().world();
+  if(world==nullptr)
+    return;
+  world->script().updateDescription(r);
+  if(infoItem!=&r) {
+    infoItem = &r;
+    world->script().onItemInfo(r);
+    }
+  }
+
 void InventoryMenu::drawInfo(Painter &p) {
   const float scale = Gothic::interfaceScale(this);
   const auto  area  = clientRect();
@@ -895,13 +945,7 @@ void InventoryMenu::drawInfo(Painter &p) {
     return;
 
   auto& r = *pg.get(sel.sel);
-  if(auto* world = Gothic::inst().world()) {
-    world->script().updateDescription(r);
-    if(infoItem!=&r) {
-      infoItem = &r;
-      world->script().onItemInfo(r);
-      }
-    }
+  refreshInfo(r);
   if(tex) {
     p.setBrush(*tex);
     p.drawRect(x,y,dw,dh,

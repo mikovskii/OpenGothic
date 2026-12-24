@@ -5,6 +5,7 @@
 #include <Tempest/Timer>
 
 #include "graphics/inventoryrenderer.h"
+#include "ui/inventoryicons.h"
 #include "game/inventory.h"
 #include "game/gamescript.h"
 #include "game/scriptitem.h"
@@ -54,6 +55,17 @@ class InventoryMenu : public Tempest::Widget {
     void  switchCategory(int dir);
     /// @return Class of the selected item, or size_t(-1).
     size_t selectedItem();
+    void  takeAll();
+    /// Next or previous of the three equipment sets.
+    void  switchEquipSet(int dir);
+
+    /// Panels in the style of Modern Input, see modernInventory in Gothic.ini.
+    static bool    isModern();
+    void           setPad(bool active, bool sony, bool quickEdit);
+    void           setQuickItems(std::vector<size_t>&& items) { quickItems = std::move(items); }
+    /// Middle and cell size of the quick item cross.
+    Tempest::Point quickEditCenter() const;
+    int            quickEditCell() const;
 
     void  tick(uint64_t dt);
     void  draw(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
@@ -75,7 +87,19 @@ class InventoryMenu : public Tempest::Widget {
     void  mouseWheelEvent(Tempest::MouseEvent& event) override;
 
   private:
-    struct Page;
+    struct Page {
+      Page()=default;
+      Page(const Page&)=delete;
+      virtual ~Page()=default;
+
+      size_t                      size() const;
+      Inventory::Iterator         get(size_t id) const;
+
+      virtual bool                is(const Inventory* i) const { return i==nullptr; }
+      virtual Inventory::Iterator iterator() const;
+
+      int32_t                     category = 0;
+      };
     struct InvPage;
     struct TradePage;
     struct RansackPage;
@@ -121,9 +145,38 @@ class InventoryMenu : public Tempest::Widget {
     std::vector<HudItem>      hudItems;
     bool                      scriptItems = false; // the renderer holds items drawn by a script
 
+    // modern look
+    enum class Focus : uint8_t {
+      Grid,
+      Equip,   // worn armor, belt, amulet and rings
+      Replace, // choice of an item for the slot
+      };
+    struct Layout {
+      float k = 1; // pixels per unit, the screen is at least 2560x1440 units
+      int   x = 0, y = 0;
+      int   px(float v) const { return int(v*k); }
+      Tempest::Rect rect(float rx, float ry, float rw, float rh) const {
+        return Tempest::Rect(x+px(rx),y+px(ry),px(rw),px(rh));
+        }
+      };
+    struct Hint {
+      InventoryIcons::Icon icon;
+      std::string_view     button; // instead of the icon
+      std::string_view     text;
+      };
+    InventoryIcons            icons;
+    Focus                     focus      = Focus::Grid;
+    size_t                    equipSel   = 0;
+    size_t                    replaceSel = 0;
+    std::vector<size_t>       quickItems;
+    bool                      padActive  = false;
+    bool                      padSony    = false;
+    bool                      padEdit    = false;
+
     size_t                    columsCount = 5;
     int32_t                   scrollDelta = 0;
 
+    size_t                    columns() const;
     size_t                    rowsCount() const;
 
     Tempest::Size             slotSize() const;
@@ -159,4 +212,32 @@ class InventoryMenu : public Tempest::Widget {
     void          drawCategory(Tempest::Painter& p, int x, int y, bool playerSide);
     void          drawHeader(Tempest::Painter& p, std::string_view title, int x, int y);
     void          drawInfo  (Tempest::Painter& p);
+    void          refreshInfo(const Item& r);
+
+    Layout        layout() const;
+    const Item*   infoTarget();
+    std::vector<const Item*> replacements() const;
+    bool          moveModern(int dx, int dy);
+    bool          keyModern(const Tempest::KeyEvent& e);
+    void          selectEquipSet(int id);
+    int           equipSet() const;
+    void          acceptReplacement();
+    std::vector<Hint> hints() const;
+
+    void          drawModern    (Tempest::Painter& p, DrawPass pass);
+    void          drawPanel     (Tempest::Painter& p, const Tempest::Rect& r);
+    void          drawFrame     (Tempest::Painter& p, const Tempest::Rect& r, const Tempest::Color& c, int width);
+    void          drawCell      (Tempest::Painter& p, const Tempest::Rect& r, bool selected);
+    void          drawDivider   (Tempest::Painter& p, int x0, int x1, int y, bool arrow);
+    int           drawLabel     (Tempest::Painter& p, int x, int cy, std::string_view text, const Tempest::Color& c,
+                                 float size, Tempest::AlignFlag align = Tempest::NoAlign);
+    void          drawMark      (Tempest::Painter& p, const Tempest::Rect& cell, std::string_view text, int row);
+    void          drawTitle     (Tempest::Painter& p, const Tempest::Rect& panel, std::string_view text);
+    void          drawGrid      (Tempest::Painter& p, DrawPass pass, const Page& page, const PageLocal& sel, int x, int y, size_t rows);
+    void          drawStats     (Tempest::Painter& p, int x0, int x1, int cy);
+    void          drawTabs      (Tempest::Painter& p, int x, int y);
+    void          drawEquipment (Tempest::Painter& p, DrawPass pass, const Tempest::Rect& panel);
+    void          drawCard      (Tempest::Painter& p, int x, int y);
+    void          drawHints     (Tempest::Painter& p);
+    std::string   panelTitle() const;
   };

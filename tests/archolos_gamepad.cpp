@@ -38,6 +38,10 @@ int main() {
   assert(command(Context::Loot,Button::DpadUp,Button::LeftTrigger,false)==Command::Up);
   assert(command(Context::Inventory,Button::West,none,false)==Command::None); // no accidental drop of a stack
   assert(command(Context::Loot,Button::West,none,false)==Command::TakeStack);
+  assert(command(Context::Loot,Button::North,none,false)==Command::TakeAll);
+  assert(command(Context::Inventory,Button::North,none,false)==Command::DropItem);
+  assert(command(Context::Inventory,Button::LeftTrigger,none,false)==Command::PrevEquipSet);
+  assert(command(Context::Inventory,Button::RightTrigger,none,false)==Command::NextEquipSet);
   assert(command(Context::Lock,LeftLeft,none,false)==Command::LockLeft);
   for(uint32_t i=0; i<28; ++i)
     assert(command(Context::None,Button(1u<<i),none,false)==Command::None);

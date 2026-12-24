@@ -367,6 +367,7 @@ class Npc final {
     void      useItem    (size_t item, uint8_t slotHint, bool force);
     void      setCurrentItem(size_t item);
     void      unequipItem(size_t item);
+    bool      equipAt      (Inventory::EquipSlot slot, size_t item);
     void      addItem    (size_t id, Interactive& chest, size_t count=1);
     void      addItem    (size_t id, Npc& from,          size_t count=1);
     void      moveItem   (size_t id, Interactive& to,    size_t count=1);

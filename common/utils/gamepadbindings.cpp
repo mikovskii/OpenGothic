@@ -53,6 +53,7 @@ constexpr CommandName itemCommands[] = {
   {"Up",Command::Up}, {"Down",Command::Down}, {"Left",Command::Left}, {"Right",Command::Right},
   {"Accept",Command::Accept}, {"Back",Command::Back}, {"DropItem",Command::DropItem}, {"TakeStack",Command::TakeStack},
   {"SwitchSide",Command::SwitchSide}, {"PrevCategory",Command::PrevCategory}, {"NextCategory",Command::NextCategory},
+  {"TakeAll",Command::TakeAll}, {"PrevEquipSet",Command::PrevEquipSet}, {"NextEquipSet",Command::NextEquipSet},
   {"QuickAccess",Command::QuickAccess},
   };
 

@@ -120,6 +120,8 @@ class MainWindow : public Tempest::Window {
     void assignQuickItem(int slot, bool remove);
     auto quickItemKey   (int slot) const -> std::string;
     auto quickItem      (int slot) const -> size_t; // class of the item, or -1
+    static auto quickItemKey(int set, int slot) -> std::string;
+    static auto quickItem   (int set, int slot) -> size_t;
     int  quickSets() const;
     void loadGamepadBindings();
     void drawQuickPanel   (Tempest::Painter& p);

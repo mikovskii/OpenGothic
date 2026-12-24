@@ -3877,6 +3877,10 @@ void Npc::useItem(size_t item, uint8_t slotHint, bool force) {
   invent.use(item,*this,slotHint,force);
   }
 
+bool Npc::equipAt(Inventory::EquipSlot slot, size_t item) {
+  return invent.equipAt(slot,item,*this);
+  }
+
 void Npc::setCurrentItem(size_t item) {
   invent.setCurrentItem(item);
   }

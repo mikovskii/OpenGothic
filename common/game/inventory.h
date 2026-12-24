@@ -24,6 +24,15 @@ class Inventory final {
     bool         isEmpty() const;
     void         normalizeArcholosItemFlags();
 
+    enum EquipSlot : uint8_t {
+      Armor,
+      Belt,
+      Amulet,
+      RingL,
+      RingR,
+      EquipSlots,
+      };
+
     void         load(Serialize& s, Npc& owner);
     void         load(Serialize& s, Interactive& owner, World &w);
     void         save(Serialize& s) const;
@@ -113,6 +122,11 @@ class Inventory final {
     Item*  currentSpell(uint8_t s) { return numslot[s]; }
     const Item*  currentSpell(uint8_t s) const { return numslot[s]; }
     Item*  findByFlags(ItmFlags f, uint32_t num) const;
+
+    const Item*  equipped(EquipSlot s) const;
+    static bool  fits(const Item& it, EquipSlot s);
+    /// Puts an item into this very slot, size_t(-1) clears it.
+    bool   equipAt(EquipSlot s, size_t cls, Npc& owner);
 
     uint8_t currentSpellSlot() const;
     bool    hasStateItem() const;

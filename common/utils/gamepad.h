@@ -44,7 +44,7 @@ enum class Command : uint8_t {
   Up, Down, Left, Right,
   // keys for the ui
   Accept, Back, Delete, DropItem, TakeStack, SwitchSide,
-  PrevCategory, NextCategory,
+  PrevCategory, NextCategory, TakeAll, PrevEquipSet, NextEquipSet,
   // quick items: up, right, down, left
   QuickAccess, NextSet,
   Assign0, Assign1, Assign2, Assign3,
@@ -213,8 +213,14 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
     if(ctx==Context::Inventory) {
       if(b==Button::LeftThumb)
         return Command::QuickAccess;
+      if(b==Button::LeftTrigger)
+        return Command::PrevEquipSet;
+      if(b==Button::RightTrigger)
+        return Command::NextEquipSet;
       return b==Button::North ? Command::DropItem : Command::None;
       }
+    if(b==Button::North)
+      return Command::TakeAll;
     if(b==Button::West)
       return Command::TakeStack;
     if(b==Button::LeftTrigger || b==Button::RightTrigger)

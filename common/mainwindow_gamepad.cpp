@@ -253,6 +253,14 @@ void MainWindow::padCommand(Command cmd) {
     inventory.switchCategory(cmd==Command::PrevCategory ? -1 : 1);
     return;
     }
+  if(cmd==Command::PrevEquipSet || cmd==Command::NextEquipSet) {
+    inventory.switchEquipSet(cmd==Command::PrevEquipSet ? -1 : 1);
+    return;
+    }
+  if(cmd==Command::TakeAll) {
+    inventory.takeAll();
+    return;
+    }
   if(Command::Assign0<=cmd && cmd<=Command::Assign3) {
     assignQuickItem(int(cmd)-int(Command::Assign0),false);
     return;
@@ -366,13 +374,21 @@ int MainWindow::quickSets() const {
   }
 
 std::string MainWindow::quickItemKey(int slot) const {
+  return quickItemKey(padQuickSet,slot);
+  }
+
+std::string MainWindow::quickItemKey(int set, int slot) {
   static const char* names[4] = {"Up","Right","Down","Left"};
-  return "quick" + std::to_string(padQuickSet+1) + names[slot];
+  return "quick" + std::to_string(set+1) + names[slot];
   }
 
 size_t MainWindow::quickItem(int slot) const {
+  return quickItem(padQuickSet,slot);
+  }
+
+size_t MainWindow::quickItem(int set, int slot) {
   auto       world = Gothic::inst().world();
-  const auto name  = Gothic::settingsGetS("GAMEPAD",quickItemKey(slot));
+  const auto name  = Gothic::settingsGetS("GAMEPAD",quickItemKey(set,slot));
   if(world==nullptr || name.empty())
     return size_t(-1);
   auto* sym = world->script().getVm().find_symbol_by_name(name);
@@ -430,6 +446,18 @@ void MainWindow::drawQuickPanel(Painter& p) {
   auto pl    = Gothic::inst().player();
   if(inventory.isOpen()!=InventoryMenu::State::Equip)
     padQuickEdit = false;
+  const bool sony   = padCurrent<padDevices.size() &&
+                      padDevices[padCurrent].device().name.find("Dual")!=std::string::npos;
+  const bool modern = InventoryMenu::isModern();
+  inventory.setPad(padActive,sony,padQuickEdit);
+  if(modern && inventory.isActive()) {
+    std::vector<size_t> all;
+    for(int set=0; set<quickSets(); ++set)
+      for(int i=0; i<4; ++i)
+        if(const auto cls = quickItem(set,i); cls!=size_t(-1))
+          all.push_back(cls);
+    inventory.setQuickItems(std::move(all));
+    }
   const int  mode = Gothic::settingsGetI("GAMEPAD","quickPanel");
   const bool hud  = mode==2 || (mode==1 && padActive);
   if(world==nullptr || pl==nullptr)
@@ -443,13 +471,19 @@ void MainWindow::drawQuickPanel(Painter& p) {
   if(back==nullptr || front==nullptr)
     return;
 
-  const float scale = statusBarScale()*std::clamp(Gothic::settingsGetF("GAMEPAD","quickPanelScale"),0.5f,2.f);
+  float scale = statusBarScale()*std::clamp(Gothic::settingsGetF("GAMEPAD","quickPanelScale"),0.5f,2.f);
+  if(padQuickEdit && modern)
+    scale = float(inventory.quickEditCell())/48.f;
   const int   cell  = int((padQuickEdit ? 48.f : 38.f)*scale);
   const int   step  = cell + int(3.f*scale);
   // above the health bar, or next to the hero's inventory
   int cx = std::max(10,margins().left)   + step + cell/2;
   int cy = h() - std::max(10,margins().bottom) - int(34.f*statusBarScale()) - step - cell/2;
-  if(padQuickEdit) {
+  if(padQuickEdit && modern) {
+    cx = inventory.quickEditCenter().x;
+    cy = inventory.quickEditCenter().y;
+    }
+  else if(padQuickEdit) {
     cx = w()/2;
     cy = int(float(h())*0.42f);
     p.setBrush(Color(0,0,0,0.5f));
@@ -459,7 +493,7 @@ void MainWindow::drawQuickPanel(Painter& p) {
   const Point dir[4] = {{0,-1},{1,0},{0,1},{-1,0}};
   for(int i=0; i<4; ++i) {
     const Rect r(cx+dir[i].x*step-cell/2, cy+dir[i].y*step-cell/2, cell, cell);
-    p.setBrush(Color(0,0,0,0.4f));
+    p.setBrush(Color(0,0,0,padQuickEdit && modern ? 0.85f : 0.4f));
     p.drawRect(r);
     p.setBrush(*back);
     p.drawRect(r.x,r.y,r.w,r.h, 0,0,back->w(),back->h());
@@ -491,13 +525,10 @@ void MainWindow::drawQuickPanel(Painter& p) {
     fnt.drawText(p,cx-sz.w/2,cy+sz.h/2,num);
     }
 
-  if(!padQuickEdit)
+  if(!padQuickEdit || modern)
     return;
 
   // hints, the fonts of the Russian version use Windows-1251
-  bool sony = false;
-  if(padCurrent<padDevices.size())
-    sony = padDevices[padCurrent].device().name.find("Dual")!=std::string::npos;
   const std::string cross = "\xCA\xF0\xE5\xF1\xF2\xEE\xE2\xE8\xED\xE0";                                     // Крестовина
   const std::string l1    = sony ? "L1" : "LB", l3 = sony ? "L3" : "LS";
   const std::string back2 = sony ? "\xCA\xF0\xF3\xE3" : "B";                                                  // Круг
@@ -522,7 +553,7 @@ void MainWindow::drawQuickCounters(PaintEvent& e) {
   if(quickSlots.empty())
     return;
   Painter p(e);
-  const float scale = float(quickSlots[0].w)/48.f;
+  const float scale = float(quickSlots[0].w)/(padQuickEdit && InventoryMenu::isModern() ? 80.f : 48.f);
   auto        fnt   = Resources::font(scale);
   for(size_t i=0; i<quickSlots.size(); ++i) {
     if(quickCount[i]<0 || quickCount[i]==1)
