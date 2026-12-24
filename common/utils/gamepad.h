@@ -28,6 +28,7 @@ enum class Context : uint8_t {
   Menu,
   Dialog,
   Inventory, // items of the hero
+  QuickAccess, // inventory, assigning quick items
   Loot,      // chest, body, trade
   Lock,
   World,
@@ -44,7 +45,9 @@ enum class Command : uint8_t {
   Accept, Back, Delete, DropItem, TakeStack, SwitchSide,
   PrevCategory, NextCategory,
   // quick items: up, right, down, left
+  QuickAccess, NextSet,
   Assign0, Assign1, Assign2, Assign3,
+  Remove0, Remove1, Remove2, Remove3,
   Quick0,  Quick1,  Quick2,  Quick3,
   // held in the world
   Use, Jump, Attack, AttackLeft, AttackRight, Block, Aim,
@@ -53,6 +56,8 @@ enum class Command : uint8_t {
   Cancel, Sneak, Weapon, DrawMelee, DrawRanged, DrawMagic, PrevSpell, NextSpell,
   TargetLock, PrevTarget, NextTarget,
   OpenMenu, OpenInventory, OpenJournal, OpenStatus, OpenMap, QuickSave, QuickLoad,
+  // a key of the keyboard, assigned by the player
+  Key,
   };
 
 inline bool has(Button mask, Button b) { return (mask & b)!=Button::None; }
@@ -63,7 +68,6 @@ inline bool isRepeatable(Command c) { return Command::Up<=c && c<=Command::Right
 /// @param locked The hero keeps a locked target.
 inline Command command(Context ctx, Button b, Button held, bool locked) {
   const bool l1 = has(held,Button::LeftShoulder);
-  const bool l2 = has(held,Button::LeftTrigger);
 
   if(ctx==Context::None)
     return Command::None;
@@ -87,13 +91,23 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
       }
     }
 
-  if(ctx==Context::Inventory && l2) {
+  if(ctx==Context::QuickAccess) {
     switch(b) {
-      case Button::DpadUp:    return Command::Assign0;
-      case Button::DpadRight: return Command::Assign1;
-      case Button::DpadDown:  return Command::Assign2;
-      case Button::DpadLeft:  return Command::Assign3;
-      default:                break;
+      case Button::DpadUp:    return l1 ? Command::Remove0 : Command::Assign0;
+      case Button::DpadRight: return l1 ? Command::Remove1 : Command::Assign1;
+      case Button::DpadDown:  return l1 ? Command::Remove2 : Command::Assign2;
+      case Button::DpadLeft:  return l1 ? Command::Remove3 : Command::Assign3;
+      case LeftUp:            return Command::Up;
+      case LeftDown:          return Command::Down;
+      case LeftLeft:          return Command::Left;
+      case LeftRight:         return Command::Right;
+      case Button::LeftThumb: return Command::NextSet;
+      case Button::RightShoulder:
+        return Command::NextCategory;
+      case Button::East: case Button::South: case Button::Menu: case Button::View:
+        return Command::QuickAccess;
+      default:
+        return Command::None;
       }
     }
 
@@ -117,8 +131,11 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
       return Command::PrevCategory;
     if(b==Button::RightShoulder)
       return Command::NextCategory;
-    if(ctx==Context::Inventory)
+    if(ctx==Context::Inventory) {
+      if(b==Button::LeftThumb)
+        return Command::QuickAccess;
       return b==Button::North ? Command::DropItem : Command::None;
+      }
     if(b==Button::West)
       return Command::TakeStack;
     if(b==Button::LeftTrigger || b==Button::RightTrigger)
@@ -148,6 +165,8 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
     case Button::West:      return Command::Jump;
     case Button::North:     return Command::Weapon;
     case Button::East:      return Command::Cancel;
+    case Button::LeftThumb: return Command::NextSet;
+    case Button::Touchpad:  return Command::OpenMap;
     default:                break;
     }
 

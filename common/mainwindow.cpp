@@ -87,6 +87,7 @@ MainWindow::MainWindow(Device& device)
   Gothic::inst().onSessionExit .bind(this,&MainWindow::onSessionExit);
 
   Gothic::inst().onVideo       .bind(this,&MainWindow::onVideo);
+  Gothic::inst().onFightFeedback.bind(this,&MainWindow::onFightFeedback);
 
   Gothic::inst().onBenchmarkFinished.bind(this,&MainWindow::onBenchmarkFinished);
 
@@ -283,6 +284,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
           }
         }
       world->script().drawUi(p,w(),h(),statusBarScale());
+      drawQuickPanel(p);
       inventory.setScriptItems(world->script().renderedItems());
       }
     }
@@ -2515,6 +2517,7 @@ void MainWindow::render(){
       numOverlay.clear();
       PaintEvent p(numOverlay,atlas,this->w(),this->h());
       inventory.paintNumOverlay(p);
+      drawQuickCounters(p);
       }
     uiMesh [cmdId].update(device,uiLayer);
     numMesh[cmdId].update(device,numOverlay);

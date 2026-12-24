@@ -195,6 +195,11 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("GAMEPAD", "modernMovement",   1);
   defaults->set("GAMEPAD", "sensitivity",      1.f);
   defaults->set("GAMEPAD", "deadZone",         0.2f);
+  defaults->set("GAMEPAD", "rumble",           1.f);
+  defaults->set("GAMEPAD", "light",            1);
+  defaults->set("GAMEPAD", "quickPanel",       1);
+  defaults->set("GAMEPAD", "quickPanelScale",  1.f);
+  defaults->set("GAMEPAD", "quickSets",        3);
 
   defaults->set("GAME", "animatedWindows",     1);
   defaults->set("GAME", "subTitles",           1);
@@ -302,6 +307,9 @@ Gothic::Gothic(GameModDescriptor desc) {
   }
 
 Gothic::~Gothic() {
+  // sessions use the instance, pendingGame remains if the game is closed while loading
+  pendingGame.reset();
+  game.reset();
   instance = nullptr;
   }
 

@@ -18,6 +18,8 @@
 | L1 / LB | Модификатор | Удар влево | Цель слева. Магия без захвата: предыдущее заклинание |
 | R3 | Красться | Захват цели | Захват цели |
 | Крестовина | Быстрые предметы | То же | То же |
+| L3 | Следующий набор быстрых предметов | То же | То же |
+| Тачпад | Карта | То же | То же |
 | Create / View | Инвентарь | То же | То же |
 | Options / Menu | Главное меню | То же | То же |
 
@@ -26,7 +28,8 @@
 | Экран | Управление |
 |---|---|
 | Меню и диалоги | Крестовина или левый стик, ✕ — выбрать, ○ — назад или пропустить фразу, □ в меню — удалить |
-| Инвентарь | ✕ — использовать, △ — выбросить одну штуку, L1/R1 — категории, L2 + крестовина — назначить быстрый предмет (повторно — снять) |
+| Инвентарь | ✕ — использовать, △ — выбросить одну штуку, L1/R1 — категории, L3 — назначение быстрых предметов |
+| Назначение быстрых предметов | Левый стик — выбор предмета, крестовина — назначить, L1 + крестовина — убрать, L3 — другой набор, ○ — закрыть |
 | Сундук, обыск, торговля | ✕ — взять или отдать, □ — всю стопку, L2/R2 — другая сторона |
 | Взлом замка | Влево и вправо крестовиной или стиком, ○ — выйти |
 
@@ -40,8 +43,40 @@ modernMovement=1
 ; скорость камеры, 0.1–5
 sensitivity=1
 deadZone=0.2
+; вибрация от урона, ударов и блока, 0–1
+rumble=1
+; красная подсветка при здоровье не выше 20 %
+light=1
+; панель быстрых предметов: 0 — нет, 1 — пока играют геймпадом, 2 — всегда
+quickPanel=1
+; 0.5–2
+quickPanelScale=1
+; число наборов, 1–5
+quickSets=3
 ```
 
-Инверсию по вертикали задаёт общая настройка игры `camLookaroundInverse`. Быстрые предметы хранятся там же, в `quickItem0`…`quickItem3`, и общие для всех сохранений профиля.
+Инверсию по вертикали задаёт общая настройка игры `camLookaroundInverse`. Быстрые предметы хранятся там же (`quick1Up`, `quick1Right` и так далее) и общие для всех сохранений профиля. Руна или свиток из быстрой ячейки сразу берётся в руки.
 
-Код: раскладка — `common/utils/gamepad.h`, ввод — `common/mainwindow_gamepad.cpp`, действия героя — `PlayerControl::onPadAttack` и `setPadMove`.
+## Переназначение кнопок
+
+Создайте `Gamepad.ini` рядом с `Gothic.ini` профиля. Файл читается при запуске. Нужны только те кнопки, которые вы меняете. Неверные строки попадают в журнал с пометкой `Gamepad.ini, ignored`.
+
+```ini
+[Exploration]
+L1+FaceLeft=Key: T
+Touchpad=Journal
+[Fight]
+R3=None
+```
+
+Секции: `Exploration` (без оружия), `Fight` (любое оружие), `Melee`, `Ranged`, `Magic`, `Inventory`, `Loot` (сундук, обыск, торговля). `Melee`, `Ranged` и `Magic` важнее `Fight`.
+
+Кнопки: `FaceDown` (✕/A), `FaceRight` (○/B), `FaceLeft` (□/X), `FaceUp` (△/Y), `L1`, `R1`, `L2`, `R2`, `L3`, `R3`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `Start`, `Select`, `Touchpad`, `RightStickUp`, `RightStickDown`, `RightStickLeft`, `RightStickRight`. Сочетания начинаются с L1, R1, L2 или R2, без пробелов вокруг `+`.
+
+Действия в мире и в бою: `Interact`, `Jump`, `Sneak`, `CancelInteraction`, `Weapon`, `DrawMelee`, `DrawRanged`, `DrawMagic`, `PrevSpell`, `NextSpell`, `Attack`, `AttackLeft`, `AttackRight`, `Block`, `Aim`, `ToggleTargetLock`, `PrevTarget`, `NextTarget`, `QuickUp`, `QuickRight`, `QuickDown`, `QuickLeft`, `NextQuickSet`, `Menu`, `Inventory`, `Journal`, `Character`, `Map`, `QuickSave`, `QuickLoad`.
+
+Действия в инвентаре: `Up`, `Down`, `Left`, `Right`, `Accept`, `Back`, `DropItem`, `TakeStack`, `SwitchSide`, `PrevCategory`, `NextCategory`, `QuickAccess`.
+
+Везде: `None` — ничего, `Key: T` — клавиша клавиатуры.
+
+Код: раскладка — `common/utils/gamepad.h`, переназначение — `common/utils/gamepadbindings.cpp`, устройство — `patches/tempest-gamepad.patch`, ввод — `common/mainwindow_gamepad.cpp`, действия героя — `PlayerControl::onPadAttack` и `setPadMove`.

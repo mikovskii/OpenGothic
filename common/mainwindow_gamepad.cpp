@@ -3,6 +3,9 @@
 #include <Tempest/Application>
 #include <Tempest/Log>
 
+#include "utils/fileutil.h"
+#include "utils/gthfont.h"
+#include "utils/inifile.h"
 #include "utils/string_frm.h"
 #include "world/objects/interactive.h"
 #include "world/objects/item.h"
@@ -32,6 +35,7 @@ constexpr uint64_t RepeatDelay = 400, RepeatStep = 110;
 void MainWindow::setupGamepad() {
   if(Gothic::settingsGetI("GAMEPAD","enabled")==0)
     return;
+  loadGamepadBindings();
   // Runs between events, never inside render(): a key may open a modal dialog.
   padTimer.timeout.bind(this,&MainWindow::pollGamepad);
   padTimer.start(8);
@@ -42,6 +46,8 @@ void MainWindow::pollGamepad() {
     if(std::find(padDevices.begin(),padDevices.end(),c)==padDevices.end()) {
       Log::i("Gamepad: ",c.device().name);
       padDevices.push_back(c);
+      if(padLight)
+        c.setLight(1.f,0.f,0.f);
       }
     }
 
@@ -143,7 +149,7 @@ Context MainWindow::gamepadContext() const {
 
   const auto inv = inventory.isOpen();
   if(inv==InventoryMenu::State::Equip)
-    return Context::Inventory;
+    return padQuickEdit ? Context::QuickAccess : Context::Inventory;
   if(inv==InventoryMenu::State::Chest || inv==InventoryMenu::State::Trade || inv==InventoryMenu::State::Ransack)
     return Context::Loot;
   if(dialogs.isActive())
@@ -178,7 +184,8 @@ void MainWindow::padSendKey(Event::KeyType key, uint32_t id, bool down) {
   }
 
 void MainWindow::padButtonDown(PadButton b) {
-  const auto cmd = Gamepad::command(gamepadContext(),b,padMask,player.hasTargetLock());
+  const auto act = padBindings.action(gamepadContext(),b,padMask,player.hasTargetLock());
+  const auto cmd = act.command;
   padMask |= b;
   padActive = true;
   if(cmd==Command::None)
@@ -205,6 +212,7 @@ void MainWindow::padButtonDown(PadButton b) {
     case Command::DropItem:   h.key = Event::K_Space;  break;
     case Command::TakeStack:  h.key = bound(KeyCodec::Jump,  Event::K_NoKey); break;
     case Command::SwitchSide: h.key = bound(KeyCodec::Weapon,Event::K_NoKey); break;
+    case Command::Key:        h.key = act.key; break;
     default:                  break;
     }
 
@@ -246,7 +254,19 @@ void MainWindow::padCommand(Command cmd) {
     return;
     }
   if(Command::Assign0<=cmd && cmd<=Command::Assign3) {
-    assignQuickItem(int(cmd)-int(Command::Assign0));
+    assignQuickItem(int(cmd)-int(Command::Assign0),false);
+    return;
+    }
+  if(Command::Remove0<=cmd && cmd<=Command::Remove3) {
+    assignQuickItem(int(cmd)-int(Command::Remove0),true);
+    return;
+    }
+  if(cmd==Command::QuickAccess) {
+    padQuickEdit = !padQuickEdit && inventory.isOpen()==InventoryMenu::State::Equip;
+    return;
+    }
+  if(cmd==Command::NextSet) {
+    padQuickSet = (padQuickSet+1)%quickSets();
     return;
     }
   if(world==nullptr || pl==nullptr)
@@ -341,26 +361,38 @@ void MainWindow::padCommandEnd(Command cmd) {
     }
   }
 
-void MainWindow::assignQuickItem(int slot) {
-  auto       world = Gothic::inst().world();
-  auto       pl    = Gothic::inst().player();
-  const auto cls   = inventory.selectedItem();
-  if(world==nullptr || pl==nullptr || cls==size_t(-1))
-    return;
-  auto* sym  = world->script().getVm().find_symbol_by_index(uint32_t(cls));
-  auto* item = pl->getItem(cls);
-  if(sym==nullptr || item==nullptr)
-    return;
+int MainWindow::quickSets() const {
+  return std::clamp(Gothic::settingsGetI("GAMEPAD","quickSets"),1,5);
+  }
 
-  const string_frm key("quickItem",slot);
-  const bool       clear = Gothic::settingsGetS("GAMEPAD",key)==sym->name();
-  Gothic::settingsSetS("GAMEPAD",key,clear ? "" : sym->name());
-  Gothic::flushSettings();
-
+std::string MainWindow::quickItemKey(int slot) const {
   static const char* names[4] = {"Up","Right","Down","Left"};
-  if(clear)
-    Gothic::inst().onPrint(string_frm("D-pad ",names[slot],": -")); else
-    Gothic::inst().onPrint(string_frm("D-pad ",names[slot],": ",item->displayName()));
+  return "quick" + std::to_string(padQuickSet+1) + names[slot];
+  }
+
+size_t MainWindow::quickItem(int slot) const {
+  auto       world = Gothic::inst().world();
+  const auto name  = Gothic::settingsGetS("GAMEPAD",quickItemKey(slot));
+  if(world==nullptr || name.empty())
+    return size_t(-1);
+  auto* sym = world->script().getVm().find_symbol_by_name(name);
+  return sym!=nullptr ? sym->index() : size_t(-1);
+  }
+
+void MainWindow::assignQuickItem(int slot, bool remove) {
+  auto world = Gothic::inst().world();
+  if(world==nullptr)
+    return;
+  std::string name;
+  if(!remove) {
+    const auto cls = inventory.selectedItem();
+    auto*      sym = cls!=size_t(-1) ? world->script().getVm().find_symbol_by_index(uint32_t(cls)) : nullptr;
+    if(sym==nullptr)
+      return;
+    name = sym->name();
+    }
+  Gothic::settingsSetS("GAMEPAD",quickItemKey(slot),name);
+  Gothic::flushSettings();
   }
 
 void MainWindow::useQuickItem(int slot) {
@@ -368,16 +400,185 @@ void MainWindow::useQuickItem(int slot) {
   auto pl    = Gothic::inst().player();
   if(world==nullptr || pl==nullptr || pl->isDown() || pl->interactive()!=nullptr || world->isCutsceneLock())
     return;
-  const auto name = Gothic::settingsGetS("GAMEPAD",string_frm("quickItem",slot));
-  if(name.empty())
+  const auto cls  = quickItem(slot);
+  auto*      item = cls!=size_t(-1) ? pl->getItem(cls) : nullptr;
+  if(item==nullptr)
     return;
-  auto* sym = world->script().getVm().find_symbol_by_name(name);
-  if(sym==nullptr || pl->itemCount(sym->index())==0)
+  if(!item->isSpellOrRune()) {
+    pl->useItem(cls);
     return;
-  pl->useItem(sym->index());
+    }
+  // ready the spell, put it to a free slot first if needed
+  for(int i=0; i<2; ++i) {
+    for(uint8_t s=0; s<8; ++s) {
+      auto* spell = pl->inventory().currentSpell(s);
+      if(spell!=nullptr && spell->clsId()==cls) {
+        player.drawSpellSlot(s);
+        return;
+        }
+      }
+    if(i==0)
+      pl->useItem(cls);
+    }
+  }
+
+void MainWindow::drawQuickPanel(Painter& p) {
+  quickSlots.clear();
+  quickCount.clear();
+
+  auto world = Gothic::inst().world();
+  auto pl    = Gothic::inst().player();
+  if(inventory.isOpen()!=InventoryMenu::State::Equip)
+    padQuickEdit = false;
+  const int  mode = Gothic::settingsGetI("GAMEPAD","quickPanel");
+  const bool hud  = mode==2 || (mode==1 && padActive);
+  if(world==nullptr || pl==nullptr)
+    return;
+  if(!padQuickEdit && (!hud || inventory.isActive() || dialogs.isActive() || document.isActive() || pl->isDead() ||
+                       Gothic::inst().isDesktop() || !world->script().isStatusVisible() || world->script().isSpriteMapOpen()))
+    return;
+
+  auto* back  = Resources::loadTexture("INV_SLOT.TGA");
+  auto* front = Resources::loadTexture("INV_SLOT_HIGHLIGHTED.TGA");
+  if(back==nullptr || front==nullptr)
+    return;
+
+  const float scale = statusBarScale()*std::clamp(Gothic::settingsGetF("GAMEPAD","quickPanelScale"),0.5f,2.f);
+  const int   cell  = int((padQuickEdit ? 48.f : 38.f)*scale);
+  const int   step  = cell + int(3.f*scale);
+  // above the health bar, or next to the hero's inventory
+  int cx = std::max(10,margins().left)   + step + cell/2;
+  int cy = h() - std::max(10,margins().bottom) - int(34.f*statusBarScale()) - step - cell/2;
+  if(padQuickEdit) {
+    cx = w()/2;
+    cy = int(float(h())*0.42f);
+    p.setBrush(Color(0,0,0,0.5f));
+    p.drawRect(0,0,w(),h());
+    }
+
+  const Point dir[4] = {{0,-1},{1,0},{0,1},{-1,0}};
+  for(int i=0; i<4; ++i) {
+    const Rect r(cx+dir[i].x*step-cell/2, cy+dir[i].y*step-cell/2, cell, cell);
+    p.setBrush(Color(0,0,0,0.4f));
+    p.drawRect(r);
+    p.setBrush(*back);
+    p.drawRect(r.x,r.y,r.w,r.h, 0,0,back->w(),back->h());
+
+    const auto cls  = quickItem(i);
+    auto*      item = cls!=size_t(-1) ? pl->getItem(cls) : nullptr;
+    if(padQuickEdit && item!=nullptr && inventory.selectedItem()==cls) {
+      p.setBrush(*front);
+      p.drawRect(r.x,r.y,r.w,r.h, 0,0,front->w(),front->h());
+      }
+    if(item!=nullptr)
+      inventory.addHudItem(*item,r);
+    quickSlots.push_back(r);
+    quickCount.push_back(cls!=size_t(-1) ? int(pl->itemCount(cls)) : -1);
+    }
+
+  // a cross of arrows with the number of the set
+  const float a = 5.f*scale, d = float(cell)*0.5f-2.f*scale;
+  p.setBrush(Color(0.75f,0.72f,0.63f,0.8f));
+  for(auto& v:dir) {
+    const float x = float(cx)+float(v.x)*d, y = float(cy)+float(v.y)*d;
+    const float bx = x-float(v.x)*a, by = y-float(v.y)*a;
+    p.drawTriangle(x,y,0,0, bx-float(v.y)*a,by+float(v.x)*a,0,0, bx+float(v.y)*a,by-float(v.x)*a,0,0);
+    }
+  if(quickSets()>1) {
+    auto fnt = Resources::font(scale*0.8f);
+    const string_frm num(padQuickSet+1);
+    const auto sz = fnt.textSize(num);
+    fnt.drawText(p,cx-sz.w/2,cy+sz.h/2,num);
+    }
+
+  if(!padQuickEdit)
+    return;
+
+  // hints, the fonts of the Russian version use Windows-1251
+  bool sony = false;
+  if(padCurrent<padDevices.size())
+    sony = padDevices[padCurrent].device().name.find("Dual")!=std::string::npos;
+  const std::string cross = "\xCA\xF0\xE5\xF1\xF2\xEE\xE2\xE8\xED\xE0";                                     // Крестовина
+  const std::string l1    = sony ? "L1" : "LB", l3 = sony ? "L3" : "LS";
+  const std::string back2 = sony ? "\xCA\xF0\xF3\xE3" : "B";                                                  // Круг
+  const std::string hints[4] = {
+    cross + ": \xED\xE0\xE7\xED\xE0\xF7\xE8\xF2\xFC",                                                         // назначить
+    l1 + " + \xEA\xF0\xE5\xF1\xF2\xEE\xE2\xE8\xED\xE0: \xF3\xE1\xF0\xE0\xF2\xFC",                               // крестовина: убрать
+    l3 + ": \xE4\xF0\xF3\xE3\xEE\xE9 \xED\xE0\xE1\xEE\xF0",                                                   // другой набор
+    back2 + ": \xE7\xE0\xEA\xF0\xFB\xF2\xFC",                                                                 // закрыть
+    };
+  auto fnt = Resources::font(statusBarScale());
+  int  y   = cy + step + cell/2 + int(24.f*statusBarScale());
+  for(size_t i=0; i<4; ++i) {
+    if(i==2 && quickSets()<2)
+      continue;
+    const auto sz = fnt.textSize(hints[i]);
+    fnt.drawText(p,cx-sz.w/2,y,hints[i]);
+    y += int(float(fnt.pixelSize())*1.3f);
+    }
+  }
+
+void MainWindow::drawQuickCounters(PaintEvent& e) {
+  if(quickSlots.empty())
+    return;
+  Painter p(e);
+  const float scale = float(quickSlots[0].w)/48.f;
+  auto        fnt   = Resources::font(scale);
+  for(size_t i=0; i<quickSlots.size(); ++i) {
+    if(quickCount[i]<0 || quickCount[i]==1)
+      continue;
+    const auto&      r = quickSlots[i];
+    const string_frm num(quickCount[i]);
+    const auto       sz = fnt.textSize(num);
+    fnt.drawText(p,r.x+r.w-sz.w-int(4.f*scale),r.y+r.h-int(3.f*scale),num);
+    }
+  }
+
+void MainWindow::loadGamepadBindings() {
+  if(!FileUtil::exists(u"Gamepad.ini")) {
+    padBindings.load([](auto,auto) { return std::string_view(); },[](auto) {});
+    return;
+    }
+  IniFile user(u"Gamepad.ini");
+  padBindings.load([&](std::string_view sec, std::string_view name) { return user.getS(sec,name); },
+                   [](std::string_view line) { Log::e("Gamepad.ini, ignored: ",line); });
+  }
+
+void MainWindow::padRumble(float low, float high, uint32_t durationMs) {
+  const float k = std::clamp(Gothic::settingsGetF("GAMEPAD","rumble"),0.f,1.f);
+  if(padActive && k>0.f && padCurrent<padDevices.size())
+    padDevices[padCurrent].rumble(low*k,high*k,durationMs);
+  }
+
+void MainWindow::onFightFeedback(bool block) {
+  if(block)
+    padRumble(0.2f,0.6f,90); else
+    padRumble(0.35f,0.35f,110);
+  }
+
+void MainWindow::tickPadFeedback() {
+  auto       pl  = Gothic::inst().player();
+  const auto hp  = pl!=nullptr ? pl->attribute(ATR_HITPOINTS)    : -1;
+  const auto max = pl!=nullptr ? pl->attribute(ATR_HITPOINTSMAX) : 0;
+  if(hp>=0 && padHealth>hp && max>0) {
+    const float part = std::clamp(float(padHealth-hp)/float(max),0.f,1.f);
+    padRumble(std::min(0.4f+part*2.f,1.f), std::min(0.2f+part,1.f), 160+uint32_t(part*400.f));
+    }
+  padHealth = hp;
+
+  const bool low = hp>=0 && max>0 && hp*5<=max && Gothic::settingsGetI("GAMEPAD","light")!=0;
+  if(low==padLight)
+    return;
+  padLight = low;
+  for(auto& i:padDevices)
+    if(low)
+      i.setLight(1.f,0.f,0.f); else
+      i.resetLight();
   }
 
 void MainWindow::tickGamepad(uint64_t dt) {
+  tickPadFeedback();
+
   auto camera = Gothic::inst().camera();
   auto pl     = Gothic::inst().player();
 

@@ -58,6 +58,8 @@ class InventoryMenu : public Tempest::Widget {
     void  tick(uint64_t dt);
     void  draw(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void  setScriptItems(const std::vector<ScriptItem>& items);
+    /// Adds a model drawn together with the items of this frame.
+    void  addHudItem(const Item& item, const Tempest::Rect& at);
     bool  hasScriptItems() const { return scriptItems; }
     void  paintNumOverlay(Tempest::PaintEvent& e);
 
@@ -112,6 +114,11 @@ class InventoryMenu : public Tempest::Widget {
     size_t                    takeCount  =0;
     LootMode                  lootMode   =LootMode::Normal;
     InventoryRenderer         renderer;
+    struct HudItem {
+      const Item*   item = nullptr;
+      Tempest::Rect at;
+      };
+    std::vector<HudItem>      hudItems;
     bool                      scriptItems = false; // the renderer holds items drawn by a script
 
     size_t                    columsCount = 5;
@@ -127,6 +134,7 @@ class InventoryMenu : public Tempest::Widget {
     const Page&               activePage();
     PageLocal&                activePageSel();
 
+    void          drawHudItems();
     void          processMove(Tempest::KeyEvent& e);
     void          setupCategories();
     void          applyCategory();

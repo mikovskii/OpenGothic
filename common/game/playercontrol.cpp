@@ -320,6 +320,11 @@ void PlayerControl::drawSpell(int dir) {
     }
   }
 
+void PlayerControl::drawSpellSlot(uint8_t slot) {
+  lastSpell           = slot;
+  wctrl[Weapon3+slot] = true;
+  }
+
 auto PlayerControl::handleMovementAction(KeyCodec::ActionMapping actionMapping, bool pressed) -> void {
   auto[action, mapping] = actionMapping;
   auto mappingIndex = (mapping == KeyCodec::Mapping::Primary ? size_t(0) : size_t(1));

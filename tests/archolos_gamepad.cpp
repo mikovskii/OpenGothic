@@ -1,8 +1,10 @@
 // Button layout, stick filtering and directions of the gamepad.
-#include "../common/utils/gamepad.h"
+#include "../common/utils/gamepadbindings.h"
 
 #include <cassert>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 using namespace Gamepad;
 
@@ -28,7 +30,11 @@ int main() {
 
   // screens
   assert(command(Context::Inventory,Button::DpadUp,none,false)==Command::Up);
-  assert(command(Context::Inventory,Button::DpadUp,Button::LeftTrigger,false)==Command::Assign0);
+  assert(command(Context::Inventory,Button::LeftThumb,none,false)==Command::QuickAccess);
+  assert(command(Context::QuickAccess,Button::DpadUp,none,false)==Command::Assign0);
+  assert(command(Context::QuickAccess,Button::DpadUp,l1,  false)==Command::Remove0);
+  assert(command(Context::QuickAccess,LeftUp,none,false)==Command::Up);
+  assert(command(Context::World,Button::Touchpad,none,false)==Command::OpenMap);
   assert(command(Context::Loot,Button::DpadUp,Button::LeftTrigger,false)==Command::Up);
   assert(command(Context::Inventory,Button::West,none,false)==Command::None); // no accidental drop of a stack
   assert(command(Context::Loot,Button::West,none,false)==Command::TakeStack);
@@ -54,6 +60,34 @@ int main() {
 
   assert(std::abs(angleDiff(170,-170)+20)<0.01f);
   assert(std::abs(angleDiff(-540,10)-170)<0.01f);
+  // layout of the player
+  std::map<std::pair<std::string,std::string>,std::string> ini = {
+    {{"Exploration","L1+FaceLeft"},"Key: T"},
+    {{"Exploration","r1"},         "Journal"},   // names in the file are matched by the ini reader
+    {{"Exploration","R1"},         "Sneak"},
+    {{"Fight",      "R2"},         "Block"},
+    {{"Magic",      "R2"},         "Attack"},
+    {{"Melee",      "L1"},         "None"},
+    {{"Melee",      "R3"},         "Accept"},    // not a command of the fight
+    {{"Inventory",  "RT"},         "TakeStack"},
+    };
+  std::vector<std::string> errors;
+  Bindings b;
+  b.load([&](std::string_view s, std::string_view n) {
+    auto i = ini.find({std::string(s),std::string(n)});
+    return i==ini.end() ? std::string_view() : std::string_view(i->second);
+    }, [&](std::string_view e) { errors.emplace_back(e); });
+  assert(errors.size()==1 && errors[0]=="[Melee] R3=Accept");
+  assert((b.action(Context::World,Button::West,l1,false)==Action{Command::Key,Tempest::Event::K_T}));
+  assert(b.action(Context::World,Button::West,none,false).command==Command::Jump);
+  assert(b.action(Context::World,Button::RightShoulder,none,false).command==Command::Sneak);
+  assert(b.action(Context::World,Button::RightShoulder,l1,  false).command==Command::OpenJournal);
+  assert(b.action(Context::Melee, Button::RightTrigger,none,false).command==Command::Block);
+  assert(b.action(Context::Ranged,Button::RightTrigger,none,false).command==Command::Block);
+  assert(b.action(Context::Magic, Button::RightTrigger,none,false).command==Command::Attack);
+  assert(b.action(Context::Melee, l1,none,false).command==Command::None);
+  assert(b.action(Context::Melee, Button::RightThumb,none,false).command==Command::TargetLock);
+  assert(b.action(Context::Inventory,Button::RightTrigger,none,false).command==Command::TakeStack);
   std::puts("gamepad ok");
   return 0;
   }

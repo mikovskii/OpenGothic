@@ -529,6 +529,7 @@ void InventoryMenu::paintEvent(PaintEvent &e) {
   if(player==nullptr || state==State::Closed)
     return;
   renderer.reset();
+  drawHudItems();
 
   Painter p(e);
   drawAll(p,*player,DrawPass::Back);
@@ -539,12 +540,24 @@ void InventoryMenu::setScriptItems(const std::vector<ScriptItem>& items) {
     scriptItems = false; // the inventory fills the renderer itself
     return;
     }
-  if(items.empty() && !scriptItems)
+  const bool any = !items.empty() || !hudItems.empty();
+  if(!any && !scriptItems)
     return;
   renderer.reset();
   for(auto& i:items)
     renderer.drawItem(i.x,i.y,i.w,i.h,*i.item);
-  scriptItems = !items.empty();
+  drawHudItems();
+  scriptItems = any;
+  }
+
+void InventoryMenu::addHudItem(const Item& item, const Rect& at) {
+  hudItems.push_back({&item,at});
+  }
+
+void InventoryMenu::drawHudItems() {
+  for(auto& i:hudItems)
+    renderer.drawItem(i.at.x,i.at.y,i.at.w,i.at.h,*i.item);
+  hudItems.clear();
   }
 
 void InventoryMenu::paintNumOverlay(PaintEvent& e) {

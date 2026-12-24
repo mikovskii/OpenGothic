@@ -49,6 +49,7 @@ class PlayerControl final {
     void  switchTarget(bool right);
     /// @param dir zero for the last used spell, otherwise previous or next one
     void  drawSpell(int dir);
+    void  drawSpellSlot(uint8_t slot);
 
     void  setTarget(Npc* other);
     void  actionFocus(Npc& other);

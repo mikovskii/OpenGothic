@@ -188,6 +188,8 @@ class Gothic final {
     Tempest::Signal<void(std::string_view,int)>                         onNarration;
     Tempest::Signal<void(std::string_view)>                             onPrint;
     Tempest::Signal<void(std::string_view)>                             onVideo;
+    // the hero hits somebody with a melee weapon, or blocks a hit
+    Tempest::Signal<void(bool block)>                                   onFightFeedback;
 
     Tempest::Signal<void(const ChapterScreen::Show&)>                   onIntroChapter;
     Tempest::Signal<void(const DocumentMenu::Show&)>                    onShowDocument;

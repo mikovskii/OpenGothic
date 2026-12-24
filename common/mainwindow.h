@@ -36,7 +36,7 @@
 #include "ui/consolewidget.h"
 #include "ui/touchinput.h"
 
-#include "utils/gamepad.h"
+#include "utils/gamepadbindings.h"
 #include "utils/keycodec.h"
 #include "resources.h"
 
@@ -117,7 +117,16 @@ class MainWindow : public Tempest::Window {
     void padButtonUp  (Gamepad::Button b);
     void padCommand   (Gamepad::Command c);
     void padCommandEnd(Gamepad::Command c);
-    void assignQuickItem(int slot);
+    void assignQuickItem(int slot, bool remove);
+    auto quickItemKey   (int slot) const -> std::string;
+    auto quickItem      (int slot) const -> size_t; // class of the item, or -1
+    int  quickSets() const;
+    void loadGamepadBindings();
+    void drawQuickPanel   (Tempest::Painter& p);
+    void drawQuickCounters(Tempest::PaintEvent& e);
+    void padRumble(float low, float high, uint32_t durationMs);
+    void tickPadFeedback();
+    void onFightFeedback(bool block);
     void useQuickItem   (int slot);
     void openScreen(KeyCodec::Action act);
     void onSettings();
@@ -205,6 +214,13 @@ class MainWindow : public Tempest::Window {
     bool                      padSending=false;
     bool                      padCamera=false;  // the camera doesn't follow the hero's rotation
     bool                      padWalk=false;
+    Gamepad::Bindings         padBindings;
+    bool                      padQuickEdit=false; // assigning quick items in the inventory
+    int                       padQuickSet=0;
+    int32_t                   padHealth=-1;
+    bool                      padLight=false;
+    std::vector<Tempest::Rect> quickSlots; // where to draw item counters
+    std::vector<int>          quickCount;
 
     Tempest::Shortcut         funcKey[11];
     Tempest::Shortcut         displayPos;

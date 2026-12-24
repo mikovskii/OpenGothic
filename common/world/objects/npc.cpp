@@ -2084,6 +2084,8 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
     } else {
     if(invent.activeWeapon()!=nullptr)
       visual.emitBlockEffect(*this,other);
+    if(isBlock && isPlayer())
+      Gothic::inst().onFightFeedback(true);
     }
   }
 
@@ -2190,6 +2192,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const Col
     hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,bonus);
   if(!isSpell && !isDown() && hitResult.hasHit)
     owner.addWeaponHitEffect(other,b,*this);
+  if(!isSpell && b==nullptr && hitResult.hasHit && other.isPlayer())
+    Gothic::inst().onFightFeedback(false);
 
   if(hitResult.hasHit) {
     auto state = bodyStateMasked();

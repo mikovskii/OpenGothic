@@ -23,7 +23,7 @@ cd ArcholosNative
 ./Archolos.command --run
 ```
 
-Сборка создаёт локальную копию игровых ресурсов в `work/native-ru/`, формирует INI и исправляет дату копии архива шрифтов. Затем лаунчер инициализирует закреплённые подмодули, применяет три патча к ZenKit и один к Tempest из `patches/` и собирает Release arm64 с Metal. Бинарник находится в `work/build/opengothic/Gothic2Notr`. После сборки `git status` показывает локальные изменения в `lib/ZenKit` и `lib/Tempest`. Проверить их можно через `git -C lib/ZenKit diff` и `git -C lib/Tempest diff`.
+Сборка создаёт локальную копию игровых ресурсов в `work/native-ru/`, формирует INI и исправляет дату копии архива шрифтов. Затем лаунчер инициализирует закреплённые подмодули, применяет три патча к ZenKit и три к Tempest из `patches/` и собирает Release arm64 с Metal. Бинарник находится в `work/build/opengothic/Gothic2Notr`. После сборки `git status` показывает локальные изменения в `lib/ZenKit` и `lib/Tempest`. Проверить их можно через `git -C lib/ZenKit diff` и `git -C lib/Tempest diff`.
 
 ## Запуск и профили
 
