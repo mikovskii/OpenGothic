@@ -3318,6 +3318,7 @@ void DirectMemory::setupUiFunctions() {
     view->VSIZEX = x2-x1;
     view->VSIZEY = y2-y1;
     view->ALPHA  = 255;
+    view->COLOR  = -1;
     uiViews[ptr] = {};
     std::erase(uiViewOrder,ptr);
     uiViewOrder.push_back(ptr);
@@ -3573,7 +3574,12 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
       const int x = toPixel(view->VPOSX,uiWidth), y = toPixel(view->VPOSY,uiHeight);
       const int w = toPixel(view->VSIZEX,uiWidth), h = toPixel(view->VSIZEY,uiHeight);
       if(texture!=nullptr && w>0 && h>0) {
-        p.setBrush(Tempest::Brush(*texture,Tempest::Color(1,1,1,std::clamp(float(view->ALPHA)/255.f,0.f,1.f)),Tempest::Painter::Alpha));
+        // zCView::Blit multiplies the texture by the view color and takes opacity from ALPHA.
+        // Screen fades rely on it: they draw DEFAULT.TGA, a purple checkerboard, in black.
+        const auto rgb = uint32_t(view->COLOR);
+        const Tempest::Color color(float((rgb>>16)&0xFF)/255.f,float((rgb>>8)&0xFF)/255.f,float(rgb&0xFF)/255.f,
+                                   std::clamp(float(view->ALPHA)/255.f,0.f,1.f));
+        p.setBrush(Tempest::Brush(*texture,color,Tempest::Painter::Alpha));
         p.drawRect(x,y,w,h,0,0,texture->w(),texture->h());
         if(std::getenv("OPENGOTHIC_BUFF_PROBE")!=nullptr && state->second.texture=="ITPO_SPEED2.TGA") {
           static uint8_t loggedAlpha = 0;
