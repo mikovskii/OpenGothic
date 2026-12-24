@@ -27,7 +27,7 @@
 | Сохранение после сцены | — | Записано |
 | Регистраций HookEngineI | 88 | 86 |
 
-Сцена пройдена с пропуском реплик: `python3 tests/run_archolos_captain.py --executable <Gothic2Notr> --game work/native-ru --output work/logs/stage6/captain-final --save work/logs/stage6/cam-sc-seed8/save_slot_2.sav --skip-dialogue`. Первый прогон остановился на проверке английских имён Jorn и Timo. После добавления русских все условия выполнены на том же журнале, игру повторно не запускали.
+Сцена пройдена с пропуском реплик: `python3 tests/run_archolos_captain.py --executable <Gothic2Notr> --game work/native-ru --output work/logs/stage6/captain-final --save work/logs/stage6/cam-sc-seed8/save_slot_2.sav --skip-dialogue`. Тест завершается ошибкой на проверке имён Jorn и Timo: в русской версии подписи «Йорн» и «Тимо». По решению владельца имена в тесте остаются английскими. Остальные условия проверены отдельно на том же журнале и выполнены.
 
 `zsh work/logs/stage6/smoke.sh camera-final`: из журнала по сравнению с `summon-final` ушли только две записи о хуках камеры. `./tools/check_native.command` — 13/13. SHA-256 Gothic2Notr — `77cfebd7dacfcc64bbd44707b92944046650d2d6c44d6f12d2efc91fdd14d6aa`.
 
