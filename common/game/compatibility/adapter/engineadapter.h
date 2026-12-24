@@ -35,6 +35,7 @@ class EngineAdapter {
     virtual bool attach(uint32_t address, const Actor& actor, std::string_view slot, int slotId) = 0;
     virtual bool remove(const Actor& actor, std::string_view slot, int slotId) = 0;
     virtual bool live(const Actor& actor) const = 0;
+    virtual std::vector<Actor> actors() const = 0;
     virtual Actor partner() const = 0;
 
     const auto& statics() const { return objects; }

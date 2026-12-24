@@ -78,6 +78,8 @@ int32_t DirectMemory::memory_instance::get_int(const zenkit::DaedalusSymbol& sym
       return actor ? int32_t(owner.npcVob(actor)) : 0;
       }
     }
+  if(addr==owner.memGame._ZCSESSION_WORLD+offsetof(oWorld,VOBLIST_NPCS))
+    owner.updateNpcList();
   return owner.mem32.readInt(addr);
   }
 
@@ -353,11 +355,44 @@ DirectMemory::ptr32_t DirectMemory::npcVob(const std::shared_ptr<zenkit::INpc>& 
     return 0;
   auto [it,inserted] = focusNpcAddress.emplace(instance,0);
   if(inserted) {
-    it->second = mem32.alloc(4,"focused OCNPC");
+    if(retiredNpcAddress.empty()) {
+      it->second = mem32.alloc(4,"focused OCNPC");
+      } else {
+      it->second = retiredNpcAddress.back();
+      retiredNpcAddress.pop_back();
+      }
     focusNpc.emplace(it->second,instance);
     }
   mem32.writeInt(it->second,vtable->get_int());
   return it->second;
+  }
+
+void DirectMemory::updateNpcList() {
+  // zCListSort: the head node carries no data. Scripts read the list right before walking it.
+  const auto actors = bindings.actors();
+  uint32_t capacity = 4096;
+  while(capacity<actors.size()+1)
+    capacity *= 2;
+  const uint32_t size = capacity*uint32_t(sizeof(zCListSort));
+
+  auto  world = memGame._ZCSESSION_WORLD;
+  auto  base  = mem32.deref<oWorld>(world)->VOBLIST_NPCS;
+  // Reuse the block: a callback may start another walk before the outer one is over.
+  if(!mem32.isAllocation(base,size,npcListTag))
+    base = mem32.alloc(size,npcListTag);
+  if(base==0)
+    throw std::bad_alloc();
+
+  std::vector<zCListSort> nodes(1);
+  nodes.reserve(actors.size()+1);
+  for(auto& npc:actors) {
+    if(auto ptr = npcVob(npc)) {
+      nodes.back().next = base+uint32_t(nodes.size()*sizeof(zCListSort));
+      nodes.push_back({0,ptr,0});
+      }
+    }
+  std::memcpy(mem32.derefv(base,size),nodes.data(),nodes.size()*sizeof(zCListSort));
+  mem32.deref<oWorld>(world)->VOBLIST_NPCS = base;
   }
 
 void DirectMemory::clearNpcFocus(Npc& npc) {
@@ -436,8 +471,11 @@ void DirectMemory::resetWorldReferences() {
       sym.set_instance(nullptr);
     }
   bindings.disconnect();
-  for(const auto& [ptr,npc]:focusNpc)
+  // The world list gives every npc an address: reuse them, so the heap does not grow with each world change.
+  for(const auto& [ptr,npc]:focusNpc) {
     mem32.writeInt(ptr,0);
+    retiredNpcAddress.push_back(ptr);
+    }
   focusNpc.clear();
   focusNpcAddress.clear();
   for(auto it=scriptReferences.begin(); it!=scriptReferences.end();) {
@@ -1006,6 +1044,7 @@ void DirectMemory::load(Serialize& in) {
   bindings.connect(makeOpenGothicAdapter(gameScript.world()),memGame._ZCSESSION_WORLD);
   focusNpc.clear();
   focusNpcAddress.clear();
+  retiredNpcAddress.clear();
   ASMINT_CallTargetPtr = mem32.pinAddress("ASMINT_CallTarget");
   scriptReferences.clear();
   in.read(count);
@@ -1073,6 +1112,10 @@ void DirectMemory::load(Serialize& in) {
           throw std::runtime_error("Invalid compatibility focus binding");
         }
       }
+    // Zeroed addresses belong to npcs that left the world before the save.
+    for(auto ptr:mem32.findAllocations(4,"focused OCNPC"))
+      if(!focusNpc.contains(ptr))
+        retiredNpcAddress.push_back(ptr);
     }
   if(version>=2) {
     in.read(count);
@@ -2476,6 +2519,9 @@ int DirectMemory::mem_alloc(int amount, const char* comment) {
   }
 
 void DirectMemory::mem_free(int ptr) {
+  // Archolos callbacks destroy the last node of the world npc list, but it belongs to the engine.
+  if(mem32.isInside(ptr32_t(ptr),npcListTag))
+    return;
   removeUiView(Mem32::ptr32_t(ptr));
   mem32.free(Mem32::ptr32_t(ptr));
   }
@@ -2500,6 +2546,7 @@ void DirectMemory::setupDirectFunctions() {
   vm.override_function("MEM_GetFuncIdByOffset", [this](int off) { return mem_getfuncidbyoffset(off); });
   vm.override_function("MEM_AssignInst",        [this](int index, int ptr) { mem_assigninst(index, ptr); });
 
+  vm.override_function("MEM_Call",              [this](zenkit::DaedalusVm& vm) { return mem_call(vm);             });
   vm.override_function("MEM_CallByID",          [this](zenkit::DaedalusVm& vm) { return mem_callbyid(vm);         });
   vm.override_function("MEM_CallByPtr",         [this](zenkit::DaedalusVm& vm) { return mem_callbyptr(vm);        });
 
@@ -2596,6 +2643,20 @@ void DirectMemory::directCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& fu
       Log::i("[PERSISTENCE_PROBE] fired elapsed=",elapsed);
       }
     }
+  }
+
+zenkit::DaedalusNakedCall DirectMemory::mem_call(zenkit::DaedalusVm& vm) {
+  // The callee takes its arguments from below this call. A regular call frame would put
+  // them back on return: List_ForFS over a world npc list then overflows the VM stack.
+  auto* sym = vm.find_symbol_by_index(uint32_t(vm.pop_int()));
+  while(sym!=nullptr && sym->type()==zenkit::DaedalusDataType::FUNCTION && !sym->is_const())
+    sym = vm.find_symbol_by_index(uint32_t(sym->get_int()));
+  if(sym==nullptr || sym->type()!=zenkit::DaedalusDataType::FUNCTION) {
+    Log::e("MEM_Call: invalid function");
+    return zenkit::DaedalusNakedCall();
+    }
+  directCall(vm, *sym);
+  return zenkit::DaedalusNakedCall();
   }
 
 zenkit::DaedalusNakedCall DirectMemory::mem_callbyid(zenkit::DaedalusVm& vm) {
@@ -3591,6 +3652,17 @@ void DirectMemory::setupNpcFunctions() {
     if(vfx!=nullptr)
       npc->stopEffect(*vfx);
     });
+
+  // Buffs look up their target on every tick: walking the guest list is too slow for that.
+  if(vm.find_symbol_by_name("NPC_FINDBYID")!=nullptr && vm.find_symbol_by_name("KMLIB_INITIALIZEGAMESTART")!=nullptr) {
+    vm.override_function("NPC_FINDBYID", [this](int id) -> int {
+      enum { UniqueId = 89 }; // aivar assigned by NPC_GETID in Archolos 2.0
+      for(auto& npc:bindings.actors())
+        if(npc->aivar[UniqueId]==id)
+          return int32_t(npcVob(npc));
+      return 0;
+      });
+    }
 
   // The script asks zCModel, which has no guest memory here.
   if(vm.find_symbol_by_name("ANIISACTIVE")!=nullptr) {

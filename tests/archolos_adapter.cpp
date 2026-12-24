@@ -46,6 +46,8 @@ class TestAdapter final : public EngineAdapter {
       return true;
       }
 
+    std::vector<Actor> actors() const override { return {actor}; }
+
     bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos) override {
       if(visual!="quiver")
         return false;
@@ -90,6 +92,13 @@ int main() {
   auto first = std::make_shared<zenkit::INpc>();
   auto second = std::make_shared<zenkit::INpc>();
   State state;
+  const auto list = mem.alloc(24,"list");
+  const auto same = mem.alloc(24,"list");
+  assert((mem.findAllocations(24,"list")==std::vector<uint32_t>{list,same}));
+  assert(mem.isInside(list,"list") && mem.isInside(list+12,"list") && mem.isInside(same+23,"list"));
+  assert(!mem.isInside(same+24,"list") && !mem.isInside(world,"list") && !mem.isInside(0,"list"));
+  mem.free(same);
+  assert(!mem.isInside(same,"list"));
   WorldBindings bindings(mem);
   auto enter = [&](const EngineAdapter::Actor& actor) {
     bindings.connect(std::make_unique<TestAdapter>(state,actor),world);

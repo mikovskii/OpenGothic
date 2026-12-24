@@ -519,8 +519,11 @@ void GameSession::initScripts(bool firstTime) {
       vm->getVm().call_function(startup);
     }
 
+  // The original engine leaves SELF pointing at an npc here, and init scripts read it.
+  auto* pl   = wrld->player();
+  auto  self = pl!=nullptr ? pl->handlePtr() : nullptr;
   if(vm->hasSymbolName("init_global"))
-    vm->getVm().call_function("init_global");
+    vm->invokeState(self,nullptr,"init_global");
 
   string_frm init("init_",name);
   if(vm->hasSymbolName(init))

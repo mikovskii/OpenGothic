@@ -136,6 +136,24 @@ Mem32::ptr32_t Mem32::findAllocation(uint32_t size, std::string_view comment) co
   return 0;
   }
 
+std::vector<Mem32::ptr32_t> Mem32::findAllocations(uint32_t size, std::string_view comment) const {
+  std::vector<ptr32_t> ret;
+  for(auto& r:region)
+    if(r.comment==comment && isAllocation(r.address,size,comment))
+      ret.push_back(r.address);
+  return ret;
+  }
+
+bool Mem32::isInside(ptr32_t address, std::string_view comment) const {
+  auto r = std::upper_bound(region.begin(),region.end(),address,[](ptr32_t ptr, const Region& r) {
+    return ptr<r.address;
+    });
+  if(r==region.begin())
+    return false;
+  --r;
+  return r->status==S_Allocated && address-r->address<r->size && r->comment==comment;
+  }
+
 bool Mem32::isAllocation(ptr32_t address, uint32_t size, std::string_view comment) const {
   // Splitting/coalescing regions and snapshot loading preserve address order.
   const auto r = std::lower_bound(region.begin(),region.end(),address,[](const Region& r, ptr32_t ptr) {

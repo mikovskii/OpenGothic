@@ -40,6 +40,7 @@ class WorldBindings {
     bool attach(Reference ref, const Actor& actor, std::string_view slot, int slotId);
     bool remove(const Actor& actor, std::string_view slot, int slotId);
     bool live(const Actor& actor) const { return engine && engine->live(actor); }
+    std::vector<Actor> actors() const { return engine ? engine->actors() : std::vector<Actor>(); }
     Actor partner() const;
 
   private:

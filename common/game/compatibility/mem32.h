@@ -89,6 +89,8 @@ class Mem32 : public GuestMemory {
     Type    nextScriptReferenceType() const;
     Type    regionType(ptr32_t address, uint32_t size) const;
     ptr32_t findAllocation(uint32_t size, std::string_view comment) const;
+    auto    findAllocations(uint32_t size, std::string_view comment) const -> std::vector<ptr32_t>;
+    bool    isInside(ptr32_t address, std::string_view comment) const;
     bool    isAllocation(ptr32_t address, uint32_t size, std::string_view comment) const;
 
   private:

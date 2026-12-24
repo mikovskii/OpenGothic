@@ -130,6 +130,8 @@ class DirectMemory {
     ptr32_t     fontMan_Ptr     = 0;
     std::map<std::weak_ptr<zenkit::INpc>,ptr32_t,std::owner_less<>> focusNpcAddress;
     std::unordered_map<ptr32_t,std::weak_ptr<zenkit::INpc>> focusNpc;
+    std::vector<ptr32_t> retiredNpcAddress;
+    static constexpr char npcListTag[] = "Ikarus npc list";
     ptr32_t     focusList[6]    = {};
 
     ptr32_t     scriptVariables = 0;
@@ -144,6 +146,7 @@ class DirectMemory {
     auto        npcVob(const std::shared_ptr<zenkit::INpc>& instance) -> ptr32_t;
     void        logBuffProbeState(const char* phase);
     void        pruneFocusNpcs();
+    void        updateNpcList();
     auto        focusVob(Interactive& focus) -> ptr32_t;
     void        saveReference(Serialize& out, const std::shared_ptr<zenkit::DaedalusInstance>& instance);
     auto        loadReference(Serialize& in) -> std::shared_ptr<zenkit::DaedalusInstance>;
@@ -210,6 +213,7 @@ class DirectMemory {
     void        mem_assigninst       (int index, int ptr);
 
     void        directCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& func);
+    auto        mem_call (zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall;
     auto        mem_callbyid (zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall;
     auto        mem_callbyptr(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall;
     // ## Direct calls by id/ptr

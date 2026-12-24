@@ -76,6 +76,14 @@ class OpenGothicAdapter final : public EngineAdapter {
       return resolve(actor)!=nullptr;
       }
 
+    std::vector<Actor> actors() const override {
+      std::vector<Actor> ret;
+      ret.reserve(world.npcCount());
+      for(uint32_t i=0; i<world.npcCount(); ++i)
+        ret.push_back(world.npcById(i)->handlePtr());
+      return ret;
+      }
+
     Actor partner() const override {
       auto& gothic = Gothic::inst();
       if(gothic.world()!=&world || !gothic.dialogPartnerFn)
