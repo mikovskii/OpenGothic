@@ -13,6 +13,7 @@ namespace {
 struct State {
   bool visible = true, collision = true;
   uint32_t mesh = 0;
+  std::string anim;
   int slot = -1;
   Tempest::Vec3 pos;
   };
@@ -29,6 +30,13 @@ class TestAdapter final : public EngineAdapter {
         return false;
       state.visible = (flags&1)!=0;
       state.collision = (flags&128)!=0;
+      return true;
+      }
+
+    bool startAnimation(std::string_view vob, std::string_view anim) override {
+      if(vob!="SPACER")
+        return false;
+      state.anim = anim;
       return true;
       }
 
@@ -130,6 +138,9 @@ int main() {
     assert(state.visible==bool(bits&1) && state.collision==bool(bits&128));
     assert(uint32_t(mem.readInt(obj.address+NamedVobs::bitfield))==bits);
     }
+
+  assert(bindings.startAnimation("SPACER","S_FALL") && state.anim=="S_FALL");
+  assert(!bindings.startAnimation("missing","S_FALLEN") && state.anim=="S_FALL");
 
   auto root = mem.deref<oWorld>(world);
   const auto net = root->WAYNET;

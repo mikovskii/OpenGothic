@@ -126,6 +126,19 @@ void ObjVisual::setVisual(const zenkit::IItem& hitem, World& world, bool staticD
   }
 
 bool ObjVisual::setMeshFlags(World& world, bool visible, bool collision) {
+  if(type==M_Mdl && mdl.proto!=nullptr) {
+    if(!visible)
+      mdl.view.setVisualBody(world,MeshObjects::Mesh());
+    else if(!mdl.view.hasBody())
+      mdl.view.setVisualBody(world,world.addView(mdl.proto));
+    if(!collision)
+      mdl.physic = PhysicMesh();
+    else if(mdl.physic.isEmpty()) {
+      mdl.physic = PhysicMesh(*mdl.proto,*world.physic(),true);
+      mdl.physic.setSkeleton(mdl.proto->skeleton.get());
+      }
+    return true;
+    }
   if(type!=M_Mesh || mesh.proto==nullptr)
     return false;
   if(!visible)
@@ -137,6 +150,17 @@ bool ObjVisual::setMeshFlags(World& world, bool visible, bool collision) {
   else if(mesh.physic.isEmpty())
     mesh.physic = PhysicMesh(*mesh.proto,*world.physic(),false);
   return true;
+  }
+
+bool ObjVisual::startMorphAnim(std::string_view name) {
+  if(type!=M_Mdl || mdl.proto==nullptr)
+    return false;
+  for(auto& i:mdl.proto->morph)
+    if(i.name==name) {
+      mdl.view.startBodyMMAnim(name);
+      return true;
+      }
+  return false;
   }
 
 void ObjVisual::setVisual(const zenkit::VirtualObject& vob, World& world, bool staticDraw) {

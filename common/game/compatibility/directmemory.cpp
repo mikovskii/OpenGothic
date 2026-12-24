@@ -4106,6 +4106,10 @@ void DirectMemory::setupNpcFunctions() {
       }
     return 1;
     });
+  replace("MORPHMESH_STARTANIMATION", [this](std::string_view vob, std::string_view anim) {
+    if(!bindings.startAnimation(vob,anim))
+      Log::e("MORPHMESH_STARTANIMATION: unable to play ",anim," on ",vob);
+    });
   replace("HLP_IS_OCITEM", [this](int ptr) -> int {
     return std::dynamic_pointer_cast<zenkit::IItem>(mem_ptrtoinst(ptr32_t(ptr)))!=nullptr ? 1 : 0;
     });

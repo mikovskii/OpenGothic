@@ -95,6 +95,8 @@ class MdlVisual final {
     const Animation::Sequence*     startAnimItem  (Npc& npc, std::string_view scheme, int state);
     const Animation::Sequence*     startAnimSpell (Npc& npc, std::string_view scheme, bool invest);
     bool                           startAnimDialog(Npc& npc);
+    bool                           hasBody() const { return !view.isEmpty(); }
+    void                           startBodyMMAnim(std::string_view anim);
     void                           startMMAnim    (Npc& npc, std::string_view anim, std::string_view node);
     void                           startFaceAnim  (Npc& npc, std::string_view anim, float intensity, uint64_t duration);
     void                           stopDlgAnim    (Npc& npc);

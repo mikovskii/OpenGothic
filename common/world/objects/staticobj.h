@@ -8,6 +8,7 @@ class StaticObj : public Vob {
     StaticObj(Vob* parent, World& world, const zenkit::VirtualObject& vob, Flags flags);
 
     bool setScriptFlags(bool visible, bool collision);
+    bool startMorphAnim(std::string_view name);
 
   private:
     void  moveEvent() override;
@@ -15,5 +16,6 @@ class StaticObj : public Vob {
 
     ObjVisual   visual;
     std::string scheme;
+    std::string morphAnim;
   };
 

@@ -953,6 +953,10 @@ bool MdlVisual::startAnimDialog(Npc &npc) {
   return false;
   }
 
+void MdlVisual::startBodyMMAnim(std::string_view anim) {
+  view.startMMAnim(anim,1,uint64_t(-1));
+  }
+
 void MdlVisual::startMMAnim(Npc&, std::string_view anim, std::string_view bone) {
   MdlVisual::MeshAttach* mesh[] = {&head,&sword,&shield,&bow,&ammunition,&stateItm};
   for(auto i:mesh) {

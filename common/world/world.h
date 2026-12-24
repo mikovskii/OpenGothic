@@ -209,10 +209,12 @@ class World final {
       StaticObj*  object;
       uint32_t    id;
       uint32_t    original, flags;
+      std::string anim = {};
       };
     void                 indexStatic(StaticObj& obj, const zenkit::VirtualObject& vob);
     const auto&          namedStatics() const { return named; }
     void                 setStaticFlags(size_t index,uint32_t flags);
+    bool                 startStaticAnim(std::string_view name, std::string_view anim);
     void                 invalidateVobIndex();
     void                 addScriptView(uint32_t id, MeshObjects::Mesh&& mesh);
     MeshObjects::Mesh*   scriptView(uint32_t id);
@@ -244,6 +246,7 @@ class World final {
     WorldSound                            wsound;
     WorldObjects                          wobj;
     std::vector<NamedStatic>              named;
+    size_t                                findStatic(uint32_t id) const;
     std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;
     std::unique_ptr<Npc>                  lvlInspector;
 

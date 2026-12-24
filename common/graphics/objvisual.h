@@ -21,6 +21,7 @@ class ObjVisual {
     void setVisual(const zenkit::IItem& visual, World& world, bool staticDraw);
     void setVisual(const zenkit::VirtualObject& visual, World& world, bool staticDraw);
     bool setMeshFlags(World& world, bool visible, bool collision);
+    bool startMorphAnim(std::string_view name);
     void setObjMatrix(const Tempest::Matrix4x4& obj);
 
     void setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot);

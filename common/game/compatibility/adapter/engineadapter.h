@@ -28,6 +28,7 @@ class EngineAdapter {
 
     virtual ~EngineAdapter() = default;
     virtual bool setStaticFlags(size_t index, uint32_t id, uint32_t flags) = 0;
+    virtual bool startAnimation(std::string_view vob, std::string_view anim) = 0;
     virtual std::optional<Tempest::Vec3> position(std::string_view name) const = 0;
     virtual bool teleport(const Actor& actor, std::string_view waypoint) = 0;
     virtual bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos) = 0;

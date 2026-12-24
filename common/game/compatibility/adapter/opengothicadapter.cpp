@@ -25,6 +25,10 @@ class OpenGothicAdapter final : public EngineAdapter {
       return entries[index].flags==flags;
       }
 
+    bool startAnimation(std::string_view vob, std::string_view anim) override {
+      return world.startStaticAnim(vob,anim);
+      }
+
     std::optional<Tempest::Vec3> position(std::string_view name) const override {
       if(auto wp = world.findPoint(name,false))
         return wp->position();

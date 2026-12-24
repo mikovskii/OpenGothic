@@ -191,6 +191,13 @@ void World::indexStatic(StaticObj& obj, const zenkit::VirtualObject& vob) {
   named.push_back({std::move(name),&obj,vob.id,bits,bits});
   }
 
+size_t World::findStatic(uint32_t id) const {
+  for(size_t i=0;i<named.size();++i)
+    if(named[i].id==id)
+      return i;
+  throw std::runtime_error("Named static does not match world");
+  }
+
 void World::setStaticFlags(size_t index,uint32_t flags) {
   auto& v = named.at(index);
   // As in ObjVisual::setVisual, cd_dynamic controls player collision.
@@ -203,6 +210,18 @@ void World::setStaticFlags(size_t index,uint32_t flags) {
                     " collision=",(flags&128)!=0);
     }
   v.flags = flags;
+  }
+
+bool World::startStaticAnim(std::string_view name, std::string_view anim) {
+  for(auto& v:named)
+    if(v.name==name) {
+      if(!v.object->startMorphAnim(anim))
+        return false;
+      v.anim = anim;
+      Tempest::Log::i("[VobList] animation name=",v.name," anim=",anim);
+      return true;
+      }
+  return false;
   }
 
 void World::load(Serialize &fin) {
@@ -227,9 +246,20 @@ void World::load(Serialize &fin) {
     for(uint32_t i=0;i<count;++i) {
       uint32_t index,id,bits;
       fin.read(index,id,bits);
-      if(index>=named.size() || named[index].id!=id)
-        throw std::runtime_error("Named static does not match world");
-      setStaticFlags(index,bits);
+      // The index depends on which visuals are listed, the id comes from the world file.
+      setStaticFlags(findStatic(id),bits);
+      }
+    }
+  if(fin.setEntry("worlds/",wname,"/named-static-anims")) {
+    uint32_t count=0;
+    fin.read(count);
+    for(uint32_t i=0;i<count;++i) {
+      uint32_t    id=0;
+      std::string anim;
+      fin.read(id,anim);
+      auto& v = named[findStatic(id)];
+      if(v.object->startMorphAnim(anim))
+        v.anim = anim;
       }
     }
   wobj.load(fin);
@@ -252,6 +282,14 @@ void World::save(Serialize &fout) {
     for(uint32_t i=0;i<named.size();++i)
       if(named[i].flags!=named[i].original)
         fout.write(i,named[i].id,named[i].flags);
+    }
+  count = std::count_if(named.begin(),named.end(),[](auto& v){ return !v.anim.empty(); });
+  if(count>0) {
+    fout.setEntry("worlds/",wname,"/named-static-anims");
+    fout.write(uint32_t(count));
+    for(auto& v:named)
+      if(!v.anim.empty())
+        fout.write(v.id,v.anim);
     }
   wobj.save(fout);
   }

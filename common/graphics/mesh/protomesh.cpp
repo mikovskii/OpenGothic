@@ -2,6 +2,9 @@
 
 #include <Tempest/Log>
 
+#include <algorithm>
+#include <unordered_map>
+
 #include "graphics/mesh/submesh/packedmesh.h"
 #include "graphics/mesh/skeleton.h"
 #include "physics/physicmeshshape.h"
@@ -83,6 +86,25 @@ ProtoMesh::ProtoMesh(PackedMesh&& pm, const std::vector<zenkit::MorphAnimation>&
       a.morph.samples = &morphSamples;
       }
     }
+
+  // Animations move vertices far away from the initial shape: culling has to know about it.
+  std::unordered_map<uint32_t,Vec3> base;
+  for(size_t i=0; i<pm.verticesId.size() && i<pm.vertices.size(); ++i) {
+    auto& v = pm.vertices[i];
+    base[pm.verticesId[i]] = Vec3(v.pos[0],v.pos[1],v.pos[2]);
+    }
+  Vec3 box[2] = {attach[0].bbox.bbox[0],attach[0].bbox.bbox[1]};
+  for(auto& a:aniList)
+    for(size_t i=0; i<a.samples.size(); ++i) {
+      auto v = base.find(a.vertices[i%a.vertices.size()]);
+      if(v==base.end())
+        continue;
+      auto& d = a.samples[i];
+      Vec3  p = v->second + Vec3(d.x,d.y,d.z);
+      box[0] = Vec3(std::min(box[0].x,p.x),std::min(box[0].y,p.y),std::min(box[0].z,p.z));
+      box[1] = Vec3(std::max(box[1].x,p.x),std::max(box[1].y,p.y),std::max(box[1].z,p.z));
+      }
+  attach[0].bbox.assign(box);
   }
 
 ProtoMesh::ProtoMesh(const zenkit::Model& library, std::unique_ptr<Skeleton>&& sk, std::string_view fname)

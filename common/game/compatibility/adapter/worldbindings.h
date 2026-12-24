@@ -31,6 +31,9 @@ class WorldBindings {
     int search(uint32_t world, std::string name, uint32_t out);
     bool isStatic(uint32_t address) const;
     bool setStaticFlags(Reference ref, uint32_t flags);
+    bool startAnimation(std::string_view vob, std::string_view anim) {
+      return engine && engine->startAnimation(vob,anim);
+      }
 
     bool teleport(const Actor& actor, std::string_view waypoint) {
       return engine && engine->teleport(actor,waypoint);

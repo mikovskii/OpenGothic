@@ -442,6 +442,8 @@ void VisualObjects::startMMAnim(size_t i, std::string_view animName, float inten
       continue;
     if(anim[i.id].layer!=m.layer)
       continue;
+    if(i.id!=id)
+      i.timeStart = scene.tickCount;
     i.id        = id;
     i.timeUntil = timeUntil;
     i.intensity = intensity;
