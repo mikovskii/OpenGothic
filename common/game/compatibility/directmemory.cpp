@@ -290,6 +290,8 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     vm.register_member("OCNPC.FOCUS_VOB",&zenkit::INpc::focus_vob);
   if(vm.find_symbol_by_name("OCITEM.MAGIC"))
     vm.register_member("OCITEM.MAGIC",&zenkit::IItem::magic);
+  if(vm.find_symbol_by_name("OCNPC.ATTRIBUTE"))
+    vm.register_member("OCNPC.ATTRIBUTE",&zenkit::INpc::attribute);
   if(vm.find_symbol_by_name("OCNPC.PROTECTION"))
     vm.register_member("OCNPC.PROTECTION",&zenkit::INpc::protection);
   if(vm.find_symbol_by_name("OCNPC.HITCHANCE"))
