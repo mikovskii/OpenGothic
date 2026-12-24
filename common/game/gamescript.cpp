@@ -1290,6 +1290,10 @@ void GameScript::onNpcInserted(Npc& npc) {
     dma->eventNpcInserted(npc);
   }
 
+bool GameScript::isScriptHeapRestored() const {
+  return dma!=nullptr && dma->isHeapRestored();
+  }
+
 void GameScript::onKeyDown(int32_t code) {
   if(dma!=nullptr)
     dma->eventKey(code);

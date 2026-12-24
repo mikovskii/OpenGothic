@@ -172,6 +172,7 @@ GameSession::GameSession(Serialize &fin) {
 
   fin.setEntry("game/camera");
   cam->load(fin,wrld->player());
+  initScriptsAfterLoad();
   Gothic::inst().setLoadingProgress(96);
   }
 
@@ -519,6 +520,14 @@ void GameSession::initScripts(bool firstTime) {
       vm->getVm().call_function(startup);
     }
 
+  callInit();
+  wrld->resetPositionToTA();
+  }
+
+void GameSession::callInit() {
+  auto wname = wrld->name();
+  auto name  = wname.substr(0,wname.rfind('.'));
+
   // The original engine leaves SELF pointing at an npc here, and init scripts read it.
   auto* pl   = wrld->player();
   auto  self = pl!=nullptr ? pl->handlePtr() : nullptr;
@@ -528,6 +537,19 @@ void GameSession::initScripts(bool firstTime) {
   string_frm init("init_",name);
   if(vm->hasSymbolName(init))
     vm->getVm().call_function(init);
+  }
 
-  wrld->resetPositionToTA();
+void GameSession::initScriptsAfterLoad() {
+  // The original engine calls INIT_* on every load. Archolos restores there what saves do not
+  // keep, such as quivers and spell effects of the hero. Other mods have never been run this way.
+  auto& script = vm->getVm();
+  if(!Archolos::requiresHeroForInit(script) || !vm->isScriptHeapRestored())
+    return;
+  // LeGo reads its handles from its own file, unless the level is changed.
+  // They are already restored with the script heap.
+  if(!vm->hasSymbolName("_LEGO_CHANGELEVELHOOKBEGIN") || !vm->hasSymbolName("_LEGO_CHANGELEVELHOOKEND"))
+    return;
+  script.call_function("_LEGO_CHANGELEVELHOOKBEGIN");
+  callInit();
+  script.call_function("_LEGO_CHANGELEVELHOOKEND");
   }

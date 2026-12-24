@@ -168,6 +168,7 @@ class GameScript final {
     void onItemUsed(const Item& item);
     void onRangedWeapon(Npc& npc, const Item& item, bool equip);
     void onNpcInserted(Npc& npc);
+    bool isScriptHeapRestored() const;
     void onKeyDown(int32_t code); // see KeyCodec::keyToCode
     void onShootArrow(Npc& npc);
     bool canArrowHit(Npc& shooter, Npc& target);

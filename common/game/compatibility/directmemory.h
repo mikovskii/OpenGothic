@@ -63,6 +63,7 @@ class DirectMemory {
     void        save(Serialize& out);
     void        load(Serialize& in);
     void        restoreHooks();
+    bool        isHeapRestored() const { return !restoreQuestCallbacks; }
     void        updateItemDescription(const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemPicked(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
@@ -133,7 +134,6 @@ class DirectMemory {
     uint64_t            frameDt = 0;
 
     bool        restoreQuestCallbacks = false;
-    bool        restoreQuivers = false;
     ptr32_t     persistenceProbeRoot = 0;
     ptr32_t     worldProbeReference  = 0;
     ptr32_t     worldProbeItems[2]   = {};

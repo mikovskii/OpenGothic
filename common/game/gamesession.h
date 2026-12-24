@@ -88,6 +88,8 @@ class GameSession final {
     bool         isWorldKnown(std::string_view name) const;
     void         initPerceptions();
     void         initScripts(bool firstTime);
+    void         callInit();
+    void         initScriptsAfterLoad();
     auto         implChangeWorld(std::unique_ptr<GameSession> &&game, std::string_view world, std::string_view wayPoint) -> std::unique_ptr<GameSession>;
     auto         findStorage(std::string_view name) -> const WorldStateStorage&;
 

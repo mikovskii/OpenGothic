@@ -1330,14 +1330,6 @@ void DirectMemory::tick(uint64_t dt) {
       }
     }
 
-  if(restoreQuivers) {
-    // INIT_GLOBAL does this on every load in the original. Here it runs for a new world only,
-    // and saves do not keep the attached models.
-    restoreQuivers = false;
-    if(auto init = vm.find_symbol_by_name("INIT_QUIVERS_ALWAYS"))
-      vm.call_function(init);
-    }
-
   // Archolos drives all of its quest events from this function. No script calls it:
   // the original is an engine patch at 0x6c8a71, right before the frame functions.
   if(auto* sym = vm.find_symbol_by_name("KM_PERFRAME"))
@@ -3081,7 +3073,6 @@ void DirectMemory::restoreHooks() {
   for(auto& h:Archolos::executedHooks)
     if(auto* sym = vm.find_symbol_by_name(h.function))
       hooks.add(h.address,sym->index());
-  restoreQuivers = true;
   }
 
 // mem_ptrtoinst resolves this address to the current instance of the variable
