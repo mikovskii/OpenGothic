@@ -52,6 +52,16 @@ static std::string ru(std::string_view utf8) {
   return ret;
   }
 
+/// A property has a value of its own, everything else is a piece of the description.
+static bool isProperty(std::string_view text, int32_t value) {
+  return value!=0 || text.find_first_of(":|")!=std::string_view::npos;
+  }
+
+static bool startsLower(std::string_view text) {
+  const uint8_t c = text.empty() ? 0 : uint8_t(text[0]);
+  return ('a'<=c && c<='z') || c>=0xE0 || c==0xB8; // Windows-1251
+  }
+
 static std::string equipKey(int set, size_t slot) {
   return "equip" + std::to_string(set+1) + slotNames[slot];
   }
@@ -456,16 +466,25 @@ void InventoryMenu::drawCard(Painter& p, int x, int y) {
 
   struct Row { std::string text, value; int w = 0, h = 0; };
   std::vector<Row> rows;
+  bool open = false; // the last row is a description, the scripts cut it into several lines
   for(size_t i=0; i<Item::MAX_UI_ROWS; ++i) {
     Row r;
     r.text = std::string(it->uiText(i));
-    if(r.text.empty())
+    if(r.text.empty()) {
+      open = false;
       continue;
+      }
     int32_t val = it->uiValue(i);
     if(i+1==Item::MAX_UI_ROWS && state==State::Trade && player!=nullptr && activePage().is(&player->inventory()))
       val = it->sellCost();
     if(val!=0)
       r.value = std::to_string(val);
+    const bool prop = isProperty(r.text,val);
+    if(open && (!prop || startsLower(r.text))) {
+      r.text = rows.back().text + " " + r.text;
+      rows.pop_back();
+      }
+    open = !prop;
     r.w = x+width-pad-textX - (r.value.empty() ? 0 : fnt.textSize(r.value).w+l.px(12));
     r.h = std::max(line,fnt.textSize(r.w,r.text).h);
     rows.push_back(std::move(r));
