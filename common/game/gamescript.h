@@ -183,6 +183,11 @@ class GameScript final {
     bool isCutsceneLock();
     bool isStatusVisible();
     bool isHealthBarForced();
+    bool canAutoEquip(Npc& npc);
+    void onGodMode();
+    void onMarvinMode();
+    auto diveTakeAnim() -> std::string_view;
+    auto consoleCommand(std::string_view query) -> std::optional<std::string>;
     void onDialogChoicesOpen(Npc& player, Npc& npc, const std::vector<DlgChoice>& choice);
     // Runs previews of the selected line. Returns true if a script changed the shown text.
     bool onDialogChoicesTick(std::vector<DlgChoice>& choice, size_t selected, bool visible);

@@ -225,6 +225,8 @@ void MenuRoot::keyDownEvent(KeyEvent &e) {
     Gothic::inst().setMarvinEnabled(true);
     auto& fnt = Resources::font(scale);
     Gothic::inst().onPrintScreen("MARVIN-MODE",2,4, 1,fnt);
+    if(auto w = Gothic::inst().world())
+      w->script().onMarvinMode();
     }
 
   if(cheatCode[sz-2]==Event::K_4 &&

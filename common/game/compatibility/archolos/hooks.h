@@ -30,6 +30,8 @@ namespace Archolos {
     PickLockBreak      = 0x724001, // the lockpick survives if rand()%ECX is below the dexterity
     PickLockBreak2     = 0x724d41,
     ChangeAttribute    = 0x72ff60, // oCNpc::ChangeAttribute, npc in ECX, attribute and value on stack
+    GodMode            = 0x43324c, // god mode switched in CGameManager::HandleResultString
+    MarvinMode         = 0x4344a3, // test mode enabled, same function
     OpenDeadNpc        = 0x762996, // oCNpc::OpenDeadNpc, body in EAX
     };
 
@@ -70,6 +72,8 @@ namespace Archolos {
     {"BREAKLOCKPICKCHANCE_HOOK",    PickLockBreak2},
     {"OCNPC__CHANGEATTRIBUTE_HOOK", ChangeAttribute},
     {"OCNPC__OPENDEADNPC_HOOK",     OpenDeadNpc},
+    {"HANDLERESULTSTRING_GODMODE_REPLACEHOOK",    GodMode},
+    {"HANDLERESULTSTRING_MARVINMODE_REPLACEHOOK", MarvinMode},
     };
 
   // The effect exists without this registration.
@@ -111,6 +115,16 @@ namespace Archolos {
     "_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC",
     // Npc::save keeps the burning torch.
     "TORCHLOADFIX_CHECKTORCH",
+    // DirectMemory::consoleCommand searches the same list of commands.
+    "_CC_HOOK",
+    // DirectMemory::drawSpriteMap draws the maps, the only sprites of the released scripts.
+    "_SPRITE_DORENDER",
+    // Npc::takeItem picks up items while diving.
+    "OCAIHUMAN__PC_DIVING_HOOK",
+    // Inventory::autoEquipWeapons makes the same check.
+    "_FIXEQUIPBESTWEAPONS",
+    // DialogMenu colors subtitles by speaker and shows the final boards without a name.
+    "ZCVIEW__DIALOGMESSAGECXY_HOOK",
     // The called TELEMETRY_* functions are empty in the released scripts.
     "TELEMETRY_ONTRADELEFTHOOK",
     "TELEMETRY_ONTRADERIGHTHOOK",

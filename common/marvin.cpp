@@ -261,8 +261,18 @@ bool Marvin::exec(std::string_view v) {
       return true;
     case C_Incomplete:
     case C_Invalid:
-    case C_Extra:
-      return false;
+    case C_Extra: {
+      auto world = Gothic::inst().world();
+      auto text  = world!=nullptr ? world->script().consoleCommand(v) : std::nullopt;
+      if(!text)
+        return false;
+      for(std::string_view s=*text; !s.empty();) {
+        const auto end = s.find('\n');
+        print(s.substr(0,end));
+        s = end==std::string_view::npos ? std::string_view() : s.substr(end+1);
+        }
+      return true;
+      }
     case C_CheatFull:{
       if(auto pl = Gothic::inst().player()) {
         pl->changeHitpoints(pl->attribute(ATR_HITPOINTSMAX));
@@ -278,6 +288,8 @@ bool Marvin::exec(std::string_view v) {
         Gothic::inst().setGodMode(true);
         Gothic::inst().onPrintScreen("Godmode on",2,4,1,fnt);
         }
+      if(auto w = Gothic::inst().world())
+        w->script().onGodMode();
       return true;
       }
     case C_Kill: {

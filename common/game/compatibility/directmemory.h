@@ -81,6 +81,11 @@ class DirectMemory {
     bool        isMenuEnabled(bool& canSave);
     bool        isCutsceneMode(uint32_t check);
     bool        isHealthBarForced();
+    bool        isFinalBoards();
+    bool        canAutoEquip(const zenkit::INpc& npc);
+    void        eventCheat(uint32_t mode);
+    std::string_view diveTakeAnim();
+    std::optional<std::string> consoleCommand(std::string_view query);
     void        openDialogView(Npc& player, Npc& npc, const std::vector<DialogChoice>& choice);
     bool        updateDialogView(std::vector<DialogChoice>& choice, size_t selected, bool visible);
     void        closeDialogView();

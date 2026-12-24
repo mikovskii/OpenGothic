@@ -1358,6 +1358,28 @@ bool GameScript::isStatusVisible() {
   return dma==nullptr || !dma->isCutsceneMode(Archolos::CutsceneStatus);
   }
 
+bool GameScript::canAutoEquip(Npc& npc) {
+  return dma==nullptr || dma->canAutoEquip(npc.handle());
+  }
+
+void GameScript::onGodMode() {
+  if(dma!=nullptr)
+    dma->eventCheat(Archolos::GodMode);
+  }
+
+void GameScript::onMarvinMode() {
+  if(dma!=nullptr)
+    dma->eventCheat(Archolos::MarvinMode);
+  }
+
+std::string_view GameScript::diveTakeAnim() {
+  return dma!=nullptr ? dma->diveTakeAnim() : std::string_view();
+  }
+
+std::optional<std::string> GameScript::consoleCommand(std::string_view query) {
+  return dma!=nullptr ? dma->consoleCommand(query) : std::nullopt;
+  }
+
 bool GameScript::isHealthBarForced() {
   return dma!=nullptr && dma->isHealthBarForced();
   }
@@ -1552,6 +1574,9 @@ bool GameScript::aiOutput(Npc &npc, std::string_view outputname, bool overlay) {
   if(sound!=nullptr && sound->timeLength()>0)
     world().addDlgSound(*sound,npc.mapHeadBone(),WorldSound::talkRange);
   npc.setAiOutputBarrier(messageTime(outputname),overlay);
+  // Voice of the final boards: there is no dialog window to show the text.
+  if(!overlay && npc.isPlayer() && dma!=nullptr && dma->isFinalBoards())
+    Gothic::inst().onNarration(messageByName(outputname),int(messageTime(outputname)));
 
   return true;
   }

@@ -111,6 +111,11 @@ void DialogMenu::tick(uint64_t dt) {
     current.time-=dt;
     }
 
+  if(narration.time>0) {
+    narration.time -= std::min(narration.time,dt);
+    update();
+    }
+
   for(size_t i=0;i<pscreen.size();){
     auto& p=pscreen[i];
     if(p.time<dt){
@@ -233,19 +238,19 @@ void DialogMenu::tick(uint64_t dt) {
   // update();
   }
 
-void DialogMenu::drawTextMultiline(Painter &p, int x, int y, int w, int h, std::string_view txt, bool isPl) {
-  auto sz = processTextMultiline(nullptr,0,0,w,h,txt,isPl);
+void DialogMenu::drawTextMultiline(Painter &p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName) {
+  auto sz = processTextMultiline(nullptr,0,0,w,h,txt,isPl,showName);
   y+=std::max(0, (h-sz.h)/2);
-  processTextMultiline(&p,x,y,w,h,txt,isPl);
+  processTextMultiline(&p,x,y,w,h,txt,isPl,showName);
   }
 
-Size DialogMenu::processTextMultiline(Painter* p, int x, int y, int w, int h, std::string_view txt, bool isPl) {
+Size DialogMenu::processTextMultiline(Painter* p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName) {
   const float scale = Gothic::interfaceScale(this);
   const int   pdd   = int(10*scale);
 
   auto fnt = Resources::font(scale);
   Size ret = {0,0};
-  if(!isPl && other!=nullptr) {
+  if(!isPl && showName && other!=nullptr) {
     y += fnt.pixelSize();
     auto& txt = current.speaker;
     auto sz   = fnt.textSize(w,txt.data());
@@ -419,6 +424,13 @@ bool DialogMenu::onStart(Npc &p, Npc &ot) {
   dlgSel=0;
   update();
   return true;
+  }
+
+void DialogMenu::printNarration(std::string_view msg, int time) {
+  narration.txt     = msg;
+  narration.msgTime = uint64_t(std::max(time,0));
+  narration.time    = narration.msgTime;
+  update();
   }
 
 void DialogMenu::printScreen(std::string_view msg, int x, int y, int time, const GthFont &font) {
@@ -610,7 +622,15 @@ void DialogMenu::paintEvent(Tempest::PaintEvent &e) {
       }
 
     if(current.time>da && current.time<current.msgTime+da)
-      drawTextMultiline(p,dx,dy,dw,dh,current.txt,curentIsPl);
+      drawTextMultiline(p,dx,dy,dw,dh,current.txt,curentIsPl,true);
+    }
+
+  else if(narration.time>0 && haveToShowSubtitles(true)) {
+    if(ambient!=nullptr) {
+      p.setBrush(*ambient);
+      p.drawRect(dx,dy,dw,dh, 0,0,ambient->w(),ambient->h());
+      }
+    drawTextMultiline(p,dx,dy,dw,dh,narration.txt,false,false);
     }
 
   paintChoice(e);

@@ -3615,8 +3615,10 @@ Item* Npc::takeItem(Item& item) {
     }
 
   const auto  dpos = item.midPosition()-centerPosition();
-  const auto* sq   = setAnimAngGet(Npc::Anim::ItmGet, Pose::calcAniCombVert(dpos));
-  if(sq==nullptr)
+  const auto  dive = isPlayer() && isDive() ? owner.script().diveTakeAnim() : std::string_view();
+  const auto* sq   = dive.empty() ? setAnimAngGet(Npc::Anim::ItmGet, Pose::calcAniCombVert(dpos))
+                                  : playAnimByName(dive,BS_DIVE);
+  if(sq==nullptr && dive.empty())
     return nullptr;
 
   std::unique_ptr<Item> ptr = owner.takeItem(item);
@@ -3639,7 +3641,8 @@ Item* Npc::takeItem(Item& item) {
     owner.sendPassivePerc(*this,*this,*it,PERC_ASSESSTHEFT);
     }
 
-  implAniWait(scaledAniTime(sq->totalTime()));
+  if(sq!=nullptr)
+    implAniWait(scaledAniTime(sq->totalTime()));
   return it;
   }
 

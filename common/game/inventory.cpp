@@ -948,7 +948,7 @@ void Inventory::invalidateCond(Item *&slot, Npc &owner) {
   }
 
 void Inventory::autoEquipWeapons(Npc &owner) {
-  if(owner.isMonster())
+  if(owner.isMonster() || !owner.world().script().canAutoEquip(owner))
     return;
   equipBestMeleeWeapon(owner);
   equipBestRangedWeapon(owner);

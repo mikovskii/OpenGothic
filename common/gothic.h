@@ -185,6 +185,7 @@ class Gothic final {
     std::function<Npc*()>                                               dialogPartnerFn;
 
     Tempest::Signal<void(std::string_view,int,int,int,const GthFont&)>  onPrintScreen;
+    Tempest::Signal<void(std::string_view,int)>                         onNarration;
     Tempest::Signal<void(std::string_view)>                             onPrint;
     Tempest::Signal<void(std::string_view)>                             onVideo;
 

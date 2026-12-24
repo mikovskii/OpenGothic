@@ -3252,6 +3252,67 @@ bool DirectMemory::isMenuEnabled(bool& canSave) {
   return regs[0].value!=0;
   }
 
+bool DirectMemory::isFinalBoards() {
+  auto* sym = vm.find_symbol_by_name("ISINFINALBOARDS");
+  return sym!=nullptr && sym->get_int()!=0;
+  }
+
+bool DirectMemory::canAutoEquip(const zenkit::INpc& npc) {
+  // _FIXEQUIPBESTWEAPONS: these npcs keep the weapons given by scripts.
+  if(vm.find_symbol_by_name("_FIXEQUIPBESTWEAPONS")==nullptr)
+    return true;
+  auto* hero = vm.find_symbol_by_name("PC_HERO");
+  if(hero!=nullptr && npc.symbol_index()==hero->index())
+    return false;
+  return int32_t(npc.flags)!=2 && npc.aivar[30]!=1;
+  }
+
+void DirectMemory::eventCheat(uint32_t mode) {
+  hooks.call(vm,mode,{});
+  }
+
+std::string_view DirectMemory::diveTakeAnim() {
+  auto* sym = vm.find_symbol_by_name("T_WATERTAKEITEM");
+  return sym!=nullptr ? std::string_view(sym->get_string()) : std::string_view();
+  }
+
+std::optional<std::string> DirectMemory::consoleCommand(std::string_view query) {
+  auto* list = vm.find_symbol_by_name("_CC_LIST");
+  if(list==nullptr || list->get_int()==0)
+    return std::nullopt;
+
+  // The original console works in upper case, CC_REGISTER stores the commands this way.
+  std::string cmd(query);
+  for(auto& c:cmd)
+    c = char(std::toupper(uint8_t(c)));
+
+  std::vector<std::pair<int32_t,std::string>> found;
+  const auto arr = mem32.deref<Compatibility::zCArray>(ptr32_t(list->get_int()));
+  for(int32_t i=0; arr!=nullptr && i<arr->numInArray; ++i) {
+    // CCITEM: function, command prefix
+    const auto item = ptr32_t(mem32.readInt(arr->ptr+ptr32_t(i)*4));
+    std::string prefix;
+    if(auto* str = mem32.deref<zString>(item+4))
+      memFromString(prefix,*str);
+    if(!prefix.empty() && cmd.starts_with(prefix))
+      found.emplace_back(mem32.readInt(item),cmd.substr(prefix.size()));
+    }
+
+  // As in _CC_HOOK, the first command with an answer ends the search.
+  std::string ret;
+  for(auto& [id,arg]:found) {
+    auto* fn = vm.find_symbol_by_index(uint32_t(id));
+    if(fn==nullptr)
+      continue;
+    ret = vm.call_function<std::string>(fn,std::string_view(arg));
+    if(!ret.empty())
+      break;
+    }
+  if(found.empty())
+    return std::nullopt;
+  return ret;
+  }
+
 bool DirectMemory::isHealthBarForced() {
   auto* show = vm.find_symbol_by_name("ALWAYSSHOWHPBAR");
   return show!=nullptr && show->get_int()!=0;

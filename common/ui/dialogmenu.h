@@ -36,6 +36,7 @@ class DialogMenu : public Tempest::Widget {
     bool hasContent() const;
 
     void print      (std::string_view msg);
+    void printNarration(std::string_view msg, int time);
     void printScreen(std::string_view msg, int x, int y, int time, const GthFont &font);
     void drawMsg    (Tempest::Painter& p, int offsetY);
 
@@ -116,8 +117,8 @@ class DialogMenu : public Tempest::Widget {
     bool hasPrintMsg() const;
     bool haveToShowSubtitles(bool isPl) const;
 
-    void drawTextMultiline(Tempest::Painter& p, int x, int y, int w, int h, std::string_view txt, bool isPl);
-    Tempest::Size processTextMultiline(Tempest::Painter* p, int x, int y, int w, int h, std::string_view txt, bool isPl);
+    void drawTextMultiline(Tempest::Painter& p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName);
+    Tempest::Size processTextMultiline(Tempest::Painter* p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName);
 
     void startTrade();
     void skipPhrase();
@@ -137,6 +138,7 @@ class DialogMenu : public Tempest::Widget {
 
     State                               state=State::Idle;
     Entry                               current;
+    Entry                               narration;
     Tempest::SoundEffect                currentSnd;
     bool                                curentIsPl=false;
     bool                                dlgTrade=false;
