@@ -45,6 +45,7 @@ class WorldSound final {
     bool    stopSound(const Npc* source, bool freeSlot);
 
     void    tick(Npc& player);
+    void    tickRain(uint64_t dt, float volume);
     bool    execTriggerEvent(const TriggerEvent& e);
 
     bool    isInListenerRange(const Tempest::Vec3& pos, float sndRgn) const;
@@ -92,6 +93,10 @@ class WorldSound final {
     GameMusic::Tags                         currentTags = GameMusic::Tags::Std;
 
     Tempest::Vec3                           plPos;
+
+    Tempest::SoundEffect                    rain;
+    float                                   rainVolume = 0;
+    bool                                    rainError  = false;
 
     std::unordered_map<std::string,PEffect> freeSlot;
     std::vector<PEffect>                    effect;

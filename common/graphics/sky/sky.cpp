@@ -66,6 +66,8 @@ Sky::Sky(std::string_view wname) {
     */
   sunImg  = Resources::loadTexture(Gothic::settingsGetS("SKY_OUTDOOR","zSunName"));
   moonImg = Resources::loadTexture(Gothic::settingsGetS("SKY_OUTDOOR","zMoonName"));
+  if(auto t = Resources::loadTexture("SKYRAINCLOUDS.TGA",true))
+    rainImg = t;
   if(sunImg==nullptr)
     sunImg = &Resources::fallbackBlack();
   if(moonImg==nullptr)

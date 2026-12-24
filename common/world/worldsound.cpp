@@ -1,6 +1,8 @@
 #include "worldsound.h"
 #include "musiczone.h"
 
+#include <Tempest/Log>
+#include <Tempest/MemReader>
 #include <Tempest/SoundEffect>
 
 #include "camera.h"
@@ -13,6 +15,7 @@
 #include "world.h"
 #include "gamemusic.h"
 #include "gothic.h"
+#include "resources.h"
 
 const float WorldSound::maxDist   = 7000; // 70 meters
 const float WorldSound::talkRange = 2000;
@@ -276,6 +279,31 @@ void WorldSound::tick(Npc& player) {
   for(auto& i:freeSlot)
     tickSlot(*i.second);
   tickSoundZone(player);
+  }
+
+void WorldSound::tickRain(uint64_t dt, float volume) {
+  const float step = float(dt)*0.0005f;
+  rainVolume += std::clamp(volume-rainVolume,-step,step);
+  if(rainVolume<=0) {
+    rain = Tempest::SoundEffect();
+    return;
+    }
+  if(rain.isEmpty() && !rainError) {
+    std::vector<uint8_t> data;
+    if(Resources::getFileData("RAIN_01.WAV",data)) {
+      Tempest::MemReader rd(data);
+      rain = game.loadSound(Tempest::Sound(rd));
+      }
+    rainError = rain.isEmpty();
+    if(rainError)
+      Tempest::Log::e("unable to load rain sound");
+    }
+  if(rainError)
+    return;
+  rain.setPosition(plPos);
+  rain.setVolume(rainVolume);
+  if(rain.isFinished())
+    rain.play();
   }
 
 bool WorldSound::execTriggerEvent(const TriggerEvent& e) {

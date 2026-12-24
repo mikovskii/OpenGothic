@@ -555,6 +555,7 @@ void Renderer::prepareSky(Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldVi
   cmd.setBinding(3, *wview.sky().cloudsDay()  .lay[1], Sampler::trillinear());
   cmd.setBinding(4, *wview.sky().cloudsNight().lay[0], Sampler::trillinear());
   cmd.setBinding(5, *wview.sky().cloudsNight().lay[1], Sampler::trillinear());
+  cmd.setBinding(6, wview.sky().cloudsRain(), Sampler::trillinear());
   cmd.setPushData(&sz, sizeof(sz));
   cmd.setPipeline(shaders.skyViewCldLut);
   cmd.draw(nullptr, 0, 3);
@@ -964,6 +965,7 @@ void Renderer::drawSunMoon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const 
     } else {
     push.GSunIntensity *= wview.sky().isNight();
     }
+  push.GSunIntensity *= std::max(0.f,1.f-wview.sky().overcast()*1.5f);
   // push.GSunIntensity *= exposure;
 
   cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
@@ -1942,6 +1944,7 @@ void Renderer::drawSky(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   cmd.setBinding(7, *wview.sky().cloudsDay()  .lay[1], Sampler::trillinear());
   cmd.setBinding(8, *wview.sky().cloudsNight().lay[0], Sampler::trillinear());
   cmd.setBinding(9, *wview.sky().cloudsNight().lay[1], Sampler::trillinear());
+  cmd.setBinding(10, wview.sky().cloudsRain(), Sampler::trillinear());
   cmd.setPipeline(skyShader);
   cmd.draw(nullptr, 0, 3);
   }

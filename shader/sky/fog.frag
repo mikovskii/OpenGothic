@@ -196,6 +196,7 @@ void main_frag() {
   vec3  lum = val.rgb;// - maxVal;
   float tr  = isSky ? 1 : val.a;
 
+  lum  = mix(lum, vec3(dot(lum, vec3(0.2125, 0.7154, 0.0721))), 0.7*scene.overcast);
   lum *= scene.GSunIntensity;
   lum *= scene.exposure;
 

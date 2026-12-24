@@ -114,8 +114,9 @@ void main() {
     const float minExposure = 1.0 / 262144.0;
     const float maxExposure = 0.5;
 
-    scene.sunColor     = sunColor * clouds;
-    scene.ambient      = ambient  * clouds;
+    // after exposure: rain has to look darker
+    scene.sunColor     = sunColor * clouds * (1.0 - 0.9*scene.overcast);
+    scene.ambient      = ambient  * clouds * (1.0 - 0.3*scene.overcast);
     scene.exposure     = 1.0 / clamp(lum*1.25, 1.0/maxExposure, 1.0/minExposure);
     scene.luminanceMed = lum;
     }

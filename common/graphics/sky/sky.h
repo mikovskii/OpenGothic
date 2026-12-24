@@ -32,7 +32,12 @@ class Sky final {
     const State&              cloudsDay()   const { return clouds[0]; }
     const State&              cloudsNight() const { return clouds[1]; }
     Tempest::Vec2             cloudsOffset(int layer, uint64_t tickCount) const;
+    const Tempest::Texture2d& cloudsRain()  const { return *rainImg; }
     float                     isNight() const;
+
+    /// 0 - clear sky, 1 - rain
+    float                     overcast() const { return rain; }
+    void                      setOvercast(float v) { rain = v; }
 
   private:
     const Tempest::Texture2d*     skyTexture(std::string_view name, bool day, size_t id);
@@ -46,6 +51,9 @@ class Sky final {
     const Tempest::Texture2d*     sunImg   = &Resources::fallbackBlack();
     const Tempest::Texture2d*     moonImg  = &Resources::fallbackBlack();
 
+    const Tempest::Texture2d*     rainImg  = &Resources::fallbackBlack();
+
+    float                         rain           = 0;
     float                         GSunIntensity  = 0;
     float                         GMoonIntensity = 0;
   };

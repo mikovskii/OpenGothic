@@ -411,6 +411,12 @@ PfxEmitter World::addPfxView(const zenkit::VirtualObject& vob) {
 
 void World::updateAnimation(uint64_t dt) {
   wobj.updateAnimation(dt);
+  // Scripts and saves change the weather at once, the picture and the sound follow in two seconds.
+  const float target = rain.weight(Rain::skyTime(game.time()));
+  const float step   = float(dt)*0.0005f;
+  rainView += std::clamp(target-rainView,-step,step);
+  const bool covered = wview->tickRain(dt,game.camera().originLwc(),rainView,*wdynamic);
+  wsound.tickRain(dt,rainView*(covered || game.camera().isInWater() ? 0.25f : 1.f));
   }
 
 void World::resetPositionToTA() {

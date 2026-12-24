@@ -67,7 +67,6 @@ class PfxBucket {
     void                        tick(uint64_t dt, const Tempest::Vec3& viewPos);
     void                        buildSsbo();
 
-  private:
     enum UboLinkpackage : uint8_t {
       L_Scene    = 0,
       L_Payload  = 1,
@@ -86,6 +85,7 @@ class PfxBucket {
       L_GDepth   = 13,
       };
 
+  private:
     struct Block final {
       bool          allocated = false;
       uint64_t      timeTotal = 0;
