@@ -165,6 +165,8 @@ class DirectMemory {
     std::weak_ptr<zenkit::DaedalusInstance> triaSelf, triaSpeaker;
 
     uint32_t    versionHint     = 504628679; // G2
+    uint32_t    zerrEnabled     = 1;
+    uint8_t     spellCollision[6] = {0x8b,0xb5,0xb0,0x04,0x00,0x00}; // mov esi, [ebp+4B0h]
     //int32_t     invMaxItems     = 9;
     zCTimer     zTimer          = {};
     static constexpr char worldTimerTag[] = "oCWorldTimer";

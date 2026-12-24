@@ -172,11 +172,11 @@ bool Pose::startAnim(const AnimationSolver& solver, const Animation::Sequence *s
       const bool hasNext   = !i.seq->next.empty();
       const bool finished  = i.seq->isFinished(tickCount,i.sAnim,combo.len()) && !hasNext && (i.seq->animCls!=Animation::Loop);
       const bool interrupt = force || i.seq->canInterrupt(tickCount,i.sAnim,combo.len());
-      if(i.seq==sq && i.comb==comb && !finished) {
+      if((i.seq==sq || i.base==sq) && i.comb==comb && !finished) {
         i.bs = bs;
         return true;
         }
-      if(!interrupt && !finished)
+      if(!interrupt && !finished && i.base==nullptr)
         return false;
       if(i.bs==BS_ITEMINTERACT) {
         stopItemStateAnim(solver,tickCount);
@@ -204,10 +204,35 @@ bool Pose::startAnim(const AnimationSolver& solver, const Animation::Sequence *s
       i.sBlend   = 0;
       i.comb     = comb;
       i.bs       = bs;
+      i.base     = nullptr;
       onAddLayer(i);
       return true;
       }
   addLayer(sq,bs,comb,tickCount);
+  return true;
+  }
+
+bool Pose::startRandomAnim(const AnimationSolver& solver, const Animation::Sequence* sq, std::string_view base, uint64_t tickCount) {
+  if(sq==nullptr || sq->animCls==Animation::Loop)
+    return false;
+  Layer from;
+  for(auto& i:lay)
+    if(i.base==nullptr && i.seq->name==base)
+      from = i;
+  if(from.seq==nullptr)
+    return false;
+  if(from.seq->layer!=sq->layer) {
+    // do not replace anything else
+    for(auto& i:lay)
+      if(i.seq->layer==sq->layer)
+        return false;
+    }
+  const auto bs = from.seq->layer==sq->layer ? from.bs : BS_NONE;
+  if(!startAnim(solver,sq,0,bs,NoHint,tickCount))
+    return false;
+  for(auto& i:lay)
+    if(i.seq==sq)
+      i.base = from.seq;
   return true;
   }
 
@@ -305,6 +330,7 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
             l.bs = BS_NONE;
           l.seq   = next;
           l.sAnim = tickCount;
+          l.base  = nullptr;
           onAddLayer(l);
           ret++;
           }
@@ -666,9 +692,17 @@ bool Pose::isFlyAnim() const {
   }
 
 bool Pose::isStanding() const {
-  if(lay.size()!=1 || lay[0].seq->animCls==Animation::Transition)
+  const Animation::Sequence* main = nullptr;
+  for(auto& i:lay) {
+    if(i.base!=nullptr && i.base->layer!=i.seq->layer)
+      continue; // gesture on a layer of its own
+    if(main!=nullptr)
+      return false;
+    main = i.base!=nullptr ? i.base : i.seq;
+    }
+  if(main==nullptr || main->animCls==Animation::Transition)
     return false;
-  auto& s = *lay[0].seq;
+  auto& s = *main;
   if(s.isIdle())
     return true;
   // check common idle animations

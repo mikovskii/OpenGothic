@@ -51,6 +51,8 @@ class Pose final {
 
     void               shiftTime(int64_t dt, uint64_t now);
     void               processLayers(AnimationSolver &solver, uint64_t tickCount);
+    /// Plays a gesture on top of the running animation 'base'. The pose still counts as 'base' and any other animation interrupts it.
+    bool               startRandomAnim(const AnimationSolver& solver, const Animation::Sequence* sq, std::string_view base, uint64_t tickCount);
     bool               processEvents(uint64_t& barrier, uint64_t now, Animation::EvCount &ev) const;
 
     Tempest::Vec3      animMoveSpeed(uint64_t tickCount, uint64_t dt) const;
@@ -104,6 +106,7 @@ class Pose final {
       uint64_t                   sBlend   = 0;
       uint8_t                    comb     = 0;
       BodyState                  bs       = BS_NONE;
+      const Animation::Sequence* base     = nullptr; // for random gestures: animation, that they decorate
       };
 
     struct ComboState {

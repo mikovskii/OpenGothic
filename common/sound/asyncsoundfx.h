@@ -27,7 +27,9 @@ class AsyncSoundFx final {
     void emitGlobalSound(const SoundDefinitions* definitions, std::string_view name);
 
     Sound emitWorldSound(const SoundDefinitions* definitions, WorldSound::SoundType type, std::string_view s,
-                         const Tempest::Vec3& pos, float range, bool freeSlot, float volumeMul, World* immediate);
+                         const Tempest::Vec3& pos, float range, bool freeSlot, float volumeMul, World* immediate, const Npc* source);
+    /// Drops the oldest sound of an npc, that is not playing yet.
+    void  cancelWorldSound(const Npc* source, bool freeSlot);
 
     void tick(World* world);
     void clearLocalSounds();
@@ -51,6 +53,7 @@ class AsyncSoundFx final {
       bool                  freeSlot  = false;
       float                 volumeMul = 1.f;
       bool                  loop      = false;
+      const Npc*            source    = nullptr; // identity only
       };
 
     struct CachedWav {

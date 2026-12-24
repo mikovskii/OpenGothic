@@ -451,10 +451,15 @@ void Gothic::emitGlobalSoundWav(std::string_view wav) {
   }
 
 ::Sound Gothic::emitWorldSound(WorldSound::SoundType type, std::string_view s, const Tempest::Vec3& pos, float range,
-                               bool freeSlot, float volumeMul, World* immediate) {
+                               bool freeSlot, float volumeMul, World* immediate, const Npc* source) {
   if(sndFx == nullptr)
     return ::Sound();
-  return sndFx->emitWorldSound(soundDef.get(), type, s, pos, range, freeSlot, volumeMul, immediate);
+  return sndFx->emitWorldSound(soundDef.get(), type, s, pos, range, freeSlot, volumeMul, immediate, source);
+  }
+
+void Gothic::cancelWorldSound(const Npc* source, bool freeSlot) {
+  if(sndFx != nullptr)
+    sndFx->cancelWorldSound(source, freeSlot);
   }
 
 const std::vector<ItmFlags>& Gothic::invCatOrder() {

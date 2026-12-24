@@ -26,6 +26,14 @@ void MdlVisual::save(Serialize &fout, const Npc&) const {
     fout.write(std::string(""));
   solver.save(fout);
   skInst->save(fout);
+  if(fout.version()>56) {
+    fout.write(uint32_t(randAnim.size()));
+    for(auto& i:randAnim) {
+      fout.write(i.base,i.freq,uint32_t(i.anim.size()));
+      for(auto& r:i.anim)
+        fout.write(r);
+      }
+    }
   }
 
 void MdlVisual::save(Serialize& fout, const Interactive&) const {
@@ -42,6 +50,17 @@ void MdlVisual::load(Serialize& fin, Npc& npc) {
 
   solver.load(fin);
   skInst->load(fin,solver);
+  if(fin.version()>56) {
+    uint32_t size = 0;
+    fin.read(size);
+    randAnim.resize(size);
+    for(auto& i:randAnim) {
+      fin.read(i.base,i.freq,size);
+      i.anim.resize(size);
+      for(auto& r:i.anim)
+        fin.read(r);
+      }
+    }
   if(skeleton!=nullptr)
     rebindAttaches(*skeleton);
   }
@@ -60,6 +79,7 @@ void MdlVisual::setVisual(const Skeleton *v) {
   solver.setSkeleton(v);
   skInst->setSkeleton(v);
   view.setSkeleton(v);
+  randAnim.clear();
 
   skeleton = v;
   setObjMatrix(pos); // invalidate obj matrix
@@ -538,6 +558,60 @@ void MdlVisual::processLayers(World& world) {
 
 void MdlVisual::shiftTime(int64_t dt, uint64_t now) {
   skInst->shiftTime(dt,now);
+  for(auto& i:randAnim)
+    if(i.next!=0)
+      i.next = uint64_t(std::max<int64_t>(int64_t(i.next)+dt,1));
+  }
+
+static std::string upperName(std::string_view name) {
+  std::string ret(name);
+  for(auto& c:ret)
+    c = char(std::toupper(uint8_t(c)));
+  return ret;
+  }
+
+MdlVisual::RandomAnim& MdlVisual::randomAnim(std::string_view base) {
+  for(auto& i:randAnim)
+    if(i.base==base)
+      return i;
+  randAnim.emplace_back();
+  randAnim.back().base = base;
+  return randAnim.back();
+  }
+
+void MdlVisual::addRandomAnim(std::string_view base, std::string_view anim) {
+  const auto b = upperName(base), a = upperName(anim);
+  if(solver.solveFrm(b)!=nullptr && solver.solveFrm(a)!=nullptr)
+    randomAnim(b).anim.emplace_back(a);
+  }
+
+void MdlVisual::setRandomAnimFreq(std::string_view base, float seconds) {
+  const auto b = upperName(base);
+  if(solver.solveFrm(b)!=nullptr)
+    randomAnim(b).freq = std::max(seconds,0.f);
+  }
+
+void MdlVisual::processRandomAnim(Npc& npc) {
+  const uint64_t now = npc.world().tickCount();
+  for(auto& i:randAnim) {
+    if(i.anim.empty())
+      continue;
+    if(!skInst->isInAnim(i.base)) {
+      i.next = 0;
+      continue;
+      }
+    // Same as zCModel::AdvanceAnis: the first gesture comes after 'freq' seconds, the others after 0.5-1.5 of it.
+    if(i.next==0) {
+      i.next = now + uint64_t(i.freq*1000.f);
+      continue;
+      }
+    if(now<i.next)
+      continue;
+    auto& script = npc.world().script();
+    auto& name   = i.anim[script.rand(uint32_t(i.anim.size()))];
+    skInst->startRandomAnim(solver,solver.solveFrm(name),i.base,now);
+    i.next = now + uint64_t(i.freq*(500.f + float(script.rand(1001))));
+    }
   }
 
 bool MdlVisual::processEvents(World& world, uint64_t &barrier, Animation::EvCount &ev) {

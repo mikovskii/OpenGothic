@@ -8,7 +8,7 @@
 int main(int argc,char** argv) {
   if(argc!=4)
     return 2;
-  size_t diagnostics=0, scripts=0, tags=0, animations=0;
+  size_t diagnostics=0, scripts=0, tags=0, animations=0, songs=0;
   zenkit::Logger::set(zenkit::LogLevel::WARNING,[&](auto,const char*,const char* msg) {
     if(std::string_view(msg).find("f590")!=std::string_view::npos)
       ++diagnostics;
@@ -30,6 +30,13 @@ int main(int argc,char** argv) {
         ++scripts;
         tags += model.model_tags.size();
         animations += model.animations.size();
+        // Slot number of the original engine: Npc::stopSound(0) has to find the flute songs.
+        for(auto& a:model.animations)
+          if(a.name.starts_with("R_FLUTE_SONG_"))
+            for(auto& e:a.sfx) {
+              assert(!e.empty_slot);
+              ++songs;
+              }
         for(auto& t:model.model_tags)
           assert(!t.bone.empty());
         if(child.name()=="BEAR.MSB" && i==1) {
@@ -42,6 +49,6 @@ int main(int argc,char** argv) {
     }
   zenkit::Logger::set_default(zenkit::LogLevel::WARNING);
   std::cout << "MSB scripts=" << scripts << " tags=" << tags << " animations=" << animations
-            << " f590 diagnostics=" << diagnostics << std::endl;
-  return tags==194 && diagnostics==0 ? 0 : 1;
+            << " f590 diagnostics=" << diagnostics << " flute songs=" << songs << std::endl;
+  return tags==194 && songs>0 && diagnostics==0 ? 0 : 1;
   }

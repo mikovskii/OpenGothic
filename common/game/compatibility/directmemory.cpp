@@ -1716,9 +1716,15 @@ void DirectMemory::setupEngineMemory() {
   const ptr32_t ContentParserAddress           = 11223232;
   const ptr32_t ZFONTMAN                       = 11221460;
   const ptr32_t OCNPCFOCUS__FOCUSLIST_G2       = 11208440;
+  const ptr32_t ZERR_ENABLED                   = 0x8b436c;
+  const ptr32_t OCVISUALFX_COLLISION_TARGET    = 0x495b9a;
 
   mem32.pin(&versionHint,   GothicFirstInstructionAddress,  4, "MEMINT_ReportVersionCheck");
   mem32.pin(&oGame_Pointer, MEMINT_oGame_Pointer_Address,   4, "oGame*");
+  // Written by scripts only. The first one turns off the messages of the original engine. The second one makes
+  // C_CanNpcCollideWithSpell check the npc that was hit instead of the target of the spell, as Npc::takeDamage does.
+  mem32.pin(&zerrEnabled,   ZERR_ENABLED,                   sizeof(zerrEnabled),    "zerrEnabled");
+  mem32.pin(&spellCollision,OCVISUALFX_COLLISION_TARGET,    sizeof(spellCollision), "oCVisualFX collision target");
   mem32.pin(&gameman_Ptr,   MEMINT_gameMan_Pointer_Address, 4, "GameMan*");
   mem32.pin(&zTimer,        MEMINT_zTimer_Address,          sizeof(zTimer), "zTimer");
   mem32.pin(&zFactory_Ptr,  ZFACTORY,                       4, "zFactory*");
@@ -4465,6 +4471,12 @@ void DirectMemory::setupNpcFunctions() {
     if(npc!=nullptr && vfx!=nullptr)
       npc->startEffect(target!=nullptr ? *target : *npc,*vfx); else
       Log::e("LeGo: OCNPC__ADDEFFECT(", pNpc, ", ", name, ")");
+    });
+
+  const ptr32_t ZCACTIVESND__REMOVESOUNDBYVOBSLOT = 0x4f7440;
+  cpu.register_cdecl(ZCACTIVESND__REMOVESOUNDBYVOBSLOT, [this](ptr32_t vob, int slot) {
+    if(auto* npc = nativeNpc(vob))
+      npc->stopSound(slot);
     });
 
   const ptr32_t OCNPC__REMOVEEFFECT = 7706576;

@@ -182,6 +182,8 @@ class Npc final {
     bool       setAnimItem(std::string_view scheme, int state);
     void       stopAnim(std::string_view ani);
     void       startFaceAnim(std::string_view anim, float intensity, uint64_t duration);
+    void       addRandomAnim(std::string_view base, std::string_view anim);
+    void       setRandomAnimFreq(std::string_view base, float seconds);
     bool       stopItemStateAnim();
     bool       hasAnim(std::string_view scheme) const;
     bool       hasAnim(Anim a) const;
@@ -431,6 +433,8 @@ class Npc final {
     void      emitSoundEffect(std::string_view sound, float range, bool freeSlot);
     void      emitSoundGround(std::string_view sound, float range, bool freeSlot);
     void      emitSoundSVM   (std::string_view sound);
+    /// Stops the oldest sound of this npc in the given slot of the original engine.
+    void      stopSound      (int32_t slot);
 
     void      startEffect(Npc& to, const VisualFx& vfx);
     void      stopEffect (const VisualFx& vfx);

@@ -68,7 +68,7 @@ try:
         header = b"AI wait edge test" if a.mode == "edges" else b"AI wait legacy navigation test" if a.mode.startswith("legacy-nav") else b"AI wait persistence test"
         assert archive.testzip() is None and header in archive.read("header")
         version = archive.read("worlds/ARCHOLOS_MAINLAND.ZEN/version")
-        assert int.from_bytes(version[:2], "little") == (55 if a.mode == "legacy-nav-seed" else 56)
+        assert int.from_bytes(version[:2], "little") == (55 if a.mode == "legacy-nav-seed" else 57)
 finally:
     assert hashlib.sha256(save.read_bytes()).hexdigest() == original, "Source save changed"
 print(f"Evidence: {out}")

@@ -101,6 +101,10 @@ class MdlVisual final {
     void                           startMMAnim    (Npc& npc, std::string_view anim, std::string_view node);
     void                           startFaceAnim  (Npc& npc, std::string_view anim, float intensity, uint64_t duration);
     void                           stopDlgAnim    (Npc& npc);
+    /// Random gestures, played while 'base' is active
+    void                           addRandomAnim    (std::string_view base, std::string_view anim);
+    void                           setRandomAnimFreq(std::string_view base, float seconds);
+    void                           processRandomAnim(Npc& npc);
     void                           stopAnim       (Npc& npc, std::string_view anim);
     bool                           stopItemStateAnim(Npc &npc);
     void                           stopWalkAnim   (Npc &npc);
@@ -135,10 +139,21 @@ class MdlVisual final {
       bool        noSlot = false;
       };
 
+    struct RandomAnim {
+      std::string              base;
+      std::vector<std::string> anim;       // may repeat, to play some of them more often
+      float                    freq = 1.f; // seconds
+      uint64_t                 next = 0;   // time of the next gesture, or 0 while 'base' is not active
+      };
+
+    RandomAnim& randomAnim(std::string_view base);
+
     struct TorchSlot {
       std::unique_ptr<ObjVisual> view;
       size_t                     boneId=size_t(-1);
       };
+
+    std::vector<RandomAnim>        randAnim;
 
     void implSetBody(Npc* npc, WorldView& world, MeshObjects::Mesh&& body, const int32_t version);
     void setSlotAttachment(MeshObjects::Mesh&& itm, std::string_view bone);

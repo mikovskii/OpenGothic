@@ -127,7 +127,8 @@ void AsyncSoundFx::emitGlobalSound(const SoundDefinitions* definitions, std::str
   }
 
 Sound AsyncSoundFx::emitWorldSound(const SoundDefinitions* definitions, WorldSound::SoundType type, std::string_view s,
-                                   const Tempest::Vec3& pos, float range, bool freeSlot, float volumeMul, World* immediate) {
+                                   const Tempest::Vec3& pos, float range, bool freeSlot, float volumeMul, World* immediate,
+                                   const Npc* source) {
   if(s.empty())
     return Sound();
 
@@ -140,6 +141,7 @@ Sound AsyncSoundFx::emitWorldSound(const SoundDefinitions* definitions, WorldSou
   task.range       = range;
   task.freeSlot    = freeSlot;
   task.volumeMul   = volumeMul;
+  task.source      = source;
   if(immediate == nullptr) {
     enqueueLoad(std::move(task));
     return Sound();
@@ -149,7 +151,17 @@ Sound AsyncSoundFx::emitWorldSound(const SoundDefinitions* definitions, WorldSou
     return Sound();
 
   return immediate->addSound(task.type, task.wav, task.pos, task.range, task.freeSlot, task.name, task.volumeMul,
-                             task.loop);
+                             task.loop, task.source);
+  }
+
+void AsyncSoundFx::cancelWorldSound(const Npc* source, bool freeSlot) {
+  std::lock_guard lock(sync);
+  for(auto* queue : {&taskQueue, &loadQueue})
+    for(auto i = queue->begin(); i != queue->end(); ++i)
+      if(i->taskType == T_WorldSound && i->source == source && i->freeSlot == freeSlot) {
+        queue->erase(i);
+        return;
+        }
   }
 
 void AsyncSoundFx::enqueue(Task task) {
@@ -195,7 +207,8 @@ void AsyncSoundFx::tick(World* world) {
         break;
       case T_WorldSound:
         try {
-          world->addSound(task.type, task.wav, task.pos, task.range, task.freeSlot, task.name, task.volumeMul, task.loop);
+          world->addSound(task.type, task.wav, task.pos, task.range, task.freeSlot, task.name, task.volumeMul, task.loop,
+                          task.source);
           }
         catch(std::bad_alloc&) {
           Tempest::Log::d("Exceeding OpenAL source limit");

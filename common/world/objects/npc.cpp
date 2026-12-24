@@ -1065,6 +1065,14 @@ void Npc::stopAnim(std::string_view ani) {
   visual.stopAnim(*this,ani);
   }
 
+void Npc::addRandomAnim(std::string_view base, std::string_view anim) {
+  visual.addRandomAnim(base,anim);
+  }
+
+void Npc::setRandomAnimFreq(std::string_view base, float seconds) {
+  visual.setRandomAnimFreq(base,seconds);
+  }
+
 void Npc::startFaceAnim(std::string_view anim, float intensity, uint64_t duration) {
   visual.startFaceAnim(*this,anim,intensity,duration);
   }
@@ -2463,6 +2471,7 @@ void Npc::tickAnimationTags() {
   Animation::EvCount ev;
   const bool hasEvents = visual.processEvents(owner,lastEventTime,ev);
   visual.processLayers(owner);
+  visual.processRandomAnim(*this);
   visual.setNpcEffect(owner,*this,hnpc->effect,hnpc->flags);
   if(!hasEvents)
     return;
@@ -3288,13 +3297,19 @@ void Npc::setAiOutputBarrier(uint64_t dt, bool overlay) {
   }
 
 void Npc::emitSoundEffect(std::string_view sound, float range, bool freeSlot) {
-  owner.addSound(WorldSound::T_Regular, sound, centerPosition(), range, freeSlot);
+  owner.addSound(WorldSound::T_Regular, sound, centerPosition(), range, freeSlot, 1.f, this);
+  }
+
+void Npc::stopSound(int32_t slot) {
+  // Binary model scripts keep the slot number of the original engine, ZenKit exposes it as 'empty_slot':
+  // 0 - sounds do not replace each other, 1 - a new sound replaces the old one.
+  owner.stopSound(this,slot!=0);
   }
 
 void Npc::emitSoundGround(std::string_view sound, float range, bool freeSlot) {
   auto mat = mvAlgo.groundMaterial();
   string_frm buf(sound, "_", Material::materialName(mat));
-  owner.addSound(WorldSound::T_Regular, buf, position(), range, freeSlot);
+  owner.addSound(WorldSound::T_Regular, buf, position(), range, freeSlot, 1.f, this);
   }
 
 void Npc::emitSoundSVM(std::string_view svm) {

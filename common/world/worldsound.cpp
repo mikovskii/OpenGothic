@@ -150,7 +150,7 @@ bool WorldSound::hasFreeSoundSlot(const std::string& name) const {
   }
 
 Sound WorldSound::addSound(SoundType type, const Tempest::Sound& snd, const Tempest::Vec3& pos, float range,
-                           bool freeSlot, std::string_view slot, float volumeMul, bool loop) {
+                           bool freeSlot, std::string_view slot, float volumeMul, bool loop, const Npc* source) {
   if(!isInListenerRange(pos, range))
     return Sound();
 
@@ -164,6 +164,7 @@ Sound WorldSound::addSound(SoundType type, const Tempest::Sound& snd, const Temp
 
   std::lock_guard guard(sync);
   initSlot(*ret.val);
+  ret.val->source = source;
 
   switch(type) {
     case SoundType::T_Ambient:
@@ -189,6 +190,26 @@ Sound WorldSound::addSound(SoundType type, const Tempest::Sound& snd, const Temp
     }
   ret.play();
   return ret;
+  }
+
+bool WorldSound::stopSound(const Npc* source, bool freeSlot) {
+  if(source==nullptr)
+    return false;
+  std::lock_guard guard(sync);
+  if(freeSlot) {
+    for(auto i=this->freeSlot.begin(); i!=this->freeSlot.end(); ++i)
+      if(i->second->source==source && !i->second->eff.isFinished()) {
+        this->freeSlot.erase(i);
+        return true;
+        }
+    return false;
+    }
+  for(auto i=effect.begin(); i!=effect.end(); ++i)
+    if((*i)->source==source && !(*i)->eff.isFinished()) {
+      effect.erase(i);
+      return true;
+      }
+  return false;
   }
 
 Sound WorldSound::implAddSound(Tempest::SoundEffect&& eff, const Tempest::Vec3& pos, float rangeMax) {

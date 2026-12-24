@@ -117,7 +117,8 @@ class Gothic final {
     void         emitGlobalSoundWav(std::string_view wav);
 
     Sound        emitWorldSound(WorldSound::SoundType type, std::string_view s, const Tempest::Vec3& pos,
-                                float range, bool freeSlot, float volumeMul, World* immediate = nullptr);
+                                float range, bool freeSlot, float volumeMul, World* immediate = nullptr, const Npc* source=nullptr);
+    void         cancelWorldSound(const Npc* source, bool freeSlot);
 
     static auto  invCatOrder()  -> const std::vector<ItmFlags>&;
 

@@ -972,7 +972,7 @@ void World::addSound(const zenkit::VirtualObject& vob) {
   }
 
 void World::addSound(WorldSound::SoundType type, std::string_view s, const Tempest::Vec3& pos, float range,
-                     bool freeSlot, float volumeMul) {
+                     bool freeSlot, float volumeMul, const Npc* source) {
   if(type == WorldSound::T_3D) {
     addSoundHandle(type, s, pos, range, freeSlot, volumeMul);
     return;
@@ -986,12 +986,18 @@ void World::addSound(WorldSound::SoundType type, std::string_view s, const Tempe
   if(freeSlot && !wsound.hasFreeSoundSlot(std::string(s)))
     return;
 
-  Gothic::inst().emitWorldSound(type, s, pos, range, freeSlot, volumeMul);
+  Gothic::inst().emitWorldSound(type, s, pos, range, freeSlot, volumeMul, nullptr, source);
+  }
+
+void World::stopSound(const Npc* source, bool freeSlot) {
+  // the sound may still be loading
+  if(!wsound.stopSound(source,freeSlot))
+    Gothic::inst().cancelWorldSound(source,freeSlot);
   }
 
 Sound World::addSound(WorldSound::SoundType type, const Tempest::Sound& s, const Tempest::Vec3& pos, float range,
-                     bool freeSlot, std::string_view slot, float volumeMul, bool loop) {
-  return wsound.addSound(type, s, pos, range, freeSlot, slot, volumeMul, loop);
+                     bool freeSlot, std::string_view slot, float volumeMul, bool loop, const Npc* source) {
+  return wsound.addSound(type, s, pos, range, freeSlot, slot, volumeMul, loop, source);
   }
 
 Sound World::addSoundHandle(WorldSound::SoundType type, std::string_view s, const Tempest::Vec3& pos, float range,

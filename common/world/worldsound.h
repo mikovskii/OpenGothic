@@ -40,7 +40,9 @@ class WorldSound final {
     Sound   addDlgSound(const Tempest::Sound& snd, const Tempest::Vec3& pos, float range);
 
     Sound   addSound(SoundType type, const Tempest::Sound& snd, const Tempest::Vec3& pos, float range, bool freeSlot,
-                     std::string_view slot, float volumeMul, bool loop);
+                     std::string_view slot, float volumeMul, bool loop, const Npc* source = nullptr);
+    /// Stops the oldest playing sound of an npc.
+    bool    stopSound(const Npc* source, bool freeSlot);
 
     void    tick(Npc& player);
     bool    execTriggerEvent(const TriggerEvent& e);
@@ -63,6 +65,7 @@ class WorldSound final {
       bool                 loop    = false;
       bool                 active  = true;
       bool                 ambient = false;
+      const Npc*           source   = nullptr; // identity only
 
       void setOcclusion(float occ);
       void setVolume(float v);

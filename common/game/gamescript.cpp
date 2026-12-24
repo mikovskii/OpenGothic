@@ -2334,27 +2334,13 @@ void GameScript::mdl_startfaceani(std::shared_ptr<zenkit::INpc> npcRef, std::str
   }
 
 void GameScript::mdl_applyrandomani(std::shared_ptr<zenkit::INpc> npcRef, std::string_view s1, std::string_view s0) {
-  (void)npcRef;
-  (void)s1;
-  (void)s0;
-
-  static bool first=true;
-  if(first){
-    Log::e("not implemented call [mdl_applyrandomani]");
-    first=false;
-    }
+  if(auto npc = findNpc(npcRef))
+    npc->addRandomAnim(s1,s0);
   }
 
 void GameScript::mdl_applyrandomanifreq(std::shared_ptr<zenkit::INpc> npcRef, std::string_view s1, float f0) {
-  (void)f0;
-  (void)s1;
-  (void)npcRef;
-
-  static bool first=true;
-  if(first){
-    Log::e("not implemented call [mdl_applyrandomanifreq]");
-    first=false;
-    }
+  if(auto npc = findNpc(npcRef))
+    npc->setRandomAnimFreq(s1,f0);
   }
 
 void GameScript::mdl_applyrandomfaceani(std::shared_ptr<zenkit::INpc> npcRef, std::string_view name, float timeMin, float timeMinVar, float timeMax, float timeMaxVar, float probMin) {

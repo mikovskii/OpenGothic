@@ -197,10 +197,11 @@ class World final {
     void                 addStartPoint (const Tempest::Vec3& pos, const Tempest::Vec3& dir, std::string_view name);
     void                 addFreePoint  (const Tempest::Vec3& pos, const Tempest::Vec3& dir, std::string_view name);
     void                 addSound      (const zenkit::VirtualObject& vob);
+    void                 stopSound     (const Npc* source, bool freeSlot);
     void                 addSound      (WorldSound::SoundType type, std::string_view s, const Tempest::Vec3& pos, float range, bool freeSlot,
-                                        float volumeMul = 1.f);
+                                        float volumeMul = 1.f, const Npc* source=nullptr);
     Sound                addSound      (WorldSound::SoundType type, const Tempest::Sound& s, const Tempest::Vec3& pos, float range, bool freeSlot,
-                                        std::string_view slot, float volumeMul, bool loop);
+                                        std::string_view slot, float volumeMul, bool loop, const Npc* source=nullptr);
     Sound                addSoundHandle(WorldSound::SoundType type, std::string_view s, const Tempest::Vec3& pos, float range, bool freeSlot,
                                         float volumeMul = 1.f);
 
