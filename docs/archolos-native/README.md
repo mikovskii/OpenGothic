@@ -2,9 +2,13 @@
 
 Установите Xcode с инструментами Metal, Python 3 и Steam-версию игры с русским текстом и польской озвучкой. Лаунчер читает ресурсы из `~/Library/Application Support/Steam/steamapps/common/TheChroniclesOfMyrtana/`. Для сборки нужны CMake и glslang. Если они отсутствуют, лаунчер попробует установить их через Homebrew.
 
+## Локальная разработка
+
+Основной каталог — `~/Developer/ArcholosNative`, локальная ветка — `refactor/compat-core`. Здесь находятся Git, подмодули, лаунчер, тесты и журналы в `work/logs/stage1/` – `stage5/`. Для сравнения с версией до рефакторинга используйте `git diff 7710c7c8 HEAD`. Вспомогательный каталог `ArcholosNative-compat` для сборки и запуска не требуется.
+
 ## Первая сборка
 
-При новой установке выберите каталог, в котором ещё нет папки `ArcholosNative`.
+Команда ниже получает опубликованную ветку. Локальные коммиты рефакторинга в неё не входят. Для новой установки выберите каталог, в котором ещё нет папки `ArcholosNative`.
 
 ```sh
 git clone --branch archolos/native-2-ru --recurse-submodules https://github.com/mikovskii/OpenGothic.git ArcholosNative

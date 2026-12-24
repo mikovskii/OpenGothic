@@ -4,13 +4,13 @@
 
 ## С чего продолжить
 
-[Этапы 1–5](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. [Отчёт этапа 5](docs/archolos-native/PROJECT_STATUS.md#stage-5) относится к `28c38c7d`. Продолжай с этапа 6 из `~/Developer/ArcholosNative-compat` на ветке `refactor/compat-core`. Сравни исходную и переработанную ветки с одной ревизией upstream. Для пробных слияний используй отдельные рабочие каталоги по плану. Правила мода находятся в `game/game/compatibility/archolos/`. Сравнивай запуски с `work/logs/stage5/`. [Ограничения](docs/archolos-native/KNOWN_ISSUES.md#stage-5) включают ручную проверку сложности и переходы в Hardcore. При другой задаче следуй запросу пользователя.
+[Этапы 1–5](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. [Отчёт этапа 5](docs/archolos-native/PROJECT_STATUS.md#stage-5) относится к `28c38c7d`. Продолжай с этапа 6 из `~/Developer/ArcholosNative` на ветке `refactor/compat-core`. Сравни исходную ревизию `7710c7c8` и текущий HEAD с одной ревизией upstream. Для пробных слияний используй отдельные рабочие каталоги по плану. Правила мода находятся в `game/game/compatibility/archolos/`. Сравнивай запуски с `work/logs/stage5/`. [Ограничения](docs/archolos-native/KNOWN_ISSUES.md#stage-5) включают ручную проверку сложности и переходы в Hardcore. При другой задаче следуй запросу пользователя.
 
 Цель — полное прохождение The Chronicles of Myrtana: Archolos 2.0 Mod of the Decade Edition с русской локализацией на Apple Silicon. Движок OpenGothic, C++, ARM64, Metal. Без Wine, CrossOver, Rosetta, DXVK и DXMT. Цель 60+ FPS пока не подтверждена измерениями. В дальнейшем нужны Retina, полноэкранный режим, DualSense и упаковка в приложение macOS. World.swift остаётся диагностическим просмотрщиком геометрии.
 
 ## Репозиторий
 
-- Ветка `archolos/native-2-ru` в mikovskii/OpenGothic объединяет движок, лаунчер и тесты. Работай из корня. Не клонируй движок внутри и не дублируй инструменты.
+- Все изменения, сборки и тесты выполняй из корня `~/Developer/ArcholosNative`. Вспомогательный worktree `ArcholosNative-compat` оставлен для сравнения на `7710c7c8`. Он может отсутствовать. Для сравнения достаточно `git diff 7710c7c8 HEAD`. Не клонируй движок внутри и не дублируй инструменты.
 - Базовая ревизия Lu2cz/OpenGothic — `67293f4d` из `archolos/performance-v092`. Результаты для 1.2.11 нельзя переносить на 2.0 без проверки. [Прежние правила проекта](docs/archolos/project-instructions.md) и [окружение](docs/archolos/environment.md) описывают исходный форк 1.2.11.
 - Прочти [инструкции по запуску](docs/archolos-native/README.md), [статус](docs/archolos-native/PROJECT_STATUS.md) и [проблемы](docs/archolos-native/KNOWN_ISSUES.md). Проверь ветку и адреса репозиториев. Не публикуй новые коммиты, PR и сообщения без согласия владельца.
 - Если есть локальный файл `work/archolos-notes.md`, сверь его с текущей задачей и последним игровым журналом.

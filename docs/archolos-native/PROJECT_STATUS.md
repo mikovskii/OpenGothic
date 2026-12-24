@@ -1,5 +1,14 @@
 # Archolos Native • 24 декабря 2026
 
+<a id="primary-worktree"></a>
+## Основной рабочий каталог
+
+24 декабря 2026 года переключили `~/Developer/ArcholosNative` с `7710c7c8` на `refactor/compat-core` (`8a2b8bdb`). Здесь ведём всю разработку. Журналы этапов 1–5 скопированы в `work/logs/` и сверены с оригиналами. Пути в записях ниже относятся к прежнему месту запуска.
+
+В основном каталоге прошли `./Archolos.command --build`, `./tools/check_native.command` (9/9), `python3 -B tools/test_assets.py` (3/3), `python3 -B tools/check_assets.py` и `./Archolos.command --metal` (Apple M4 Pro). SHA-256 Gothic2Notr — `6eea1139376a4a13cf610d3b14ea89bf1f1ed76e2896cf9976399c87ca42e06a`.
+
+В `work/logs/main-8a2b8bdb/` сохранили результаты запуска `difficulty.sh smoke` в отдельном профиле Hardcore (сложность 2, пропуск капитана). Проверка `python3 tools/check_session.py work/logs/main-8a2b8bdb/smoke/run.log` прошла. Все 515 выбранных строк совпали с `work/logs/stage5/after/run.log`. Визуально игру и загрузку личных сохранений не проверяли.
+
 <a id="stage-5"></a>
 ## Этап 5. Правила Archolos
 
