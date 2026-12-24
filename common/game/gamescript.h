@@ -166,6 +166,7 @@ class GameScript final {
     void onDamageApplied(Npc& victim, DamageEvent& hit);
     int32_t pickLockBreakRange();
     bool canOpenDeadNpc(Npc& npc);
+    void onCutsceneCamera(uint32_t cameraId, bool start);
     int  invokeMana (Npc& npc, Npc* target, int mana);
     int  invokeManaRelease (Npc& npc, Npc* target, int mana);
     void invokeSpell(Npc& npc, Npc *target, Item&  fn);

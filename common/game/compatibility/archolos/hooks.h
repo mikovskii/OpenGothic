@@ -6,6 +6,8 @@
 // Archolos 2.0 functions passed to HookEngineI. Anything not listed is reported as not implemented.
 namespace Archolos {
   enum HookAddress : uint32_t {
+    CameraTrigger      = 0x4c3270, // zCCSCamera::OnTrigger, EAX identifies the trigger to the matching untrigger
+    CameraUntrigger    = 0x4c3ac0, // zCCSCamera::OnUntrigger, same EAX
     OnDamage           = 0x6660e0, // oCNpc::OnDamage, victim in ECX, oSDamageDescriptor on stack
     OnDamageScript     = 0x66e220, // oCNpc::OnDamage_Script, same registers, hit points already changed
     CreateFallDamage   = 0x681da0, // oCNpc::CreateFallDamage, npc in ECX
@@ -24,6 +26,8 @@ namespace Archolos {
 
   // The matching native event runs the script function.
   inline constexpr Hook executedHooks[] = {
+    {"ZCCSCAMERA__ONTRIGGER_HOOK",   CameraTrigger},
+    {"ZCCSCAMERA__ONUNTRIGGER_HOOK", CameraUntrigger},
     {"ONDAMAGE_HOOK",               OnDamage},
     {"ONDAMAGESCRIPT_HOOK",         OnDamageScript},
     {"CREATEFALLDAMAGE_HOOK",       CreateFallDamage},

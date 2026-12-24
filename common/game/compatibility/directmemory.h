@@ -64,6 +64,7 @@ class DirectMemory {
     void        eventDamage(Npc& victim, DamageEvent& hit, bool applied);
     int32_t     pickLockBreakRange();
     bool        canOpenDeadNpc(Npc& npc);
+    void        eventCamera(uint32_t cameraId, bool start);
 
   private:
     using ptr32_t      = Mem32::ptr32_t;

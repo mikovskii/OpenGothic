@@ -3136,6 +3136,12 @@ bool DirectMemory::canOpenDeadNpc(Npc& npc) {
   return regs[0].value==body;
   }
 
+void DirectMemory::eventCamera(uint32_t cameraId, bool start) {
+  // The script leaves its camera mode only when the last started camera ends. Zero means no camera.
+  ScriptHooks::Register regs[] = {{"EAX",int32_t(cameraId+1)}};
+  hooks.call(vm,start ? Archolos::CameraTrigger : Archolos::CameraUntrigger,regs);
+  }
+
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int oldInstr, zenkit::DaedalusFunction function){
     auto sym  = function.value;

@@ -154,6 +154,9 @@ void CsCamera::onTrigger(const TriggerEvent& evt) {
   if(hasTicksEnabled() || posSpline.size()==0)
     return;
 
+  // Before the previous camera is stopped: scripts then see one uninterrupted scene.
+  world.script().onCutsceneCamera(vobObjectID,true);
+
   if(auto cs = world.currentCs())
     cs->onUntrigger(evt);
 
@@ -174,6 +177,7 @@ void CsCamera::onUntrigger(const TriggerEvent& evt) {
   if(!hasTicksEnabled())
     return;
   disableTicks();
+  world.script().onCutsceneCamera(vobObjectID,false);
 
   if(world.currentCs()!=this)
     return;

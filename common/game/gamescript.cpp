@@ -1268,6 +1268,11 @@ bool GameScript::canOpenDeadNpc(Npc& npc) {
   return dma==nullptr || dma->canOpenDeadNpc(npc);
   }
 
+void GameScript::onCutsceneCamera(uint32_t cameraId, bool start) {
+  if(dma!=nullptr)
+    dma->eventCamera(cameraId,start);
+  }
+
 int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {
   auto fn = vm.find_symbol_by_name("Spell_ProcessMana");
   if(fn==nullptr)
