@@ -4,7 +4,7 @@
 
 ## С чего продолжить
 
-[Этапы 1–7](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. Работай только в основном каталоге `~/Developer/ArcholosNative` на `integration/upstream-20261224`. Продолжай с этапа 8: для первого хука выбери подтверждённое событие и проверь, не выполняется ли эффект уже нативно. Контрольный журнал — `work/logs/stage6/stage7/run.log`. [Этап 7](docs/archolos-native/PROJECT_STATUS.md#stage-7) и [ограничения](docs/archolos-native/KNOWN_ISSUES.md#stage-7). При другой задаче следуй запросу пользователя.
+[Этапы 1–8](docs/archolos-native/ARCHITECTURE_MIGRATION.md) выполнены. Работай только в основном каталоге `~/Developer/ArcholosNative` на `integration/upstream-20261224`. Продолжай с этапа 9: локальный инструмент сравнения ревизий и отчёта. Контрольный журнал — `work/logs/stage6/stage8/run.log`. [Этап 8](docs/archolos-native/PROJECT_STATUS.md#stage-8) и [ограничения](docs/archolos-native/KNOWN_ISSUES.md#stage-8). При другой задаче следуй запросу пользователя.
 
 Цель — полное прохождение The Chronicles of Myrtana: Archolos 2.0 Mod of the Decade Edition с русской локализацией на Apple Silicon. Движок OpenGothic, C++, ARM64, Metal. Без Wine, CrossOver, Rosetta, DXVK и DXMT. Цель 60+ FPS пока не подтверждена измерениями. В дальнейшем нужны Retina, полноэкранный режим, DualSense и упаковка в приложение macOS. World.swift остаётся диагностическим просмотрщиком геометрии.
 

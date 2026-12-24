@@ -54,6 +54,11 @@ static float intBitsToFloat(int32_t i) {
   return f;
   }
 
+// Hooked addresses of Gothic II 2.6
+static constexpr uint32_t OCITEM__GETDESCRIPTION    = 0x7120e0;
+static constexpr uint32_t OCGAME__CHANGELEVEL_BEGIN = 0x6c7290;
+static constexpr uint32_t OCGAME__CHANGELEVEL_END   = 0x6c7acb;
+
 void DirectMemory::memory_instance::set_int(const zenkit::DaedalusSymbol& sym, uint16_t index, int32_t value) {
   if(owner.bindings.stale(worldRef))
     return;
@@ -277,6 +282,8 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
   // raw member offset. Ordinary mods and existing v1 snapshot identity stay intact.
   if(vm.find_symbol_by_name("OCNPC.FOCUS_VOB"))
     vm.register_member("OCNPC.FOCUS_VOB",&zenkit::INpc::focus_vob);
+  if(vm.find_symbol_by_name("OCITEM.MAGIC"))
+    vm.register_member("OCITEM.MAGIC",&zenkit::IItem::magic);
   }
 
 bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
@@ -2768,6 +2775,19 @@ void DirectMemory::setupStringsFunctions() {
   }
 
 void DirectMemory::setupWinapiFunctions() {
+  // Address space of x86 modules: never backed by guest memory
+  static constexpr ptr32_t WINAPI__VIRTUALPROTECT = 0x2;
+  cpu.register_stdcall(WINAPI__VIRTUALPROTECT, [this](ptr32_t address, uint32_t size, uint32_t, ptr32_t pOldProtect) {
+    // Mapped guest memory is always writable. The original code segment is not mapped.
+    if(static_cast<GuestMemory&>(mem32).read(address,size).empty()) {
+      Log::e("VirtualProtect: no guest memory at ",reinterpret_cast<void*>(uint64_t(address))," size ",size);
+      return 0;
+      }
+    const int PAGE_READWRITE = 0x4;
+    mem32.writeInt(pOldProtect,PAGE_READWRITE);
+    return 1;
+    });
+
   const ptr32_t WINAPI__LOADLIBRARY_ptr    = 8577604;
   const ptr32_t WINAPI__GETPROCADDRESS_ptr = 8577688;
   mem32.alloc(WINAPI__LOADLIBRARY_ptr,    4, "WINAPI__LOADLIBRARY*");
@@ -2789,6 +2809,8 @@ void DirectMemory::setupWinapiFunctions() {
   cpu.register_stdcall(WINAPI__GETPROCADDRESS, [this](ptr32_t module, ptr32_t pname) {
     auto [ptr, size] = mem32.deref(pname);
     auto name = std::string_view(reinterpret_cast<const char*>(ptr), reinterpret_cast<const char*>(ptr)+size);
+    if(std::string_view(name.data(),strnlen(name.data(),name.size()))=="VirtualProtect")
+      return int(WINAPI__VIRTUALPROTECT);
     Log::d("suppress GetProcAddress: ",name);
     return 0x1;
     });
@@ -2899,9 +2921,41 @@ void DirectMemory::setupUtilityFunctions() {
     });
   }
 
+// The snapshot restores the script flag that stops hooks from being registered twice,
+// but in the original game the hooks themselves live as long as the process.
+void DirectMemory::restoreHooks() {
+  if(vm.find_symbol_by_name("INIT_CUSTOMITEMDESCRIPTION")!=nullptr)
+    vm.call_function("INIT_CUSTOMITEMDESCRIPTION");
+  }
+
+// oCItem::GetDescription, item in ECX. Archolos attaches the same refresh to
+// oCItem::InitByScript and oCNpc::PutInInv; only the UI reads its result.
+void DirectMemory::updateItemDescription(const std::shared_ptr<zenkit::IItem>& item) {
+  auto* sym = vm.global_item();
+  if(sym==nullptr)
+    return;
+  struct Restore {
+    zenkit::DaedalusSymbol&                   sym;
+    std::shared_ptr<zenkit::DaedalusInstance> prev;
+    ~Restore() { sym.set_instance(prev); }
+    } restore{*sym,sym->get_instance()};
+  sym->set_instance(item);
+  // mem_ptrtoinst resolves the address of a script variable to its native instance
+  hooks.call(vm,OCITEM__GETDESCRIPTION,"ECX",scriptVariables + sym->index()*ptr32_t(sizeof(ScriptVar)));
+  }
+
 void DirectMemory::setupHookEngine() {
-  vm.override_function("HookEngineI", [](int address, int oldInstr, zenkit::DaedalusFunction function){
+  vm.override_function("HookEngineI", [this](int address, int oldInstr, zenkit::DaedalusFunction function){
     auto sym  = function.value;
+    switch(uint32_t(address)) {
+      case OCITEM__GETDESCRIPTION:
+        if(sym!=nullptr)
+          hooks.add(uint32_t(address),sym->index());
+        return;
+      case OCGAME__CHANGELEVEL_BEGIN: // GameSession::implChangeWorld calls these functions by name
+      case OCGAME__CHANGELEVEL_END:
+        return;
+      }
     auto name = sym==nullptr ? "" : sym->name().c_str();
     Log::e("not implemented call [HookEngineI] (", reinterpret_cast<void*>(uint64_t(address)),
            " -> ", name, ")");

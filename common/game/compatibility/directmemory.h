@@ -9,6 +9,7 @@
 
 #include "adapter/worldbindings.h"
 #include "cpu32.h"
+#include "scripthooks.h"
 #include "scriptoptions.h"
 #include "mem32.h"
 
@@ -55,6 +56,8 @@ class DirectMemory {
     void        probePersistence(bool finish);
     void        save(Serialize& out);
     void        load(Serialize& in);
+    void        restoreHooks();
+    void        updateItemDescription(const std::shared_ptr<zenkit::IItem>& item);
 
   private:
     using ptr32_t      = Mem32::ptr32_t;
@@ -91,6 +94,7 @@ class DirectMemory {
     Mem32               mem32;
     Compatibility::WorldBindings bindings{mem32};
     Cpu32               cpu;
+    ScriptHooks         hooks;
     uint64_t            scriptFingerprint = 0;
     uint64_t            frameDt = 0;
 

@@ -721,8 +721,10 @@ void GameScript::loadVar(Serialize &fin) {
         break;
       }
     }
-  if(dma!=nullptr)
+  if(dma!=nullptr) {
     dma->load(fin);
+    dma->restoreHooks();
+    }
   bindWayNet();
 
   // Old Archolos saves retained a duplicate overlay after Kurt's fishing cleanup.
@@ -1222,6 +1224,11 @@ void GameScript::invokeItem(Npc *npc, Item& item, ScriptFn fn) {
   ScopeVar self(*vm.global_self(), npc->handlePtr());
   ScopeVar currentItem(*vm.global_item(), item.handlePtr());
   vm.call_function<void>(functionSymbol);
+  }
+
+void GameScript::updateDescription(const Item& item) {
+  if(dma!=nullptr)
+    dma->updateItemDescription(item.handlePtr());
   }
 
 int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {

@@ -36,6 +36,22 @@ Cpu32::Result run(Cpu32& cpu, std::initializer_list<uint8_t> bytes) {
   return cpu.exec(0x3000,bytes.begin(),bytes.size());
   }
 
+// The caller of a cdecl function removes the arguments: values pushed earlier must survive.
+void checkCdecl(GuestMemory& memory) {
+  Cpu32 cpu(memory,unnamed);
+  std::vector<int> args;
+  cpu.register_cdecl(0x3014,[&](int a, int b) {
+    args.push_back(a);
+    args.push_back(b);
+    return a-b;
+    });
+  cpu.register_stdcall(0x301c,[&](int value) { args.push_back(value); });
+  const auto result = run(cpu,{0x68,5,0,0,0, 0x68,2,0,0,0, 0x68,9,0,0,0, 0xe8,0,0,0,0,  // push 5, 2, 9; call cdecl(9,2)
+                               0x83,0xc4,8, 0xe8,0,0,0,0, 0xc3});     // ADD ESP,8; call stdcall(5); RET
+  assert(result.reason==Stop::Return && result.stackDepth==0 && result.registers.eax==7);
+  assert((args==std::vector<int>{9,2,5}));
+  }
+
 void checkCalls(GuestMemory& memory) {
   assert(memory.writeWord(0x4000,11));
   Cpu32 cpu(memory,unnamed);
@@ -101,6 +117,7 @@ void checkMem32() {
   Mem32 memory;
   memory.alloc(0x4000,8,"pair");
   checkCalls(memory);
+  checkCdecl(memory);
   assert(memory.read(0x4007,1).size()==1 && memory.read(0x4007,2).empty());
   assert(memory.read(0x4000,0).empty() && memory.read(0x4000,SIZE_MAX).empty());
   assert(GuestMemory::validRange(UINT32_MAX-3,4) && !GuestMemory::validRange(UINT32_MAX-2,4));

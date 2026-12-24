@@ -729,6 +729,8 @@ void InventoryMenu::drawInfo(Painter &p) {
     return;
 
   auto& r = *pg.get(sel.sel);
+  if(auto* world = Gothic::inst().world())
+    world->script().updateDescription(r);
   if(tex) {
     p.setBrush(*tex);
     p.drawRect(x,y,dw,dh,
