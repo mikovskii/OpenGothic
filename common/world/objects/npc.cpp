@@ -2924,6 +2924,16 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         queue.pushFront(std::move(act));
       break;
       }
+    case AI_SndPlay:{
+      // same as snd_play: not positional, and silent for npc's that are far away
+      const bool audible = processPolicy()<NpcProcessPolicy::AiFar2;
+      if(audible)
+        Gothic::inst().emitGlobalSound(act.s0);
+      static const bool profile = std::getenv("OPENGOTHIC_PROFILE")!=nullptr;
+      if(profile)
+        Log::i("[AiSound] npc=",hnpc->symbol_index()," sound=",act.s0," ticket=",act.ticket," audible=",audible);
+      break;
+      }
     }
   }
 

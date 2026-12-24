@@ -469,6 +469,7 @@ class GameScript final {
     void info_clearchoices   (int infoInstance);
     bool infomanager_hasfinished();
 
+    void ai_snd_play         (std::shared_ptr<zenkit::INpc> npcRef, std::string_view fileS);
     void snd_play            (std::string_view fileS);
     void snd_play3d          (std::shared_ptr<zenkit::INpc> npcRef, std::string_view fileS);
 

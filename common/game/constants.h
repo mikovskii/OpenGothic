@@ -393,6 +393,7 @@ enum Action:uint32_t {
   AI_WhirlToNpc,
   AI_TurnAway,
   AI_WaitTillEnd,
+  AI_SndPlay,
   };
 
 

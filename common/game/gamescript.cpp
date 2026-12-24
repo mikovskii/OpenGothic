@@ -326,6 +326,7 @@ void GameScript::initCommon() {
   bindExternal("info_clearchoices",              &GameScript::info_clearchoices);
   bindExternal("infomanager_hasfinished",        &GameScript::infomanager_hasfinished);
 
+  bindExternal("ai_snd_play",                    &GameScript::ai_snd_play);
   bindExternal("snd_play",                       &GameScript::snd_play);
   bindExternal("snd_play3d",                     &GameScript::snd_play3d);
 
@@ -3560,6 +3561,12 @@ void GameScript::info_clearchoices(int infoInstance) {
 
 bool GameScript::infomanager_hasfinished() {
   return !owner.isInDialog();
+  }
+
+void GameScript::ai_snd_play(std::shared_ptr<zenkit::INpc> npcRef, std::string_view fileS) {
+  auto npc = findNpc(npcRef);
+  if(npc!=nullptr && !fileS.empty())
+    npc->aiPush(AiQueue::aiSndPlay(fileS));
   }
 
 void GameScript::snd_play(std::string_view fileS) {

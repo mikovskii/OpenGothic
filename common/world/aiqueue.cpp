@@ -474,3 +474,10 @@ AiQueue::AiAction AiQueue::aiPrintScreen(int time, std::string_view font, int x,
   a.s1     = font;
   return a;
   }
+
+AiQueue::AiAction AiQueue::aiSndPlay(std::string_view sound) {
+  AiAction a;
+  a.act = AI_SndPlay;
+  a.s0  = sound;
+  return a;
+  }
