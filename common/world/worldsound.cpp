@@ -5,6 +5,9 @@
 #include <Tempest/MemReader>
 #include <Tempest/SoundEffect>
 
+#include <algorithm>
+#include <cstring>
+
 #include "camera.h"
 #include "game/definitions/musicdefinitions.h"
 #include "game/gamesession.h"
@@ -281,6 +284,29 @@ void WorldSound::tick(Npc& player) {
   tickSoundZone(player);
   }
 
+// RAIN_01.WAV is 13 dB quieter than speech, and OpenAL does not raise the volume of a source over 1.
+static void amplifyWav(std::vector<uint8_t>& wav, float gain) {
+  auto u32 = [&wav](size_t at) { uint32_t v=0; std::memcpy(&v,&wav[at],4); return v; };
+  auto u16 = [&wav](size_t at) { uint16_t v=0; std::memcpy(&v,&wav[at],2); return v; };
+  bool pcm16 = false;
+  for(size_t at=12; at+8<=wav.size(); ) {
+    const size_t begin = at+8;
+    const size_t size  = std::min<size_t>(u32(at+4),wav.size()-begin);
+    if(std::memcmp(&wav[at],"fmt ",4)==0 && size>=16)
+      pcm16 = u16(begin)==1 && u16(begin+14)==16;
+    if(std::memcmp(&wav[at],"data",4)==0 && pcm16) {
+      for(size_t i=begin; i+2<=begin+size; i+=2) {
+        int16_t v = 0;
+        std::memcpy(&v,&wav[i],2);
+        v = int16_t(std::clamp(float(v)*gain,-32768.f,32767.f));
+        std::memcpy(&wav[i],&v,2);
+        }
+      return;
+      }
+    at = begin+size+(size&1);
+    }
+  }
+
 void WorldSound::tickRain(uint64_t dt, float volume) {
   const float step = float(dt)*0.0005f;
   rainVolume += std::clamp(volume-rainVolume,-step,step);
@@ -291,6 +317,7 @@ void WorldSound::tickRain(uint64_t dt, float volume) {
   if(rain.isEmpty() && !rainError) {
     std::vector<uint8_t> data;
     if(Resources::getFileData("RAIN_01.WAV",data)) {
+      amplifyWav(data,3.f);
       Tempest::MemReader rd(data);
       rain = game.loadSound(Tempest::Sound(rd));
       }
