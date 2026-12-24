@@ -147,6 +147,7 @@ class DirectMemory {
     void        logBuffProbeState(const char* phase);
     void        pruneFocusNpcs();
     void        updateNpcList();
+    void        killSummonedNpc(ptr32_t node);
     auto        focusVob(Interactive& focus) -> ptr32_t;
     void        saveReference(Serialize& out, const std::shared_ptr<zenkit::DaedalusInstance>& instance);
     auto        loadReference(Serialize& in) -> std::shared_ptr<zenkit::DaedalusInstance>;

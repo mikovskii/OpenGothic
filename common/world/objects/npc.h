@@ -344,6 +344,9 @@ class Npc final {
     zenkit::INpc&                        handle() { return *hnpc; }
     const std::shared_ptr<zenkit::INpc>& handlePtr() const { return hnpc; }
 
+    // Like in the original, set only by Wld_SpawnNpcRange and not stored in saves.
+    void      setSummoned(bool s) { summoned = s; }
+    bool      isSummoned() const  { return summoned; }
     void      normalizeArcholosItemFlags() { invent.normalizeArcholosItemFlags(); }
     auto      inventory() const -> const Inventory& { return invent; }
     size_t    itemCount  (size_t id) const;
@@ -592,6 +595,7 @@ class Npc final {
     // inventory
     Inventory                      invent;
     bool                           invTorch = false;
+    bool                           summoned = false;
 
     // last hit
     Npc*                           lastHit          = nullptr;

@@ -395,6 +395,19 @@ void DirectMemory::updateNpcList() {
   mem32.deref<oWorld>(world)->VOBLIST_NPCS = base;
   }
 
+void DirectMemory::killSummonedNpc(ptr32_t node) {
+  auto* list = mem32.deref<const zCListSort>(node);
+  if(list==nullptr || list->data==0)
+    return;
+  auto* npc = nativeNpc(list->data);
+  if(npc==nullptr || !npc->isSummoned())
+    return;
+  if(auto* removeEffect = vm.find_symbol_by_name("NPC_REMOVEEFFECT"))
+    vm.call_function(removeEffect,npc->handlePtr(),std::string_view("FASTER_TIME_1_2"));
+  // The npc dies on its next tick, same as in the original.
+  npc->handle().attribute[ATR_HITPOINTS] = 0;
+  }
+
 void DirectMemory::clearNpcFocus(Npc& npc) {
   if(auto address = uint32_t(npc.handle().focus_vob)) {
     auto* cls = vm.find_symbol_by_name("OCMOBLOCKABLE");
@@ -2588,6 +2601,11 @@ void DirectMemory::directCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& fu
   // unbound Win32 input memory and zCVob's engine-only transform array.
   if(func.name()=="SPRITEMAP_LOOP")
     return;
+  // The script tests a bit of oCNpc memory, which native npcs do not have.
+  if(func.name()=="KILLSUMMONEDNPCS") {
+    killSummonedNpc(ptr32_t(vm.pop_int()));
+    return;
+    }
   if(std::getenv("OPENGOTHIC_BUFF_PROBE")!=nullptr &&
      (func.name()=="BUFF_SPEED_APPLY" || func.name()=="BUFF_SPEED_REMOVE"))
     Log::i("[BUFF_UI] callback=",func.name());
