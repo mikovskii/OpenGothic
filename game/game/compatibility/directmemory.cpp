@@ -2262,7 +2262,7 @@ void DirectMemory::setupMemoryFunctions() {
       auto byte = mem32.read(uint32_t(address),1);
       if(!byte.empty())
         return int(byte.front());
-      Log::e("mem_readbyte: address translation failure: ",uint32_t(address));
+      Log::e("mem_readbyte: address translation failure: ",reinterpret_cast<void*>(uint64_t(uint32_t(address))));
       return 0;
       });
     }
@@ -2270,7 +2270,7 @@ void DirectMemory::setupMemoryFunctions() {
   if(vm.find_symbol_by_name("MEM_WriteByte")) {
     vm.override_function("MEM_WriteByte", [this](int address, int value) {
       if(!mem32.writeByte(uint32_t(address),uint8_t(value)))
-        Log::e("mem_writebyte: address translation failure: ",uint32_t(address));
+        Log::e("mem_writebyte: address translation failure: ",reinterpret_cast<void*>(uint64_t(uint32_t(address))));
       });
     }
 
