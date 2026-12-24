@@ -6,6 +6,7 @@
 #include "world/objects/npc.h"
 #include "world/world.h"
 #include "game/serialize.h"
+#include "utils/gamepad.h"
 #include "skeleton.h"
 #include "animmath.h"
 
@@ -210,6 +211,13 @@ bool Pose::startAnim(const AnimationSolver& solver, const Animation::Sequence *s
       }
   addLayer(sq,bs,comb,tickCount);
   return true;
+  }
+
+bool Pose::isStepAwayFrom(const Animation::Sequence& sq) const {
+  for(auto& i:lay)
+    if(i.seq->layer==sq.layer)
+      return i.seq!=&sq && i.seq->next!=sq.name && Gamepad::isStep(i.seq->name);
+  return false;
   }
 
 bool Pose::startRandomAnim(const AnimationSolver& solver, const Animation::Sequence* sq, std::string_view base, uint64_t tickCount) {

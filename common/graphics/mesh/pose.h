@@ -51,6 +51,8 @@ class Pose final {
 
     void               shiftTime(int64_t dt, uint64_t now);
     void               processLayers(AnimationSolver &solver, uint64_t tickCount);
+    /// The running step leads to another animation and can be dropped.
+    bool               isStepAwayFrom(const Animation::Sequence& sq) const;
     /// Plays a gesture on top of the running animation 'base'. The pose still counts as 'base' and any other animation interrupts it.
     bool               startRandomAnim(const AnimationSolver& solver, const Animation::Sequence* sq, std::string_view base, uint64_t tickCount);
     bool               processEvents(uint64_t& barrier, uint64_t now, Animation::EvCount &ev) const;

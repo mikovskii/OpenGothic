@@ -101,6 +101,7 @@ class MdlVisual final {
     void                           startMMAnim    (Npc& npc, std::string_view anim, std::string_view node);
     void                           startFaceAnim  (Npc& npc, std::string_view anim, float intensity, uint64_t duration);
     void                           stopDlgAnim    (Npc& npc);
+    void                           setQuickSteps  (bool v) { quickSteps = v; }
     /// Random gestures, played while 'base' is active
     void                           addRandomAnim    (std::string_view base, std::string_view anim);
     void                           setRandomAnimFreq(std::string_view base, float seconds);
@@ -154,6 +155,7 @@ class MdlVisual final {
       };
 
     std::vector<RandomAnim>        randAnim;
+    bool                           quickSteps = false;
 
     void implSetBody(Npc* npc, WorldView& world, MeshObjects::Mesh&& body, const int32_t version);
     void setSlotAttachment(MeshObjects::Mesh&& itm, std::string_view bone);

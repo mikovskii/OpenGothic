@@ -864,8 +864,8 @@ void PlayerControl::implMove(uint64_t dt) {
 
   int rotation = 0;
   if(allowRot && (padHeading || padAim)) {
-    const float step = (padAim ? 1080.f : 720.f)*(float(dt)/1000.f);
     const float diff = Gamepad::angleDiff(padAim ? *padAim : *padHeading,rot);
+    const float step = ((padAim ? 1080.f : 600.f)+std::abs(diff)*8.f)*(float(dt)/1000.f);
     rot      += std::min(std::max(diff,-step),step);
     rotation  = std::abs(diff)<1.f ? 0 : (diff>0 ? -1 : 1);
     rotMouse  = 0;
@@ -1130,6 +1130,7 @@ void PlayerControl::implMove(uint64_t dt) {
       rot = pl.rotation();
       }
 
+    pl.setQuickSteps(padHeading.has_value());
     if(ani!=Npc::Anim::NoAnim)
       pl.setAnim(ani);
     }

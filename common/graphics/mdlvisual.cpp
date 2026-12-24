@@ -730,7 +730,7 @@ const Animation::Sequence* MdlVisual::startAnimAndGet(Npc& npc, AnimationSolver:
   if(sq==nullptr)
     return nullptr;
 
-  bool forceAnim=false;
+  bool forceAnim = quickSteps && a==AnimationSolver::Anim::Move && skInst->isStepAwayFrom(*sq);
   if(a==AnimationSolver::Anim::DeadA        || a==AnimationSolver::Anim::DeadB ||
      a==AnimationSolver::Anim::UnconsciousA || a==AnimationSolver::Anim::UnconsciousB ||
      a==AnimationSolver::Anim::FallDeepA    || a==AnimationSolver::Anim::FallDeepB) {

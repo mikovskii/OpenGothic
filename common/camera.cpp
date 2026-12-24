@@ -98,6 +98,7 @@ void Camera::reset(const Npc* pl) {
                        def.best_rot_z);
 
   tickThirdPerson(-1.f);
+  orbitInit = false;
   }
 
 void Camera::save(Serialize &s) {
@@ -317,6 +318,10 @@ void Camera::setPosition(const Tempest::Vec3& pos) {
 
 void Camera::setDialogDistance(float d) {
   dlgRange = d;
+  }
+
+void Camera::setOrbit(bool e) {
+  orbit = e;
   }
 
 void Camera::onRotateMouse(const PointF& dpos) {
@@ -719,8 +724,13 @@ void Camera::tick(uint64_t dt) {
 
   switch (camMarvinMod) {
     case M_Normal: {
+      if(!orbit || camMod==Camera::FirstPerson || camMod==Dialog)
+        orbitInit = false;
       if(camMod==Camera::FirstPerson) {
         tickFirstPerson(dtF);
+        }
+      else if(orbit && camMod!=Dialog) {
+        tickOrbit(dtF);
         }
       else {
         tickThirdPerson(dtF);
@@ -872,6 +882,58 @@ void Camera::tickThirdPerson(float dtF) {
     }
   }
 
+void Camera::tickOrbit(float dtF) {
+  const auto& def  = cameraDef();
+  const float want = state.range*100.f;
+  auto        rate = [dtF](float k) { return 1.f-std::exp(-k*dtF); };
+
+  if(!orbitInit) {
+    // continue from what is on the screen
+    const auto view = angles + inter.rotOffset;
+    state.spin = Vec3(view.x,view.y,0);
+    orbitRange = (origin-inter.target).length();
+    orbitLimit = orbitRange;
+    veloTrans  = Vec3();
+    orbitInit  = true;
+    }
+
+  state.spin      = clampRotation(state.spin);
+  inter.rotOffset = followRot(inter.rotOffset, Vec3(def.rot_offset_x,def.rot_offset_y,def.rot_offset_z), dtF, def.velo_rot);
+
+  auto rot = mkRotation(state.spin);
+  rot.inverse();
+
+  auto offset = Vec3(def.target_offset_x,def.target_offset_y,def.target_offset_z);
+  rot.project(offset);
+  if(def.collision!=0)
+    offset = calcCameraColision(state.target, offset);
+
+  const auto dp = state.target+offset-inter.target;
+  if(dp.length()>500.f) {
+    inter.target = state.target+offset; // teleport
+    } else {
+    inter.target.x += dp.x*rate(12.f);
+    inter.target.y += dp.y*rate(8.f);
+    inter.target.z += dp.z*rate(12.f);
+    }
+
+  auto dir = Vec3{0,0,1};
+  rot.project(dir);
+
+  // The direction comes from the stick only. Unlike look-at angles it is valid at any distance.
+  angles      = Vec3(state.spin.x,state.spin.y,0) - inter.rotOffset;
+  orbitRange += (want-orbitRange)*rate(5.f);
+
+  float limit = orbitRange;
+  if(def.collision!=0)
+    limit = std::max(calcCameraColision(inter.target,dir,angles,orbitRange), 50.f);
+  // an obstacle is avoided at once, the way back is smooth
+  if(limit<orbitLimit)
+    orbitLimit = limit; else
+    orbitLimit += (limit-orbitLimit)*rate(4.f);
+  origin = inter.target + dir*orbitLimit;
+  }
+
 float Camera::calcCameraColision(const Tempest::Vec3& target, const Tempest::Vec3& dir, const Tempest::Vec3& angles, float range) const {
   //static float minDist = 20;
   static float padding = 25;
@@ -957,6 +1019,13 @@ Vec3 Camera::clampRotation(Tempest::Vec3 spin) {
   const auto pl = Gothic::inst().player();
   if(pl==nullptr)
     return spin;
+
+  if(orbit) {
+    // free turn around the hero: a limit relative to him would drag the camera while he turns
+    spin.x = std::clamp(spin.x, pl->isDive() ? -75.f : -40.f, 80.f);
+    spin.y = std::remainder(spin.y, 360.f);
+    return spin;
+    }
 
   const auto plSpin = (Vec3{0,  pl->rotation(), 0});
   spin = spin - plSpin;

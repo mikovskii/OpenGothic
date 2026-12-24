@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 
 /// Button layout and stick filtering, free of any game state.
 namespace Gamepad {
@@ -61,6 +62,49 @@ enum class Command : uint8_t {
   };
 
 inline bool has(Button mask, Button b) { return (mask & b)!=Button::None; }
+
+/// Chooses between walk and run. The way of the stick through its middle is not a choice.
+struct Pace {
+  bool     move = false;
+  bool     walk = false;
+  uint32_t slow = 0; // milliseconds in the slow half
+
+  void update(float tilt, uint32_t dt) {
+    if(tilt<=0.f) {
+      *this = Pace();
+      return;
+      }
+    if(tilt>0.65f) {
+      move = true;
+      walk = false;
+      slow = 0;
+      return;
+      }
+    if(tilt>=0.55f && move)
+      return;
+    slow += dt;
+    if(slow>=(move ? 120u : 70u))
+      move = walk = true;
+    }
+  };
+
+/// First or last step, e.g. T_RUNL_2_RUN. Not a change of the weapon.
+inline bool isStep(std::string_view ani) {
+  const auto mid = ani.find("_2_");
+  if(!ani.starts_with("T_") || mid==std::string_view::npos)
+    return false;
+  auto stem = [](std::string_view v) -> std::string_view {
+    if(v.ends_with("L"))
+      v.remove_suffix(1);
+    if(v.ends_with("RUN"))
+      return v.substr(0,v.size()-2);
+    if(v.ends_with("WALK"))
+      return v.substr(0,v.size()-3);
+    return {};
+    };
+  const auto from = stem(ani.substr(2,mid-2)), to = stem(ani.substr(mid+3));
+  return !from.empty() && !to.empty() && from.substr(0,from.size()-1)==to.substr(0,to.size()-1);
+  }
 
 /// Direction under water, in degrees.
 struct Swim {

@@ -60,6 +60,23 @@ int main() {
 
   assert(std::abs(angleDiff(170,-170)+20)<0.01f);
 
+  // a full tilt runs at once, a small one walks after a short pause
+  {
+  Pace p;
+  p.update(0.3f,16); assert(!p.move);
+  p.update(0.9f,16); assert(p.move && !p.walk);
+  p.update(0.4f,16); assert(p.move && !p.walk);   // on the way back
+  p.update(0,16);    assert(!p.move);
+  for(int i=0;i<5;++i) p.update(0.3f,16);
+  assert(p.move && p.walk);
+  p.update(0.6f,16); assert(p.walk);
+  p.update(0.7f,16); assert(!p.walk);
+  for(int i=0;i<8;++i) p.update(0.3f,16);
+  assert(p.walk);
+  }
+  assert(isStep("T_RUNL_2_RUN") && isStep("T_1HRUNL_2_1HRUN") && isStep("T_RUN_2_WALKL") && isStep("T_WALK_2_WALKL"));
+  assert(!isStep("T_RUN_2_1H") && !isStep("T_1H_2_1HRUN") && !isStep("T_RUN_2_1HRUN") && !isStep("S_RUNL") && !isStep("T_JUMPB_2_RUN"));
+
   // under water the stick follows the camera, buttons add the vertical part
   {
   auto near = [](float a, float b) { return std::abs(angleDiff(a,b))<0.1f; };

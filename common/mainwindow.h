@@ -212,6 +212,7 @@ class MainWindow : public Tempest::Window {
     uint32_t                  padKeyId=0;
     bool                      padActive=false;  // the last input came from a gamepad
     bool                      padSending=false;
+    Gamepad::Pace             padPace;
     bool                      padCamera=false;  // the camera doesn't follow the hero's rotation
     bool                      padWalk=false;
     Gamepad::Bindings         padBindings;

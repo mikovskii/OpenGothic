@@ -97,6 +97,8 @@ class Camera final {
     void               setPosition(const Tempest::Vec3& pos);
     void               setDialogDistance(float d);
 
+    /// Orbit of the gamepad: turns without lag, any direction around the hero.
+    void               setOrbit(bool e);
     void               onRotateMouse(const Tempest::PointF& dpos);
 
     Tempest::Matrix4x4 projective() const;
@@ -158,6 +160,10 @@ class Camera final {
     bool                  fpEnable      = false;
     bool                  lbEnable      = false;
     bool                  inertiaTarget = true;
+    bool                  orbit         = false;
+    bool                  orbitInit     = false; // tickOrbit owns the position
+    float                 orbitRange    = 0;
+    float                 orbitLimit    = 0;     // distance to the obstacle
     Mode                  camMod        = Normal;
     MarvinMode            camMarvinMod  = M_Normal;
     bool                  inWater       = false;
@@ -168,6 +174,7 @@ class Camera final {
 
     void                  tickFirstPerson(float dtF);
     void                  tickThirdPerson(float dtF);
+    void                  tickOrbit(float dtF);
 
     Tempest::Vec3         clampRotation(Tempest::Vec3 spin);
     float                 calcCameraColision(const Tempest::Vec3& target, const Tempest::Vec3& dir, const Tempest::Vec3& rotSpin, float dist) const;

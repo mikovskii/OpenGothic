@@ -1099,6 +1099,15 @@ void MainWindow::tickCamera(uint64_t dt) {
                              ws==WeaponState::W2H);
   auto       pos          = pl!=nullptr ? pl->cameraBone(camera.isFirstPerson()) : Vec3();
 
+  const bool padOrbit = padActive && pl!=nullptr && !camera.isFirstPerson() &&
+                        Gothic::settingsGetI("GAMEPAD","modernMovement")!=0;
+  camera.setOrbit(padOrbit);
+  auto followHero = [&](float yaw) {
+    if(!padOrbit)
+      return pl->rotation();
+    return yaw + Gamepad::angleDiff(pl->rotation(),yaw)*(1.f-std::exp(-10.f*float(dt)/1000.f));
+    };
+
   if(!camera.isCutscene() && !camera.isFree()) {
     const bool fs = SystemApi::isFullscreen(hwnd());
     if(!fs && mouseP[Event::ButtonLeft]) {
@@ -1113,14 +1122,14 @@ void MainWindow::tickCamera(uint64_t dt) {
       }
     else if(player.focus().npc!=nullptr && meleeFocus && pl!=nullptr && !padCamera) {
       auto spin = camera.spin();
-      spin.y = pl->rotation();
+      spin.y = followHero(spin.y);
       camera.setSpin(spin);
       camera.setTarget(pos);
       }
     else if(pl!=nullptr && !camera.isFree()) {
       auto spin = camera.spin();
       if(pl->interactive()==nullptr && !pl->isDown() && !padCamera)
-        spin.y = pl->rotation();
+        spin.y = followHero(spin.y);
       if(pl->isDive() && !camera.isMarvin() && !padCamera)
         spin.x = -pl->rotationY();
       camera.setSpin(spin);

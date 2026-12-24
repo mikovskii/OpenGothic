@@ -183,6 +183,8 @@ class Npc final {
     bool       setAnimItem(std::string_view scheme, int state);
     void       stopAnim(std::string_view ani);
     void       startFaceAnim(std::string_view anim, float intensity, uint64_t duration);
+    /// Lets the hero start to move without waiting for the last step of the previous move.
+    void       setQuickSteps(bool v) { visual.setQuickSteps(v); }
     void       addRandomAnim(std::string_view base, std::string_view anim);
     void       setRandomAnimFreq(std::string_view base, float seconds);
     bool       stopItemStateAnim();

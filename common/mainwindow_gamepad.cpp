@@ -607,10 +607,11 @@ void MainWindow::tickGamepad(uint64_t dt) {
   const float amount = std::sqrt(move.x*move.x + move.y*move.y);
 
   // look around
-  const float speed = 180.f*std::clamp(Gothic::settingsGetF("GAMEPAD","sensitivity"),0.1f,5.f)*dtF;
+  const float speed = 200.f*std::clamp(Gothic::settingsGetF("GAMEPAD","sensitivity"),0.1f,5.f)*dtF;
   const float inv   = Gothic::settingsGetI("GAME","camLookaroundInverse")!=0 ? -1.f : 1.f;
-  const float yaw   = player.hasTargetLock() ? 0.f : look.x*std::abs(look.x)*speed;
-  const float pitch = -look.y*std::abs(look.y)*speed*0.6f*inv;
+  const float tilt  = std::sqrt(look.x*look.x + look.y*look.y); // the curve keeps the direction
+  const float yaw   = player.hasTargetLock() ? 0.f : look.x*tilt*speed;
+  const float pitch = -look.y*tilt*speed*0.6f*inv;
   if(look!=Vec2())
     camera->onRotateMouse(PointF(pitch,-yaw));
 
@@ -636,19 +637,18 @@ void MainWindow::tickGamepad(uint64_t dt) {
     }
   if(run) {
     padCamera = true;
-    if(amount<=0.f) {
+    padPace.update(amount,uint32_t(dt));
+    if(!padPace.move) {
       player.setPadMove(0,0,std::nullopt);
       setWalk(false);
       } else {
       const float dir = std::atan2(move.x,move.y)*180.f/float(M_PI);
       player.setPadMove(1,0,view-dir);
-      if(amount<0.55f)
-        setWalk(true);
-      else if(amount>0.65f)
-        setWalk(false);
+      setWalk(padPace.walk);
       }
     return;
     }
+  padPace = Gamepad::Pace();
   setWalk(false);
 
   // A drawn weapon: turn the hero to where the player looks, then let the camera follow again.
