@@ -623,8 +623,9 @@ CsCamera* World::currentCs() const {
 
 bool World::isCutsceneLock() const {
   if(auto cs = wobj.currentCs())
-    return !cs->isPlayerMovable();
-  return false;
+    if(!cs->isPlayerMovable())
+      return true;
+  return game.script()->isCutsceneLock();
   }
 
 void World::enableCollizionZone(CollisionZone& z) {

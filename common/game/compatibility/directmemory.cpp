@@ -284,6 +284,8 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     vm.register_member("OCITEM.MAGIC",&zenkit::IItem::magic);
   if(vm.find_symbol_by_name("OCNPC.PROTECTION"))
     vm.register_member("OCNPC.PROTECTION",&zenkit::INpc::protection);
+  if(vm.find_symbol_by_name("OCNPC.HITCHANCE"))
+    vm.register_member("OCNPC.HITCHANCE",&zenkit::INpc::hitchance);
   }
 
 bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
@@ -1715,6 +1717,7 @@ void DirectMemory::setupEngineMemory() {
   memGame._ZCSESSION_WORLD = mem32.alloc(sizeof(oWorld));
   memGame.WLDTIMER         = BAD_BUILTIN_PTR;
   memGame.TIMESTEP         = 1; // used as boolean in anim8
+  memGame.SHOWPLAYERSTATUS = 1;
 
   auto& mem_world = *mem32.deref<oWorld>(memGame._ZCSESSION_WORLD);
   mem_world.WAYNET       = 0; // Bound after WayMatrix::buildIndex or heap restore.
@@ -3072,6 +3075,98 @@ int32_t DirectMemory::changeAttributeValue(Npc& npc, int32_t attribute, int32_t 
   return value;
   }
 
+void DirectMemory::eventItemPicked(Npc& npc, const std::shared_ptr<zenkit::IItem>& item) {
+  ScopeItem scope(vm,item);
+  const auto focus = npc.handle().focus_vob;
+  npc.handle().focus_vob = scriptVariable(scope.sym);
+  ScriptHooks::Register regs[] = {{"EBX",int32_t(npcVob(npc))}};
+  hooks.call(vm,Archolos::TakeVob,regs);
+  npc.handle().focus_vob = focus;
+  }
+
+void DirectMemory::eventItemUsed(const std::shared_ptr<zenkit::IItem>& item) {
+  ScopeItem scope(vm,item);
+  ScriptHooks::Register regs[] = {{"ECX",scriptVariable(scope.sym)}};
+  hooks.call(vm,Archolos::ItemStateEffect,regs);
+  }
+
+void DirectMemory::eventShootArrow(Npc& npc) {
+  ScriptHooks::Register regs[] = {{"ECX",int32_t(npcVob(npc))}};
+  hooks.call(vm,Archolos::ShootArrow,regs);
+  }
+
+bool DirectMemory::canArrowHit(Npc& shooter, Npc& target) {
+  enum : uint32_t { AiShooter = 92, StackChance = 24, StackTarget = 28 };
+  const auto ai    = mem32.alloc(AiShooter+4,"hooked oCAIArrow");
+  const auto stack = mem32.alloc(StackTarget+4,"hooked call stack");
+  mem32.writeInt(ai+AiShooter,int32_t(npcVob(shooter)));
+  mem32.writeInt(stack+StackChance,100);
+  mem32.writeInt(stack+StackTarget,int32_t(npcVob(target)));
+  ScriptHooks::Register regs[] = {{"ESP",int32_t(stack)},{"EBP",int32_t(ai)}};
+  hooks.call(vm,Archolos::ArrowCollision,regs);
+  const bool ret = mem32.readInt(stack+StackChance)>0;
+  mem32.free(stack);
+  mem32.free(ai);
+  return ret;
+  }
+
+bool DirectMemory::dropsWeapon(Npc& npc, bool death) {
+  // The script either calls oCNpc::DropAllInHand or puts the weapon back.
+  weaponDropped = false;
+  ScriptHooks::Register regs[] = {{"ESI",int32_t(npcVob(npc))}};
+  if(!hooks.call(vm,death ? Archolos::DoDie : Archolos::DropUnconscious,regs))
+    return true;
+  return weaponDropped;
+  }
+
+bool DirectMemory::isAlly(Npc& npc, Npc& other) {
+  enum { PartyMember = 15, SummonGroup = 72, FirstGroup = 5, LastGroup = 10 }; // aivars of Archolos 2.0
+  auto&      a     = npc.handle().aivar;
+  auto&      b     = other.handle().aivar;
+  const auto group = a[SummonGroup];
+  return (a[PartyMember]==1 && b[PartyMember]==1) ||
+         (group==b[SummonGroup] && FirstGroup<=group && group<=LastGroup);
+  }
+
+bool DirectMemory::isItemKept(const zenkit::IItem& item) {
+  constexpr uint32_t ITEM_IMPORTANT = 1u<<27;
+  auto* all = vm.find_symbol_by_name("DISABLEGOBALREMOVEITEM");
+  return all!=nullptr && ((uint32_t(item.flags) & ITEM_IMPORTANT)!=0 || all->get_int()==1);
+  }
+
+void DirectMemory::countTradeGold(int32_t change) {
+  if(auto* sum = vm.find_symbol_by_name(change>0 ? "TRADE_PLUS_COUNTALLGOLD" : "TRADE_MINUS_COUNTALLGOLD"))
+    sum->set_int(sum->get_int()+change);
+  }
+
+int32_t DirectMemory::pickLockLength(std::string_view code) {
+  auto* fn = vm.find_symbol_by_name("GETPICKLOCKSTRLEN");
+  if(fn==nullptr)
+    return int32_t(code.size());
+  return std::min(vm.call_function<int>(fn,code),int32_t(code.size()));
+  }
+
+bool DirectMemory::isCutsceneMode(uint32_t check) {
+  ScriptHooks::Register regs[] = {{"EAX",0}};
+  hooks.call(vm,check,regs);
+  return regs[0].value!=0;
+  }
+
+bool DirectMemory::isMenuEnabled(bool& canSave) {
+  const auto save = mem32.alloc(4,"hooked saving flag");
+  mem32.writeInt(save,canSave ? 1 : 0);
+  ScriptHooks::Register regs[] = {{"EAX",isCutsceneMode(Archolos::CutsceneMenu) ? 0 : 1},{"EDX",int32_t(save)}};
+  hooks.call(vm,Archolos::MenuEnabled,regs);
+  canSave = mem32.readInt(save)!=0 && regs[0].value!=0;
+  mem32.free(save);
+  return regs[0].value!=0;
+  }
+
+bool DirectMemory::isHealthBarForced() {
+  auto* show = vm.find_symbol_by_name("ALWAYSSHOWHPBAR");
+  return show!=nullptr && show->get_int()!=0;
+  }
+
 void DirectMemory::eventFallDamage(Npc& npc) {
   ScriptHooks::Register regs[] = {{"ECX",int32_t(npcVob(npc))}};
   hooks.call(vm,Archolos::CreateFallDamage,regs);
@@ -3665,6 +3760,27 @@ void DirectMemory::setupNpcFunctions() {
   const ptr32_t OCNPC__EQUIPWEAPON = 7577648;
   cpu.register_thiscall(OCNPC__EQUIPWEAPON, [](ptr32_t pHero, ptr32_t pItem) {
     Log::e("LeGo: OCNPC__EQUIPWEAPON(", pItem, ")");
+    });
+
+  const ptr32_t OCNPC__DROPALLINHAND = 7566816;
+  cpu.register_thiscall(OCNPC__DROPALLINHAND, [this](ptr32_t) {
+    weaponDropped = true; // see dropsWeapon
+    });
+
+  auto replace = [this](std::string_view name, auto fn) {
+    if(vm.find_symbol_by_name(name)!=nullptr)
+      vm.override_function(name,fn);
+    };
+  // Npc::onNoHealth keeps the weapon equipped and an unlootable body can't be opened.
+  replace("NPC_REMOVEWEAPONSFROMSLOTSANDEQUIPTHEM", [](std::shared_ptr<zenkit::INpc>) {});
+  replace("B_FUCKITEMFLAGS", [](std::shared_ptr<zenkit::INpc>) {});
+  // Reloads animations after an overlay change: native ones are looked up by name each time.
+  replace("FIXAIMANIMS", [](std::shared_ptr<zenkit::INpc>) {});
+  replace("OCNPC_HASOVERLAY", [this](std::shared_ptr<zenkit::INpc> npc, std::string_view name) -> int {
+    return bindings.live(npc) && static_cast<Npc*>(npc->user_ptr)->hasOverlay(name) ? 1 : 0;
+    });
+  replace("HLP_IS_OCITEM", [this](int ptr) -> int {
+    return std::dynamic_pointer_cast<zenkit::IItem>(mem_ptrtoinst(ptr32_t(ptr)))!=nullptr ? 1 : 0;
     });
 
   const ptr32_t OCNPC__DROPUNCONSCIOUS = 7560880;

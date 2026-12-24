@@ -691,6 +691,9 @@ bool Interactive::checkUseConditions(Npc& npc) {
     const size_t           keyInst        = keyInstance.empty() ? size_t(-1) : sc.findSymbolIndex(keyInstance);
     const bool             needToPicklock = (pickLockStr.size()>0);
 
+    if(needToPicklock && !isLockCracked && sc.openEasyLock(npc,pickLockStr))
+      isLockCracked = true;
+
     if(keyInst!=size_t(-1) && (isLockCracked || npc.itemCount(keyInst)>0)) {
       isLockCracked = true;
       return true;

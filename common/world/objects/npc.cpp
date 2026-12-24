@@ -588,9 +588,12 @@ void Npc::checkHealth(bool allowUnconscious, HitSound sndMask) {
   }
 
 void Npc::onNoHealth(bool death, HitSound sndMask) {
+  const bool drop = owner.script().dropsWeapon(*this,death);
   invent.switchActiveWeapon(*this,Item::NSLOT);
-  visual.dropWeapon(*this);
-  visual.dropShield(*this);
+  if(drop) {
+    visual.dropWeapon(*this);
+    visual.dropShield(*this);
+    }
   dropTorch();
   visual.setToFightMode(WeaponState::NoWeapon);
   updateWeaponSkeleton();
@@ -2153,7 +2156,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const Col
     }
 
   const bool               noDamage   = (bMask & (COLL_APPLYDAMAGE | COLL_APPLYDOUBLEDAMAGE | COLL_APPLYHALVEDAMAGE | COLL_DOEVERYTHING))==0;
-  const bool               isHit      = b==nullptr || DamageCalculator::isHit(other,*b);
+  const bool               isHit      = b==nullptr || (DamageCalculator::isHit(other,*b) &&
+                                                             (b->isSpell() || owner.script().canArrowHit(other,*this)));
   DamageCalculator::Damage bonus={};
   DamageEvent              event;
 
@@ -2277,13 +2281,13 @@ Npc *Npc::updateNearestEnemy() {
   Npc*  ret  = nullptr;
   float dist = std::numeric_limits<float>::max();
   if(nearestEnemy!=nullptr &&
-     (!nearestEnemy->isDown() && canSenseNpc(*nearestEnemy,true)!=SensesBit::SENSE_NONE)) {
+     (!nearestEnemy->isDown() && !owner.script().isAlly(*this,*nearestEnemy) && canSenseNpc(*nearestEnemy,true)!=SensesBit::SENSE_NONE)) {
     ret  = nearestEnemy;
     dist = qDistTo(*ret);
     }
 
   owner.detectNpcNear([this,&ret,&dist](Npc& n){
-    if(!isEnemy(n) || n.isDown() || &n==this)
+    if(!isEnemy(n) || n.isDown() || &n==this || owner.script().isAlly(*this,n))
       return;
 
     float d = qDistTo(n);
@@ -3588,8 +3592,10 @@ Item* Npc::takeItem(Item& item) {
     return nullptr;
 
   it = addItem(std::move(ptr));
-  if(isPlayer() && it!=nullptr)
+  if(isPlayer() && it!=nullptr) {
+    owner.script().onItemPicked(*this,*it);
     owner.sendPassivePerc(*this,*this,*it,PERC_ASSESSTHEFT);
+    }
 
   implAniWait(uint64_t(sq->totalTime()));
   return it;
@@ -3617,9 +3623,15 @@ void Npc::moveItem(size_t id, Interactive &to, size_t count) {
 void Npc::sellItem(size_t id, Npc &to, size_t count) {
   if(id==owner.script().goldId()->index())
     return;
+  if(auto it = invent.getItem(id); it!=nullptr && isPlayer() && owner.script().isItemKept(*it)) {
+    playAnimByName("T_CANNOTTAKE",BS_NONE);
+    return;
+    }
   int32_t price = invent.sellPriceOf(id);
   Inventory::transfer(to.invent,invent,this,id,count,owner);
   invent.addItem(owner.script().goldId()->index(),size_t(price)*count,owner);
+  if(isPlayer())
+    owner.script().countTradeGold(price*int32_t(count));
   }
 
 void Npc::buyItem(size_t id, Npc &from, size_t count) {
@@ -3640,6 +3652,8 @@ void Npc::buyItem(size_t id, Npc &from, size_t count) {
   if(price>=0)
     invent.delItem(owner.script().goldId()->index(),size_t( price)*count,*this); else
     invent.addItem(owner.script().goldId()->index(),size_t(-price)*count,owner);
+  if(isPlayer())
+    owner.script().countTradeGold(-price*int32_t(count));
   }
 
 void Npc::dropItem(size_t id, size_t count) {
@@ -3650,6 +3664,10 @@ void Npc::dropItem(size_t id, size_t count) {
     count = cnt;
   if(count<1)
     return;
+  if(auto it = invent.getItem(id); it!=nullptr && isPlayer() && owner.script().isItemKept(*it)) {
+    playAnimByName("T_NO",BS_NONE);
+    return;
+    }
 
   auto sk = visual.visualSkeleton();
   if(sk==nullptr)
@@ -3997,6 +4015,12 @@ bool Npc::blockFist() {
 bool Npc::finishingMove() {
   if(currentTarget==nullptr || !canFinish(*currentTarget))
     return false;
+  if(isPlayer() && !owner.script().canBeFinished(*currentTarget)) {
+    // the script also ends the unconsciousness of its target
+    playAnimByName("T_NO",BS_NONE);
+    currentTarget->setStateTime(2137*1000);
+    return false;
+    }
 
   if(doAttack(Anim::AttackFinish,BS_HIT)) {
     currentTarget->hnpc->attribute[ATR_HITPOINTS] = 0;
@@ -4272,6 +4296,7 @@ bool Npc::shootBow(Interactive* focOverride) {
       b.setHitChance(float(hnpc->hitchance[TALENT_CROSSBOW])/100.f); else
       b.setHitChance(float(hnpc->hitchance[TALENT_BOW]     )/100.f);
     }
+  owner.script().onShootArrow(*this);
   return true;
   }
 

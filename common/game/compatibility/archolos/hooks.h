@@ -6,6 +6,16 @@
 // Archolos 2.0 functions passed to HookEngineI. Anything not listed is reported as not implemented.
 namespace Archolos {
   enum HookAddress : uint32_t {
+    CutsceneMenu       = 0x42abe7, // zCCSPlayer::GetPlayingGlobal in CGameManager::MenuEnabled, result in EAX
+    MenuEnabled        = 0x42ad3c, // end of CGameManager::MenuEnabled, result in EAX, EDX points to the saving flag
+    CutsceneStatus     = 0x6c31d6, // the same cutscene check in oCGame::UpdatePlayerStatus
+    CutsceneMoving     = 0x69b9f1, // the same cutscene check in oCAIHuman::Moving
+    ArrowCollision     = 0x6a1a0a, // oCAIArrow::ReportCollisionToAI, AI in EBP, ESP+24 hit chance, ESP+28 target
+    ItemStateEffect    = 0x712b8d, // oCItem::GetStateEffectFunc, item in ECX
+    DropUnconscious    = 0x735fab, // DropAllInHand in oCNpc::DropUnconscious, npc in ESI
+    DoDie              = 0x736898, // DropAllInHand in oCNpc::DoDie, npc in ESI
+    ShootArrow         = 0x7446b0, // oCNpc::DoShootArrow, npc in ECX
+    TakeVob            = 0x75355c, // oCNpc::EV_TakeVob, npc in EBX, item in the focus
     CameraTrigger      = 0x4c3270, // zCCSCamera::OnTrigger, EAX identifies the trigger to the matching untrigger
     CameraUntrigger    = 0x4c3ac0, // zCCSCamera::OnUntrigger, same EAX
     OnDamage           = 0x6660e0, // oCNpc::OnDamage, victim in ECX, oSDamageDescriptor on stack
@@ -26,6 +36,16 @@ namespace Archolos {
 
   // The matching native event runs the script function.
   inline constexpr Hook executedHooks[] = {
+    {"CGAMEMANAGER__MENUENABLED_REPLACECHECKINGGLOBALCUTSCENE",  CutsceneMenu},
+    {"CGAMEMANAGER__MENUENABLED_HOOK",                           MenuEnabled},
+    {"OCGAME__UPDATEPLAYERSTATUS_REPLACECHECKINGGLOBALCUTSCENE", CutsceneStatus},
+    {"OCAIHUMAN__MOVING_REPLACECHECKINGGLOBALCUTSCENE",          CutsceneMoving},
+    {"ARROWCOLLISION_HOOK",              ArrowCollision},
+    {"OCITEM__GETSTATEEFFECTFUNC_HOOK",  ItemStateEffect},
+    {"OCNPC__DROPUNCONSCIOUS_HOOK",      DropUnconscious},
+    {"OCNPC__DODIE_HOOK",                DoDie},
+    {"DOSHOOTARROW_HOOK",                ShootArrow},
+    {"OCNPC__EV_TAKEVOB_HOOK",           TakeVob},
     {"ZCCSCAMERA__ONTRIGGER_HOOK",   CameraTrigger},
     {"ZCCSCAMERA__ONUNTRIGGER_HOOK", CameraUntrigger},
     {"ONDAMAGE_HOOK",               OnDamage},
@@ -56,6 +76,24 @@ namespace Archolos {
     // Mark item unpacking for OCNPCINVENTORY__INSERT_HOOK. Native inventories are never packed.
     "OCNPCINVENTORY__UNPACKITEMSINCATEGORY_START_HOOK",
     "OCNPCINVENTORY__UNPACKITEMSINCATEGORY_END_HOOK",
+    // The engine makes the same check: Npc::dropItem, sellItem, finishingMove, updateNearestEnemy.
+    "OCNPC__EVDROPVOB_HOOK",
+    "ITEMIMPORTANTFLAG_CHECKSELLINGITEMS",
+    "EV_FINISHINGMOVE_HOOK",
+    "OCNPC__GETNEXTENEMY_REPLACEHOOK",
+    // Npc::sellItem and buyItem count the gold.
+    "TRADECOUNTALLGOLD_ONTRADEBEGIN_HOOK",
+    // The engine calls GETPICKLOCKSTRLEN when a lock is opened.
+    "HANDLE_CANOPEN",
+    "HANDLE_SETPROPERPICKLOCKSTRLEN",
+    // Spells for mobs already focus locked chests and doors only.
+    "SPELL_PICKLOCK_FOCUS",
+    "SPELL_PICKLOCK_PRIO",
+    // The health bar reads ALWAYSSHOWHPBAR.
+    "PLAYERSTATUSCONDITION_HOOK",
+    "PLAYERSTATUSCONDITIONEND_HOOK",
+    // Native npc's continue combos without the flag set by this hook.
+    "_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC",
     // The called TELEMETRY_* functions are empty in the released scripts.
     "TELEMETRY_ONTRADELEFTHOOK",
     "TELEMETRY_ONTRADERIGHTHOOK",

@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cstdlib>
 
+#include "game/compatibility/archolos/hooks.h"
 #include "game/compatibility/directmemory.h"
 #include "game/definitions/spelldefinitions.h"
 #include "game/serialize.h"
@@ -1266,6 +1267,79 @@ int32_t GameScript::pickLockBreakRange() {
 
 bool GameScript::canOpenDeadNpc(Npc& npc) {
   return dma==nullptr || dma->canOpenDeadNpc(npc);
+  }
+
+void GameScript::onItemPicked(Npc& npc, const Item& item) {
+  if(dma!=nullptr)
+    dma->eventItemPicked(npc,item.handlePtr());
+  }
+
+void GameScript::onItemUsed(const Item& item) {
+  if(dma!=nullptr)
+    dma->eventItemUsed(item.handlePtr());
+  }
+
+void GameScript::onShootArrow(Npc& npc) {
+  if(dma!=nullptr)
+    dma->eventShootArrow(npc);
+  }
+
+bool GameScript::canArrowHit(Npc& shooter, Npc& target) {
+  return dma==nullptr || dma->canArrowHit(shooter,target);
+  }
+
+bool GameScript::dropsWeapon(Npc& npc, bool death) {
+  return dma==nullptr || dma->dropsWeapon(npc,death);
+  }
+
+bool GameScript::isAlly(Npc& npc, Npc& other) {
+  return dma!=nullptr && dma->isAlly(npc,other);
+  }
+
+bool GameScript::isItemKept(const Item& item) {
+  return dma!=nullptr && dma->isItemKept(item.handle());
+  }
+
+bool GameScript::canBeFinished(Npc& npc) {
+  constexpr uint32_t NPC_FLAG_IMPORTANT = 1u<<3;
+  return dma==nullptr || (uint32_t(npc.handle().flags) & NPC_FLAG_IMPORTANT)==0;
+  }
+
+void GameScript::countTradeGold(int32_t change) {
+  if(dma!=nullptr)
+    dma->countTradeGold(change);
+  }
+
+size_t GameScript::pickLockLength(std::string_view code) {
+  return dma!=nullptr ? size_t(std::max(0,dma->pickLockLength(code))) : code.size();
+  }
+
+bool GameScript::openEasyLock(Npc& npc, std::string_view code) {
+  if(dma==nullptr || code.empty() || pickLockLength(code)>0)
+    return false;
+  const auto nugget    = findSymbolIndex("ITKE_NUGGET");
+  const bool hasNugget = nugget!=size_t(-1) && npc.itemCount(nugget)>0;
+  if(!hasNugget && npc.itemCount(lockPickId())==0)
+    return false;
+  if(auto* msg = vm.find_symbol_by_name("PRINT_PICKLOCK_AUTOMATIC"); msg!=nullptr && !hasNugget)
+    Gothic::inst().onPrint(msg->get_string());
+  return true;
+  }
+
+bool GameScript::isMenuEnabled(bool& canSave) {
+  return dma==nullptr || dma->isMenuEnabled(canSave);
+  }
+
+bool GameScript::isCutsceneLock() {
+  return dma!=nullptr && dma->isCutsceneMode(Archolos::CutsceneMoving);
+  }
+
+bool GameScript::isStatusVisible() {
+  return dma==nullptr || !dma->isCutsceneMode(Archolos::CutsceneStatus);
+  }
+
+bool GameScript::isHealthBarForced() {
+  return dma!=nullptr && dma->isHealthBarForced();
   }
 
 void GameScript::onCutsceneCamera(uint32_t cameraId, bool start) {

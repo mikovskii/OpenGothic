@@ -59,6 +59,18 @@ class DirectMemory {
     void        restoreHooks();
     void        updateItemDescription(const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
+    void        eventItemPicked(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
+    void        eventItemUsed(const std::shared_ptr<zenkit::IItem>& item);
+    void        eventShootArrow(Npc& npc);
+    bool        canArrowHit(Npc& shooter, Npc& target);
+    bool        dropsWeapon(Npc& npc, bool death);
+    bool        isAlly(Npc& npc, Npc& other);
+    bool        isItemKept(const zenkit::IItem& item);
+    void        countTradeGold(int32_t change);
+    int32_t     pickLockLength(std::string_view code);
+    bool        isMenuEnabled(bool& canSave);
+    bool        isCutsceneMode(uint32_t check);
+    bool        isHealthBarForced();
     int32_t     changeAttributeValue(Npc& npc, int32_t attribute, int32_t value);
     void        eventFallDamage(Npc& npc);
     void        eventDamage(Npc& victim, DamageEvent& hit, bool applied);
@@ -102,6 +114,7 @@ class DirectMemory {
     Compatibility::WorldBindings bindings{mem32};
     Cpu32               cpu;
     ScriptHooks         hooks;
+    bool                weaponDropped = false;
     int32_t             scriptVariable(const zenkit::DaedalusSymbol& sym) const;
     uint64_t            scriptFingerprint = 0;
     uint64_t            frameDt = 0;

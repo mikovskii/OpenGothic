@@ -1031,6 +1031,7 @@ void PlayerControl::processPickLock(Npc& pl, Interactive& inter, KeyCodec::Actio
     return;
 
   auto cmp = inter.pickLockCode();
+  cmp = cmp.substr(0,script.pickLockLength(cmp));
   auto& pickLockProgress = script.hasSharedLockpickProgress() ? inter.lockpickProgress() : this->pickLockProgress;
   while(pickLockProgress<cmp.size()) {
     auto c = cmp[pickLockProgress];

@@ -253,12 +253,12 @@ void MainWindow::paintEvent(PaintEvent& event) {
       paintFocus(p,focus,vp);
 
       if(auto pl = Gothic::inst().player()){
-        if (!Gothic::inst().isDesktop()) {
+        if (!Gothic::inst().isDesktop() && world->script().isStatusVisible()) {
           auto& opt = Gothic::options();
           float hp  = float(pl->attribute(ATR_HITPOINTS))/float(pl->attribute(ATR_HITPOINTSMAX));
           float mp  = float(pl->attribute(ATR_MANA))     /float(pl->attribute(ATR_MANAMAX));
 
-          bool showHealthBar = opt.showHealthBar;
+          bool showHealthBar = opt.showHealthBar || world->script().isHealthBarForced();
           bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (pl->weaponState()==WeaponState::Mage || inventory.isActive()));
           bool showSwimBar   = (opt.showSwimBar==2) || (opt.showSwimBar==1 && pl->isDive());
 
@@ -616,6 +616,12 @@ void MainWindow::keyUpEvent(KeyEvent &event) {
     menuEv = "MENU_LOG";
   else if(act==KeyCodec::Status)
     menuEv = "MENU_STATUS";
+
+  if(auto w = Gothic::inst().world(); w!=nullptr && !menuEv.empty()) {
+    bool canSave = true;
+    if(!w->script().isMenuEnabled(canSave))
+      menuEv = "";
+    }
 
   if(!menuEv.empty()) {
     rootMenu.setMenu(menuEv,act);
@@ -1191,8 +1197,11 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     Log::i("[MODAL_PROBE] save requested slot=",slot," name=",name," dialogue=",dialogs.isActive());
   if(dialogs.isActive())
     return;
-  if(auto w = Gothic::inst().world(); w!=nullptr && w->currentCs()!=nullptr)
-    return;
+  if(auto w = Gothic::inst().world(); w!=nullptr) {
+    bool canSave = w->currentCs()==nullptr;
+    if(!w->script().isMenuEnabled(canSave) || !canSave)
+      return;
+    }
 
   auto tex  = renderer.screenshoot(cmdId, Size(int(swapchain.w()),int(swapchain.h())));
   if(tex.isEmpty()) {
