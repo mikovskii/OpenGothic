@@ -26,6 +26,7 @@ archolos_test(media zenkit "${data}/KM_Music.mod")
 archolos_test(runtime archolos_shared "${scripts}")
 archolos_test(ai_sound archolos_shared "${scripts}")
 target_link_libraries(archolos_ai_sound PRIVATE OpenGothic)
+archolos_test(assets zenkit "${data}")
 archolos_test(ru_menu zenkit "${scripts}")
 archolos_test(hardcore zenkit "${scripts}")
 archolos_test(world_load archolos_shared "${data}/KM_Worlds.mod" "${scripts}" "${data}/KM_Meshes.mod"

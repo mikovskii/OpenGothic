@@ -97,6 +97,13 @@ namespace FileExt {
       s[off+i] = extOut[i];
     }
 
+  // World files may store "NAME.3DSM" or "NAME.3DS " for a mesh compiled from NAME.3DS
+  inline void fixMeshExt(std::string& s) {
+    const size_t dot = s.rfind('.');
+    if(dot!=std::string::npos && s.size()>dot+4 && hasExt(std::string_view(s).substr(0,dot+4),"3DS"))
+      s.resize(dot+4);
+    }
+
   inline std::string addExt(const std::string& s,const char* ext){
     if(s.size()>0 && s.back()=='.')
       return s+&ext[1];
