@@ -277,6 +277,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
           }
         }
       world->script().drawUi(p,w(),h(),statusBarScale());
+      inventory.setScriptItems(world->script().renderedItems());
       }
     }
 

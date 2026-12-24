@@ -113,7 +113,10 @@ void InventoryRenderer::reset(bool full) {
   }
 
 void InventoryRenderer::drawItem(int x, int y, int w, int h, const ::Item& item) {
-  auto& itData = item.handle();
+  drawItem(x,y,w,h,item.handle());
+  }
+
+void InventoryRenderer::drawItem(int x, int y, int w, int h, const zenkit::IItem& itData) {
   if(auto mesh = Resources::loadMesh(itData.visual)) {
     auto     bbox = mesh->bbox();
     float    sz   = (bbox[1]-bbox[0]).length();

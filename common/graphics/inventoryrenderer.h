@@ -19,6 +19,7 @@ class InventoryRenderer {
 
     void reset(bool full=false);
     void drawItem(int x, int y, int w, int h, const Item &item);
+    void drawItem(int x, int y, int w, int h, const zenkit::IItem& itData);
 
   private:
     struct PerFrame {

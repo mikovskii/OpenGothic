@@ -987,6 +987,10 @@ Tempest::Matrix4x4 Interactive::mapBone(std::string_view nodeName) const {
   return visual.bone(nodeId);
   }
 
+bool Interactive::playAnim(std::string_view name) {
+  return visual.startAnimAndGet(name,world.tickCount(),true)!=nullptr;
+  }
+
 const Animation::Sequence* Interactive::setAnim(Interactive::Anim t) {
   int  dir       = (t==Anim::Out || t==Anim::ToStand) ? -1 : 1;
   int  st[]      = {state,state+dir};

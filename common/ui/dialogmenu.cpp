@@ -121,6 +121,10 @@ void DialogMenu::tick(uint64_t dt) {
       }
     }
 
+  if(state==State::Active && !choice.empty() &&
+     Gothic::inst().world()->script().onDialogChoicesTick(choice,dlgSel,isChoiceMenuActive()))
+    update();
+
   if(std::getenv("OPENGOTHIC_PROFILE")!=nullptr && std::getenv("OPENGOTHIC_DIALOG_PROBE")!=nullptr) {
     if(state==State::Idle)
       probeSelectedExit=false;
@@ -400,7 +404,7 @@ bool DialogMenu::hasContent() const {
   }
 
 bool DialogMenu::onStart(Npc &p, Npc &ot) {
-  choice         = ot.dialogChoices(p,except,state==State::PreStart);
+  setChoices(ot.dialogChoices(p,except,state==State::PreStart));
   Log::i("[Talk] choices=",choice.size()," initial=",state==State::PreStart);
   state          = State::Active;
   depth          = 0;
@@ -479,8 +483,18 @@ void DialogMenu::print(std::string_view msg) {
   update();
   }
 
+void DialogMenu::setChoices(std::vector<GameScript::DlgChoice> list) {
+  choice = std::move(list);
+  if(auto* world = Gothic::inst().world(); world!=nullptr && pl!=nullptr && other!=nullptr)
+    world->script().onDialogChoicesOpen(*pl,*other,choice);
+  }
+
+bool DialogMenu::useTextKey(Event::KeyType key, uint32_t code) {
+  return isChoiceMenuActive() && Gothic::inst().world()->script().onDialogChoicesKey(key,code);
+  }
+
 void DialogMenu::onDoneText() {
-  choice = Gothic::inst().updateDialog(selected,*pl,*other);
+  setChoices(Gothic::inst().updateDialog(selected,*pl,*other));
   dlgSel = 0;
   if(choice.size()==0){
     if(depth>0) {
@@ -504,6 +518,8 @@ void DialogMenu::close() {
   state=State::Idle;
   currentSnd = SoundEffect();
   update();
+  if(auto* world = Gothic::inst().world())
+    world->script().onDialogChoicesClose();
 
   if(prevPl!=nullptr && prevPl==prevNpc){
     auto i = prevPl->interactive();
@@ -696,7 +712,8 @@ void DialogMenu::mouseDownEvent(MouseEvent &event) {
     }
 
   if(event.button==MouseEvent::ButtonLeft) {
-    onSelect();
+    if(!useTextKey(Event::K_Return))
+      onSelect();
     }
   if(event.button==MouseEvent::ButtonRight) {
     skipPhrase();
@@ -708,6 +725,9 @@ void DialogMenu::mouseWheelEvent(MouseEvent &e) {
     e.ignore();
     return;
     }
+
+  if(useTextKey(Event::K_NoKey))
+    return;
 
   if(e.delta>0)
     dlgSel--;
@@ -722,6 +742,9 @@ void DialogMenu::keyDownEvent(KeyEvent &e) {
     e.ignore();
     return;
     }
+
+  if(useTextKey(e.key,e.code))
+    return;
 
   if(e.key==Event::K_Return){
     onSelect();

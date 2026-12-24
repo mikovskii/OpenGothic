@@ -106,6 +106,7 @@ void InventoryMenu::close() {
       Gothic::inst().emitGlobalSound("INV_CLOSE");
     }
   renderer.reset(true);
+  scriptItems = false;
   takeTimer.stop();
   state  = State::Closed;
   }
@@ -419,6 +420,19 @@ void InventoryMenu::paintEvent(PaintEvent &e) {
 
   Painter p(e);
   drawAll(p,*player,DrawPass::Back);
+  }
+
+void InventoryMenu::setScriptItems(const std::vector<ScriptItem>& items) {
+  if(state!=State::Closed) {
+    scriptItems = false; // the inventory fills the renderer itself
+    return;
+    }
+  if(items.empty() && !scriptItems)
+    return;
+  renderer.reset();
+  for(auto& i:items)
+    renderer.drawItem(i.x,i.y,i.w,i.h,*i.item);
+  scriptItems = !items.empty();
   }
 
 void InventoryMenu::paintNumOverlay(PaintEvent& e) {

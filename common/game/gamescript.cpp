@@ -1027,6 +1027,7 @@ std::vector<GameScript::DlgChoice> GameScript::updateDialog(const GameScript::Dl
     ch.scriptFn = uint32_t(sub.function);
     ch.handle   = dlg.handle;
     ch.isTrade  = false;
+    ch.isAnswer = true;
     ch.sort     = int(i);
     ret.push_back(ch);
     }
@@ -1340,6 +1341,24 @@ bool GameScript::isStatusVisible() {
 
 bool GameScript::isHealthBarForced() {
   return dma!=nullptr && dma->isHealthBarForced();
+  }
+
+void GameScript::onDialogChoicesOpen(Npc& player, Npc& npc, const std::vector<DlgChoice>& choice) {
+  if(dma!=nullptr)
+    dma->openDialogView(player,npc,choice);
+  }
+
+bool GameScript::onDialogChoicesTick(std::vector<DlgChoice>& choice, size_t selected, bool visible) {
+  return dma!=nullptr && dma->updateDialogView(choice,selected,visible);
+  }
+
+void GameScript::onDialogChoicesClose() {
+  if(dma!=nullptr)
+    dma->closeDialogView();
+  }
+
+bool GameScript::onDialogChoicesKey(Tempest::Event::KeyType key, uint32_t code) {
+  return dma!=nullptr && dma->eventDialogKey(key,code);
   }
 
 void GameScript::onCutsceneCamera(uint32_t cameraId, bool start) {
@@ -1706,6 +1725,11 @@ void GameScript::tick(uint64_t dt) {
     }
   if(dma!=nullptr)
     dma->tick(dt);
+  }
+
+const std::vector<ScriptItem>& GameScript::renderedItems() const {
+  static const std::vector<ScriptItem> empty;
+  return dma!=nullptr ? dma->renderedItems() : empty;
   }
 
 void GameScript::drawUi(Tempest::Painter& p, int width, int height, float barScale) {

@@ -1,10 +1,13 @@
 #pragma once
 
+#include <Tempest/Event>
 #include <zenkit/DaedalusScript.hh>
 #include <map>
 #include <unordered_map>
 #include <vector>
 
+#include "game/dialogchoice.h"
+#include "game/scriptitem.h"
 #include "game/gamescript.h"
 
 #include "adapter/worldbindings.h"
@@ -37,6 +40,8 @@ class DirectMemory {
     bool        isSpriteMapOpen();
     bool        closeSpriteMap();
     void        drawSpriteMap(Tempest::Painter& p);
+    // Items added by LeGo's Render_AddItem, placed by the last drawUi.
+    auto        renderedItems() const -> const std::vector<ScriptItem>& { return scriptItems; }
     int         focusBarY(int height);
     void        eventPlayAni(std::string_view ani);
     Npc&        dialogSpeaker(Npc& npc);
@@ -71,6 +76,10 @@ class DirectMemory {
     bool        isMenuEnabled(bool& canSave);
     bool        isCutsceneMode(uint32_t check);
     bool        isHealthBarForced();
+    void        openDialogView(Npc& player, Npc& npc, const std::vector<DialogChoice>& choice);
+    bool        updateDialogView(std::vector<DialogChoice>& choice, size_t selected, bool visible);
+    void        closeDialogView();
+    bool        eventDialogKey(Tempest::Event::KeyType key, uint32_t code);
     int32_t     changeAttributeValue(Npc& npc, int32_t attribute, int32_t value);
     void        eventFallDamage(Npc& npc);
     void        eventDamage(Npc& victim, DamageEvent& hit, bool applied);
@@ -163,6 +172,8 @@ class DirectMemory {
     void        updateNpcList();
     void        killSummonedNpc(ptr32_t node);
     auto        focusVob(Interactive& focus) -> ptr32_t;
+    template<class F>
+    Interactive* findMob(const F& pred);
     void        saveReference(Serialize& out, const std::shared_ptr<zenkit::DaedalusInstance>& instance);
     auto        loadReference(Serialize& in) -> std::shared_ptr<zenkit::DaedalusInstance>;
 
@@ -193,6 +204,22 @@ class DirectMemory {
     void        memoryCallback(zCPar_Symbol& s, uint32_t index, std::memory_order ord);
     void        memAssignString(zString& str, std::string_view cstr);
     void        memFromString(std::string& dst, const zString& str);
+
+    // Guest copy of the information manager while a dialogue shows its choices
+    struct DialogMemory {
+      ptr32_t              view = 0;
+      std::vector<ptr32_t> infos;   // oCInfo of every line
+      std::vector<ptr32_t> lines;   // zCViewText2 of every line
+      std::vector<ptr32_t> strings;
+      std::vector<ptr32_t> blocks;
+      };
+    DialogMemory dialog;
+
+    std::vector<ScriptItem> scriptItems;
+    std::unordered_map<int32_t,std::shared_ptr<zenkit::IItem>> scriptItemCache;
+    ptr32_t     allocDialog(uint32_t size);
+    void        setDialogString(ptr32_t at, std::string_view text);
+    void        freeDialogView();
 
     // stacktrace & logs
     void        memPrintstacktraceImplementation();

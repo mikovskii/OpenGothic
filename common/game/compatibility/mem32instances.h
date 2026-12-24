@@ -445,6 +445,92 @@ struct oCViewStatusBar : zCView {
   zString TEXVALUE;
   };
 
+// LeGo Render: element of _RENDER_LIST
+struct RenderItem {
+  int32_t INST;
+  ptr32_t ITMPTR;
+  ptr32_t VIEW;
+  int32_t VIEW_OPEN;
+  int32_t PRIORITY;
+  };
+static_assert(sizeof(RenderItem)==20);
+
+struct oCInformationManager {
+  int32_t LASTMETHOD[5];
+  int32_t DLGSTATUS;
+  ptr32_t DLGTRADE;
+  ptr32_t DLGCHOICE;
+  ptr32_t NPC;
+  ptr32_t PLAYER;
+  ptr32_t INFO;
+  int32_t ISDONE;
+  int32_t ISWAITINGFOREND;
+  int32_t ISWAITINGFORSCRIPT;
+  int32_t ISWAITINGFOROPEN;
+  int32_t ISWAITINGFORCLOSE;
+  int32_t ISWAITINGFORSELECTION;
+  int32_t MUSTOPEN;
+  int32_t INDEXBYE;
+  int32_t IMPORTANTCURRENT;
+  int32_t IMPORTANTMAX;
+  int32_t MODE;
+  };
+static_assert(sizeof(oCInformationManager)==88);
+
+struct oCInfoChoice {
+  zString TEXT;
+  int32_t FUNCTION;
+  };
+static_assert(sizeof(oCInfoChoice)==24);
+
+struct oCInfo {
+  int32_t _VTBL;
+  ptr32_t NEXT;
+  zString NAME;
+  int32_t NPC;
+  int32_t NR;
+  int32_t IMPORTANT;
+  int32_t CONDITIONS;
+  int32_t INFORMATION;
+  zString DESCRIPTION;
+  int32_t TRADE;
+  int32_t PERMANENT;
+  int32_t TOLD;
+  int32_t _INSTANCE;
+  zCList  LISTCHOICES;
+  };
+static_assert(sizeof(oCInfo)==92);
+
+struct zCViewText2 {
+  int32_t VALIDCOLOR;
+  int32_t REMOVE;
+  int32_t POSX;
+  int32_t POSY;
+  int32_t TIMER;
+  zString TEXT;
+  int32_t ALPHAFUNC;
+  int32_t FONT;
+  int32_t COLOR;
+  int32_t ALPHA;
+  int32_t USEALPHA;
+  };
+static_assert(sizeof(zCViewText2)==60);
+
+struct zCViewDialogChoice {
+  int32_t U0[43];
+  zCArray M_LISTLINES;
+  int32_t U184[14];
+  int32_t ISDONE;
+  int32_t ISACTIVATED;
+  int32_t COLORSELECTED;
+  int32_t COLORGRAYED;
+  int32_t CHOICESELECTED;
+  int32_t CHOICES;
+  int32_t LINESTART;
+  int32_t U268[3];
+  };
+static_assert(sizeof(zCViewDialogChoice)==280);
+
 struct zCViewText {
   ptr32_t _vtbl;
 

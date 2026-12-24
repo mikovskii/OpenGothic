@@ -222,9 +222,12 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     vm.override_function(name, hook);
     };
 
-  safeOverrideFunction("_RENDER_INIT", []() {
-    // unclear how exactly it should behave - need to find testing sample
-    Log::e("not implemented call [_RENDER_INIT]");
+  safeOverrideFunction("_RENDER_INIT", [this]() {
+    // The original also hooks oCGame::RenderX and creates a zCWorld for item models:
+    // drawUi walks this list instead.
+    auto* list = this->vm.find_symbol_by_name("_RENDER_LIST");
+    if(list!=nullptr && list->get_int()==0)
+      list->set_int(this->vm.call_function<int>("LIST_CREATE",0));
     });
   safeOverrideFunction("PRINT_FIXPS", [](){
     // function patches asm code of zCView::PrintTimed* to fix text coloring - we can ignore it
@@ -311,6 +314,16 @@ auto DirectMemory::focusVob(Interactive& focus) -> ptr32_t {
   // bytes, and new native objects never inherit their virtual address.
   focus.lockAddress = mem32.alloc(cls->class_size(),"focused OCMOBLOCKABLE");
   return focus.lockAddress;
+  }
+
+template<class F>
+Interactive* DirectMemory::findMob(const F& pred) {
+  auto& world = gameScript.world();
+  for(uint32_t i=0;;++i) {
+    auto* mob = world.mobsiById(i);
+    if(mob==nullptr || pred(*mob))
+      return mob;
+    }
   }
 
 void DirectMemory::setNpcFocus(Npc& npc, Interactive* focus, int pickLockProgress) {
@@ -3012,6 +3025,11 @@ void DirectMemory::setupUtilityFunctions() {
     // nop
     });
 
+  const ptr32_t OCINFOMANAGER__GETINFOUNIMPORTANT_G2 = 7352368;
+  cpu.register_thiscall(OCINFOMANAGER__GETINFOUNIMPORTANT_G2, [this](ptr32_t, ptr32_t, ptr32_t, int index) -> ptr32_t {
+    return 0<=index && size_t(index)<dialog.infos.size() ? dialog.infos[size_t(index)] : 0;
+    });
+
   const int SYSGETTIMEPTR_G2 = 5264000;
   cpu.register_cdecl(SYSGETTIMEPTR_G2, [this](){
     return uint32_t(gameScript.tickCount());
@@ -3165,6 +3183,178 @@ bool DirectMemory::isMenuEnabled(bool& canSave) {
 bool DirectMemory::isHealthBarForced() {
   auto* show = vm.find_symbol_by_name("ALWAYSSHOWHPBAR");
   return show!=nullptr && show->get_int()!=0;
+  }
+
+static constexpr uint32_t InformationManagerAddress = 11191384; // MEMINT_OCINFORMATIONMANAGER_ADDRESS
+
+DirectMemory::ptr32_t DirectMemory::allocDialog(uint32_t size) {
+  dialog.blocks.push_back(mem32.alloc(size,"dialogue view"));
+  return dialog.blocks.back();
+  }
+
+void DirectMemory::setDialogString(ptr32_t at, std::string_view text) {
+  memAssignString(*mem32.deref<zString>(at),text);
+  dialog.strings.push_back(at);
+  }
+
+void DirectMemory::freeDialogView() {
+  for(auto at:dialog.strings)
+    if(auto ptr = ptr32_t(mem32.deref<zString>(at)->ptr); ptr!=0)
+      mem32.free(ptr);
+  for(auto at:dialog.blocks)
+    mem32.free(at);
+  dialog = DialogMemory();
+  }
+
+void DirectMemory::openDialogView(Npc& player, Npc& npc, const std::vector<DialogChoice>& choice) {
+  enum { ModeInfo = 1, ModeChoice = 2 };
+  closeDialogView();
+  if(choice.empty())
+    return;
+
+  dialog.blocks.push_back(mem32.alloc(InformationManagerAddress,sizeof(oCInformationManager),"oCInformationManager"));
+  dialog.view = allocDialog(sizeof(zCViewDialogChoice));
+  const auto lines = allocDialog(uint32_t(choice.size()*sizeof(ptr32_t)));
+
+  const bool answers = choice[0].isAnswer;
+  for(size_t i=0;i<choice.size();++i) {
+    const auto line = allocDialog(sizeof(zCViewText2));
+    setDialogString(line+offsetof(zCViewText2,TEXT),choice[i].title);
+    mem32.writeInt(lines+ptr32_t(i*sizeof(ptr32_t)),int32_t(line));
+    dialog.lines.push_back(line);
+
+    if(answers && i>0)
+      continue; // all answers belong to one oCInfo
+    const auto& src  = *choice[i].handle;
+    const auto  info = allocDialog(sizeof(oCInfo));
+    setDialogString(info+offsetof(oCInfo,DESCRIPTION),src.description);
+    auto& dst = *mem32.deref<oCInfo>(info);
+    dst.NPC         = src.npc;
+    dst.NR          = src.nr;
+    dst.IMPORTANT   = src.important;
+    dst.CONDITIONS  = src.condition;
+    dst.INFORMATION = src.information;
+    dst.TRADE       = src.trade;
+    dst.PERMANENT   = src.permanent;
+    dst._INSTANCE   = int32_t(src.symbol_index());
+    dialog.infos.push_back(info);
+    }
+
+  if(answers) {
+    ptr32_t tail = dialog.infos[0]+offsetof(oCInfo,LISTCHOICES);
+    for(auto& i:choice) {
+      const auto text = allocDialog(sizeof(oCInfoChoice));
+      setDialogString(text+offsetof(oCInfoChoice,TEXT),i.title);
+      mem32.writeInt(text+offsetof(oCInfoChoice,FUNCTION),int32_t(i.scriptFn));
+      const auto node = allocDialog(sizeof(zCList));
+      mem32.writeInt(node+offsetof(zCList,data),int32_t(text));
+      mem32.writeInt(tail+offsetof(zCList,next),int32_t(node));
+      tail = node;
+      }
+    }
+
+  auto& view = *mem32.deref<zCViewDialogChoice>(dialog.view);
+  view.M_LISTLINES.ptr        = lines;
+  view.M_LISTLINES.numAlloc   = int32_t(choice.size());
+  view.M_LISTLINES.numInArray = int32_t(choice.size());
+  view.CHOICES                = int32_t(choice.size());
+
+  const auto npcPtr = npcVob(npc);
+  const auto plPtr  = npcVob(player);
+  auto& man = *mem32.deref<oCInformationManager>(InformationManagerAddress);
+  man.DLGCHOICE = dialog.view;
+  man.NPC       = npcPtr;
+  man.PLAYER    = plPtr;
+  man.INFO      = answers ? dialog.infos[0] : 0;
+  man.MODE      = answers ? ModeChoice : ModeInfo;
+
+  // Text entry belongs to one list: refresh its state even if the same line is selected.
+  for(auto name:{"INFOMANAGERANSWERPOSSIBLE","INFOMANAGERANSWERMODE","INFOMANAGERUPDATESTATE"})
+    if(auto* sym = vm.find_symbol_by_name(name))
+      sym->set_int(0);
+  hooks.call(vm,Archolos::DialogStart,{});
+  }
+
+bool DirectMemory::updateDialogView(std::vector<DialogChoice>& choice, size_t selected, bool visible) {
+  if(dialog.view==0 || choice.size()!=dialog.lines.size())
+    return false;
+  auto& view = *mem32.deref<zCViewDialogChoice>(dialog.view);
+  view.ISACTIVATED    = visible ? 1 : 0;
+  view.CHOICESELECTED = int32_t(selected);
+  hooks.call(vm,Archolos::DialogUpdate,{});
+
+  bool        changed = false;
+  std::string text;
+  for(size_t i=0;i<choice.size();++i) {
+    memFromString(text,mem32.deref<zCViewText2>(dialog.lines[i])->TEXT);
+    if(text==choice[i].title)
+      continue;
+    choice[i].title = text;
+    changed = true;
+    }
+  return changed;
+  }
+
+void DirectMemory::closeDialogView() {
+  if(dialog.view==0)
+    return;
+  mem32.deref<zCViewDialogChoice>(dialog.view)->ISACTIVATED = 0;
+  mem32.deref<oCInformationManager>(InformationManagerAddress)->INFO = 0;
+  hooks.call(vm,Archolos::DialogUpdate,{}); // hides the crafting view
+  freeDialogView();
+  }
+
+bool DirectMemory::eventDialogKey(Tempest::Event::KeyType key, uint32_t code) {
+  using Tempest::Event;
+  auto* crafting = vm.find_symbol_by_name("CRAFTINGVIEW_ISOPEN");
+  if(dialog.view!=0 && crafting!=nullptr && crafting->get_int()!=0 &&
+     (key==Event::K_Left || key==Event::K_Right || key==Event::K_A || key==Event::K_D)) {
+    // The script switches between two tabs with any of the side keys and compares the key with the settings.
+    vm.call_function<void>("CRAFTINGVIEW_TABSWITCHER",vm.call_function<int>("MEM_GETKEY",std::string_view("keyLeft")));
+    return true;
+    }
+
+  auto* possible = vm.find_symbol_by_name("INFOMANAGERANSWERPOSSIBLE");
+  auto* typing   = vm.find_symbol_by_name("INFOMANAGERANSWERMODE");
+  auto* answer   = vm.find_symbol_by_name("INFOMANAGERANSWER");
+  auto* state    = vm.find_symbol_by_name("INFOMANAGERUPDATESTATE");
+  if(dialog.view==0 || possible==nullptr || typing==nullptr || answer==nullptr || state==nullptr || possible->get_int()==0)
+    return false;
+
+  state->set_int(0); // the update hook shows the new text
+  if(key==Event::K_ESCAPE) {
+    const bool used = typing->get_int()!=0;
+    typing->set_int(0);
+    answer->set_string("");
+    return used;
+    }
+  if(key==Event::K_Return) {
+    // The first press starts typing, the second one selects the line.
+    const bool start = typing->get_int()==0;
+    if(start)
+      answer->set_string("");
+    typing->set_int(start ? 1 : 0);
+    return start;
+    }
+  if(typing->get_int()==0)
+    return false;
+
+  std::string text = answer->get_string();
+  if(key==Event::K_Back) {
+    if(!text.empty())
+      text.pop_back();
+    }
+  // Script strings and fonts of the Russian version use Windows-1251.
+  else if(0x20<=code && code<0x7f)
+    text.push_back(char(code));
+  else if(0x410<=code && code<=0x44f)
+    text.push_back(char(code-0x410+0xc0));
+  else if(code==0x401)
+    text.push_back(char(0xa8));
+  else if(code==0x451)
+    text.push_back(char(0xb8));
+  answer->set_string(text);
+  return true;
   }
 
 void DirectMemory::eventFallDamage(Npc& npc) {
@@ -3655,6 +3845,61 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
     return int((int64_t(value)*size)/virtualSize);
     };
 
+  const auto drawView = [&](const zCView* view, const std::string& name) {
+    const auto* texture = Resources::loadTexture(name);
+    const int x = toPixel(view->VPOSX,uiWidth), y = toPixel(view->VPOSY,uiHeight);
+    const int w = toPixel(view->VSIZEX,uiWidth), h = toPixel(view->VSIZEY,uiHeight);
+    if(texture!=nullptr && w>0 && h>0) {
+      // zCView::Blit multiplies the texture by the view color and takes opacity from ALPHA.
+      // Screen fades rely on it: they draw DEFAULT.TGA, a purple checkerboard, in black.
+      const auto rgb = uint32_t(view->COLOR);
+      const Tempest::Color color(float((rgb>>16)&0xFF)/255.f,float((rgb>>8)&0xFF)/255.f,float(rgb&0xFF)/255.f,
+                                 std::clamp(float(view->ALPHA)/255.f,0.f,1.f));
+      p.setBrush(Tempest::Brush(*texture,color,Tempest::Painter::Alpha));
+      p.drawRect(x,y,w,h,0,0,texture->w(),texture->h());
+      if(std::getenv("OPENGOTHIC_BUFF_PROBE")!=nullptr && name=="ITPO_SPEED2.TGA") {
+        static uint8_t loggedAlpha = 0;
+        if((view->ALPHA==255 && !(loggedAlpha&1)) || (view->ALPHA<128 && !(loggedAlpha&2))) {
+          loggedAlpha |= view->ALPHA==255 ? 1 : 2;
+          Log::i("[BUFF_UI] draw texture=",name," alpha=",view->ALPHA,
+                 " rect=",x,",",y,",",w,",",h);
+          }
+        }
+      if(std::getenv("OPENGOTHIC_BOSS_UI_PROBE")!=nullptr)
+        Log::i("[BOSS_UI] draw texture=",name," rect=",x,",",y,",",w,",",h);
+      }
+    };
+
+  // LeGo draws this list in oCGame::RenderX, below the views of the screen.
+  scriptItems.clear();
+  auto* renderList = vm.find_symbol_by_name("_RENDER_LIST");
+  for(auto at = renderList!=nullptr ? ptr32_t(renderList->get_int()) : 0; at!=0;) {
+    const auto* node = mem32.deref<const zCList>(at);
+    if(node==nullptr)
+      break;
+    at = node->next;
+    const auto* elt = node->data!=0 ? mem32.deref<const RenderItem>(node->data) : nullptr;
+    if(elt==nullptr || elt->VIEW==0)
+      continue;
+    const auto* view = mem32.deref<const zCView>(elt->VIEW);
+    if(view==nullptr)
+      continue;
+    if(elt->ITMPTR==0) {
+      auto state = uiViews.find(elt->VIEW);
+      if(elt->VIEW_OPEN!=0 && state!=uiViews.end() && !state->second.texture.empty())
+        drawView(view,state->second.texture);
+      continue;
+      }
+    // ITMPTR follows the global variable 'item', the instance is always right.
+    auto& item = scriptItemCache[elt->INST];
+    auto* cls  = vm.find_symbol_by_index(uint32_t(elt->INST));
+    if(item==nullptr && cls!=nullptr && cls->type()==zenkit::DaedalusDataType::INSTANCE)
+      item = vm.init_instance<zenkit::IItem>(cls);
+    if(item!=nullptr)
+      scriptItems.push_back({item,toPixel(view->VPOSX,uiWidth),toPixel(view->VPOSY,uiHeight),
+                             toPixel(view->VSIZEX,uiWidth),toPixel(view->VSIZEY,uiHeight)});
+    }
+
   for(auto it=uiViewOrder.begin(); it!=uiViewOrder.end();) {
     auto state = uiViews.find(*it);
     auto* view = state==uiViews.end() ? nullptr : mem32.deref<zCView>(*it);
@@ -3665,28 +3910,7 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
       continue;
       }
     if(view->ISOPEN!=0 && view->ISCLOSED==0 && !state->second.texture.empty()) {
-      const auto* texture = Resources::loadTexture(state->second.texture);
-      const int x = toPixel(view->VPOSX,uiWidth), y = toPixel(view->VPOSY,uiHeight);
-      const int w = toPixel(view->VSIZEX,uiWidth), h = toPixel(view->VSIZEY,uiHeight);
-      if(texture!=nullptr && w>0 && h>0) {
-        // zCView::Blit multiplies the texture by the view color and takes opacity from ALPHA.
-        // Screen fades rely on it: they draw DEFAULT.TGA, a purple checkerboard, in black.
-        const auto rgb = uint32_t(view->COLOR);
-        const Tempest::Color color(float((rgb>>16)&0xFF)/255.f,float((rgb>>8)&0xFF)/255.f,float(rgb&0xFF)/255.f,
-                                   std::clamp(float(view->ALPHA)/255.f,0.f,1.f));
-        p.setBrush(Tempest::Brush(*texture,color,Tempest::Painter::Alpha));
-        p.drawRect(x,y,w,h,0,0,texture->w(),texture->h());
-        if(std::getenv("OPENGOTHIC_BUFF_PROBE")!=nullptr && state->second.texture=="ITPO_SPEED2.TGA") {
-          static uint8_t loggedAlpha = 0;
-          if((view->ALPHA==255 && !(loggedAlpha&1)) || (view->ALPHA<128 && !(loggedAlpha&2))) {
-            loggedAlpha |= view->ALPHA==255 ? 1 : 2;
-            Log::i("[BUFF_UI] draw texture=",state->second.texture," alpha=",view->ALPHA,
-                   " rect=",x,",",y,",",w,",",h);
-            }
-          }
-        if(std::getenv("OPENGOTHIC_BOSS_UI_PROBE")!=nullptr)
-          Log::i("[BOSS_UI] draw texture=",state->second.texture," rect=",x,",",y,",",w,",",h);
-        }
+      drawView(view,state->second.texture);
       }
     ++it;
     }
@@ -3778,6 +4002,25 @@ void DirectMemory::setupNpcFunctions() {
   replace("FIXAIMANIMS", [](std::shared_ptr<zenkit::INpc>) {});
   replace("OCNPC_HASOVERLAY", [this](std::shared_ptr<zenkit::INpc> npc, std::string_view name) -> int {
     return bindings.live(npc) && static_cast<Npc*>(npc->user_ptr)->hasOverlay(name) ? 1 : 0;
+    });
+  // Scripts only compare these pointers with zero and pass them to MOB_STARTANIMATION.
+  replace("NPC_GETCURRENTMOB", [this](std::shared_ptr<zenkit::INpc> npc) -> int {
+    auto* mob = bindings.live(npc) ? static_cast<Npc*>(npc->user_ptr)->interactive() : nullptr;
+    return mob!=nullptr ? int(focusVob(*mob)) : 0;
+    });
+  replace("NPC_GETMOBBYVOBNAME", [this](std::string_view name) -> int {
+    auto* mob = findMob([&](const Interactive& i){ return i.tag()==name; });
+    return mob!=nullptr ? int(focusVob(*mob)) : 0;
+    });
+  replace("MOB_STARTANIMATION", [this](int ptr, std::string_view name) -> int {
+    if(ptr==0)
+      return 0;
+    auto* mob = findMob([&](const Interactive& i){ return i.lockAddress==ptr32_t(ptr); });
+    if(mob==nullptr || !mob->playAnim(name)) {
+      Log::e("MOB_STARTANIMATION: unable to play ",name);
+      return 0;
+      }
+    return 1;
     });
   replace("HLP_IS_OCITEM", [this](int ptr) -> int {
     return std::dynamic_pointer_cast<zenkit::IItem>(mem_ptrtoinst(ptr32_t(ptr)))!=nullptr ? 1 : 0;

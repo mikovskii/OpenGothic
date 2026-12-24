@@ -16,6 +16,8 @@ namespace Archolos {
     DoDie              = 0x736898, // DropAllInHand in oCNpc::DoDie, npc in ESI
     ShootArrow         = 0x7446b0, // oCNpc::DoShootArrow, npc in ECX
     TakeVob            = 0x75355c, // oCNpc::EV_TakeVob, npc in EBX, item in the focus
+    DialogUpdate       = 0x660bb0, // oCInformationManager::Update, reads the manager from memory
+    DialogStart        = 0x68ef70, // zCViewDialogChoice::StartSelection
     CameraTrigger      = 0x4c3270, // zCCSCamera::OnTrigger, EAX identifies the trigger to the matching untrigger
     CameraUntrigger    = 0x4c3ac0, // zCCSCamera::OnUntrigger, same EAX
     OnDamage           = 0x6660e0, // oCNpc::OnDamage, victim in ECX, oSDamageDescriptor on stack
@@ -46,6 +48,13 @@ namespace Archolos {
     {"OCNPC__DODIE_HOOK",                DoDie},
     {"DOSHOOTARROW_HOOK",                ShootArrow},
     {"OCNPC__EV_TAKEVOB_HOOK",           TakeVob},
+    {"OCINFORMATIONMANAGER__UPDATE_HOOK",        DialogUpdate},
+    {"TICKTACTOE_INFOMANAGER_UPDATE_HOOK",       DialogUpdate},
+    {"FIGARO_INFOMANAGER_UPDATE_HOOK",           DialogUpdate},
+    {"HOUSECRAFT_INFOMANAGER_UPDATE_HOOK",       DialogUpdate},
+    {"VOLFZACKEWARRIOR_INFOMANAGER_UPDATE_HOOK", DialogUpdate},
+    {"CRAFTINGVIEW_UPDATE",                      DialogUpdate},
+    {"CRAFTINGVIEW_RESET",                       DialogStart},
     {"ZCCSCAMERA__ONTRIGGER_HOOK",   CameraTrigger},
     {"ZCCSCAMERA__ONUNTRIGGER_HOOK", CameraUntrigger},
     {"ONDAMAGE_HOOK",               OnDamage},
@@ -89,6 +98,8 @@ namespace Archolos {
     // Spells for mobs already focus locked chests and doors only.
     "SPELL_PICKLOCK_FOCUS",
     "SPELL_PICKLOCK_PRIO",
+    // DirectMemory::eventDialogKey types the answer: the script table knows only Latin letters.
+    "ZCVIEWDIALOGCHOICE__HANDLEEVENT_HOOK",
     // The health bar reads ALWAYSSHOWHPBAR.
     "PLAYERSTATUSCONDITION_HOOK",
     "PLAYERSTATUSCONDITIONEND_HOOK",

@@ -40,6 +40,7 @@ class Interactive : public Vob {
     void                onKeyInput(KeyCodec::Action act);
 
     std::string_view    tag() const;
+    bool                playAnim(std::string_view name);
     std::string_view    focusName() const;
     bool                checkMobName(std::string_view dest) const;
     std::string_view    ownerName() const;

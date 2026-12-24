@@ -10,9 +10,12 @@ class Interactive;
 #include <set>
 #include <random>
 
+#include <Tempest/Event>
 #include <Tempest/Matrix4x4>
 #include <Tempest/Painter>
 
+#include "dialogchoice.h"
+#include "scriptitem.h"
 #include "game/definitions/svmdefinitions.h"
 #include "game/definitions/spelldefinitions.h"
 #include "game/aiouputpipe.h"
@@ -51,13 +54,7 @@ class GameScript final {
     GameScript(GameSession &owner);
     ~GameScript();
 
-    struct DlgChoice final {
-      std::string      title;
-      int32_t          sort     = 0;
-      uint32_t         scriptFn = 0;
-      bool             isTrade  = false;
-      zenkit::IInfo*   handle   = nullptr;
-      };
+    using DlgChoice = DialogChoice;
 
     struct PerDist {
       PerDist();
@@ -99,6 +96,7 @@ class GameScript final {
     bool         isSpriteMapOpen();
     bool         closeSpriteMap();
     void         drawSpriteMap(Tempest::Painter& p);
+    auto         renderedItems() const -> const std::vector<ScriptItem>&;
     void         setNpcFocus(Npc& npc, Npc* focus);
     void         invalidateNpcFocus(Npc& npc);
     void         probeNpcFocus(Npc& npc, bool restored);
@@ -181,6 +179,12 @@ class GameScript final {
     bool isCutsceneLock();
     bool isStatusVisible();
     bool isHealthBarForced();
+    void onDialogChoicesOpen(Npc& player, Npc& npc, const std::vector<DlgChoice>& choice);
+    // Runs previews of the selected line. Returns true if a script changed the shown text.
+    bool onDialogChoicesTick(std::vector<DlgChoice>& choice, size_t selected, bool visible);
+    void onDialogChoicesClose();
+    // Text entry in a dialogue line. Returns true if the key was used.
+    bool onDialogChoicesKey(Tempest::Event::KeyType key, uint32_t code);
     void onCutsceneCamera(uint32_t cameraId, bool start);
     int  invokeMana (Npc& npc, Npc* target, int mana);
     int  invokeManaRelease (Npc& npc, Npc* target, int mana);

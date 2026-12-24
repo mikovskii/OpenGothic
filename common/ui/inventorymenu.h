@@ -6,6 +6,7 @@
 
 #include "graphics/inventoryrenderer.h"
 #include "game/inventory.h"
+#include "game/scriptitem.h"
 
 class Npc;
 class Item;
@@ -51,6 +52,8 @@ class InventoryMenu : public Tempest::Widget {
 
     void  tick(uint64_t dt);
     void  draw(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
+    void  setScriptItems(const std::vector<ScriptItem>& items);
+    bool  hasScriptItems() const { return scriptItems; }
     void  paintNumOverlay(Tempest::PaintEvent& e);
 
     void  keyDownEvent  (Tempest::KeyEvent&   e) override;
@@ -95,6 +98,7 @@ class InventoryMenu : public Tempest::Widget {
     size_t                    takeCount  =0;
     LootMode                  lootMode   =LootMode::Normal;
     InventoryRenderer         renderer;
+    bool                      scriptItems = false; // the renderer holds items drawn by a script
 
     size_t                    columsCount = 5;
     int32_t                   scrollDelta = 0;

@@ -52,6 +52,8 @@ class DialogMenu : public Tempest::Widget {
     void onSelect();
     void setupSettings();
     bool isChoiceMenuActive() const;
+    void setChoices(std::vector<GameScript::DlgChoice> list);
+    bool useTextKey(Tempest::Event::KeyType key, uint32_t code = 0);
 
   private:
     const Tempest::Texture2d* tex    =nullptr;
