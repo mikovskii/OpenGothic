@@ -167,6 +167,9 @@ class DirectMemory {
     uint32_t    versionHint     = 504628679; // G2
     uint32_t    zerrEnabled     = 1;
     uint8_t     spellCollision[6] = {0x8b,0xb5,0xb0,0x04,0x00,0x00}; // mov esi, [ebp+4B0h]
+    uint8_t     ambientVobs[6]  = {0x89,0x0d,0xc4,0x8a,0x8a,0x00}; // mov [8A8AC4h], ecx
+    uint8_t     highLight[6]    = {0xd9,0x05,0x38,0x59,0x8a,0x00}; // fld [8A5938h]
+    uint8_t     comboCheck[4]   = {0x3b,0xc2,0x7d,0x04};           // cmp eax, edx; jge +4
     //int32_t     invMaxItems     = 9;
     zCTimer     zTimer          = {};
     static constexpr char worldTimerTag[] = "oCWorldTimer";

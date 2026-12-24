@@ -16,6 +16,7 @@
 #include "physics/dynamicworld.h"
 #include "worldobjects.h"
 #include "worldsound.h"
+#include "rain.h"
 #include "waypoint.h"
 #include "waymatrix.h"
 
@@ -44,6 +45,9 @@ class World final {
 
     void                 load(Serialize& fin );
     void                 save(Serialize& fout);
+
+    bool                 isRaining() const;
+    void                 startRain(float passed, float duration);
 
     uint32_t             npcId(const Npc* ptr) const;
     Npc*                 npcById(uint32_t id);
@@ -246,6 +250,7 @@ class World final {
     std::unique_ptr<GlobalEffects>        globFx;
     WorldSound                            wsound;
     WorldObjects                          wobj;
+    Rain                                  rain;
     std::vector<NamedStatic>              named;
     size_t                                findStatic(uint32_t id) const;
     std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;

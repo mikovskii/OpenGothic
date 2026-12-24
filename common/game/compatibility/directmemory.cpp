@@ -1718,6 +1718,9 @@ void DirectMemory::setupEngineMemory() {
   const ptr32_t OCNPCFOCUS__FOCUSLIST_G2       = 11208440;
   const ptr32_t ZERR_ENABLED                   = 0x8b436c;
   const ptr32_t OCVISUALFX_COLLISION_TARGET    = 0x495b9a;
+  const ptr32_t ZTOGGLE_AMBIENTVOBS            = 0x50a047;
+  const ptr32_t ZHIGHLIGHTSCALE_CACHE          = 0x5d5026;
+  const ptr32_t OCNPC__EV_ATTACKFORWARD_COMBO  = 0x74ff77;
 
   mem32.pin(&versionHint,   GothicFirstInstructionAddress,  4, "MEMINT_ReportVersionCheck");
   mem32.pin(&oGame_Pointer, MEMINT_oGame_Pointer_Address,   4, "oGame*");
@@ -1725,6 +1728,13 @@ void DirectMemory::setupEngineMemory() {
   // C_CanNpcCollideWithSpell check the npc that was hit instead of the target of the spell, as Npc::takeDamage does.
   mem32.pin(&zerrEnabled,   ZERR_ENABLED,                   sizeof(zerrEnabled),    "zerrEnabled");
   mem32.pin(&spellCollision,OCVISUALFX_COLLISION_TARGET,    sizeof(spellCollision), "oCVisualFX collision target");
+  // Also written only. The console command "ztoggle ambientvobs" stores the right variable and zHighLightScale is read
+  // again after a change: both are settings of the original renderer, without effect here.
+  mem32.pin(&ambientVobs,   ZTOGGLE_AMBIENTVOBS,            sizeof(ambientVobs),    "ztoggle ambientvobs");
+  mem32.pin(&highLight,     ZHIGHLIGHTSCALE_CACHE,          sizeof(highLight),      "zHighLightScale cache");
+  // The original game compares the number of npc's combo hits the wrong way round. FightAlgo queues every hit of
+  // a combo as its own instruction, so there is nothing to fix.
+  mem32.pin(&comboCheck,    OCNPC__EV_ATTACKFORWARD_COMBO,  sizeof(comboCheck),     "oCNpc::EV_AttackForward combo check");
   mem32.pin(&gameman_Ptr,   MEMINT_gameMan_Pointer_Address, 4, "GameMan*");
   mem32.pin(&zTimer,        MEMINT_zTimer_Address,          sizeof(zTimer), "zTimer");
   mem32.pin(&zFactory_Ptr,  ZFACTORY,                       4, "zFactory*");
@@ -4527,6 +4537,10 @@ Npc& DirectMemory::dialogSpeaker(Npc& npc) {
   }
 
 void DirectMemory::setupWorldFunctions() {
+  if(vm.find_symbol_by_name("STARTRAINNOW")!=nullptr)
+    vm.override_function("STARTRAINNOW", [this](int passed, int hours) {
+      gameScript.world().startRain(float(passed),float(hours)*Rain::Hour);
+      });
   if(vm.find_symbol_by_name("MEM_INSERTVOB") && vm.find_symbol_by_name("OCNPC_PUTINSLOT") &&
      ScriptVob::supported(vm)) {
     auto insert = [this](std::string_view visual,std::string_view waypoint) -> int32_t {

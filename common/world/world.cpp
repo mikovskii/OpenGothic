@@ -262,6 +262,8 @@ void World::load(Serialize &fin) {
         v.anim = anim;
       }
     }
+  if(fin.setEntry("worlds/",wname,"/rain"))
+    rain.load(fin);
   wobj.load(fin);
   npcPlayer = wobj.findHero();
   }
@@ -291,7 +293,17 @@ void World::save(Serialize &fout) {
       if(!v.anim.empty())
         fout.write(v.id,v.anim);
     }
+  fout.setEntry("worlds/",wname,"/rain");
+  rain.save(fout);
   wobj.save(fout);
+  }
+
+bool World::isRaining() const {
+  return rain.isRaining(Rain::skyTime(game.time()));
+  }
+
+void World::startRain(float passed, float duration) {
+  rain.start(Rain::skyTime(game.time()),passed,duration);
   }
 
 uint32_t World::npcId(const Npc *ptr) const {
@@ -485,6 +497,7 @@ void World::tick(uint64_t dt) {
   static bool doTicks=true;
   if(!doTicks)
     return;
+  rain.tick(Rain::skyTime(game.time()),[this]() { return float(script().rand(0x8000))/float(0x7fff); });
   wobj.tick(dt,dt);
   wdynamic->tick(dt);
   if(auto pl = player())

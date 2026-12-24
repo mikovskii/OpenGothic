@@ -36,6 +36,7 @@ class Marvin {
       C_ToggleTime,
       C_TimeMultiplyer,
       C_TimeRealtime,
+      C_StartRain,
       // npc
       C_CheatFull,
       C_CheatGod,

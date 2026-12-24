@@ -1,0 +1,48 @@
+#undef NDEBUG
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+
+#include "world/rain.h"
+
+static bool near(float a, float b) { return std::abs(a-b)<0.0001f; }
+
+int main() {
+  assert(near(Rain::skyTime(gtime(3,12,0)),0.f));
+  assert(near(Rain::skyTime(gtime(3,18,0)),0.25f));
+  assert(near(Rain::skyTime(gtime(3,0,0)), 0.5f));
+  assert(near(Rain::skyTime(gtime(3,6,0)), 0.75f));
+
+  // a new world: rain from 16:30 till 18:00
+  Rain r;
+  assert(!r.isRaining(Rain::skyTime(gtime(0,16,0))));
+  assert( r.isRaining(Rain::skyTime(gtime(0,17,0))));
+  assert(!r.isRaining(Rain::skyTime(gtime(0,18,5))));
+
+  // planned only when the time passes noon
+  int  calls = 0;
+  auto half  = [&](){ ++calls; return 0.5f; };
+  r.tick(0.3f,  half);
+  r.tick(0.999f,half);
+  assert(calls==0);
+  r.tick(0.001f,half);
+  r.tick(0.002f,half);
+  assert(calls==2);
+  assert(!r.isRaining(0.49f) && r.isRaining(0.53f) && !r.isRaining(0.58f));
+  assert(near(r.weight(0.5f+0.072f*0.1f),0.5f) && near(r.weight(0.536f),1.f));
+
+  // the longest and latest rain ends at noon
+  r.tick(0.999f,half);
+  r.tick(0.f,[](){ return 1.f; });
+  assert(near(r.weight(0.979f),1.f) && near(r.weight(1.f),0.f));
+
+  // StartRainNow of the mod
+  r.start(0.4f,0.f,9*Rain::Hour);
+  assert(!r.isRaining(0.4f) && r.isRaining(0.5f) && !r.isRaining(0.79f));
+  r.start(0.4f,0.5f,0.1f);
+  assert(near(r.weight(0.4f),1.f) && near(r.weight(0.35f),0.f));
+  r.start(0.4f,0.f,0.f);
+  assert(!r.isRaining(0.4f) && !r.isRaining(0.41f));
+  std::puts("rain ok");
+  return 0;
+  }

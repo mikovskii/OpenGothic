@@ -119,7 +119,7 @@ Marvin::Marvin() {
     {"toggle wayboxes",            C_Invalid},
     {"toggle waynet",              C_Invalid},
     {"version",                    C_Invalid},
-    {"zstartrain",                 C_Invalid},
+    {"zstartrain",                 C_StartRain},
     {"zstartsnow",                 C_Invalid},
     {"ztimer multiplyer %f",       C_TimeMultiplyer},
     {"ztimer realtime",            C_TimeRealtime},
@@ -387,6 +387,13 @@ bool Marvin::exec(std::string_view v) {
         return true;
         }
       return false;
+      }
+    case C_StartRain: {
+      World* world = Gothic::inst().world();
+      if(world==nullptr)
+        return false;
+      world->startRain(0.f,0.1f);
+      return true;
       }
     case C_TimeRealtime:{
       if(auto g = Gothic::inst().gameSession()) {
