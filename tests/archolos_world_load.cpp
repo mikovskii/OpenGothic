@@ -1,3 +1,4 @@
+#include "world/waypoint.h"
 #include <zenkit/addon/daedalus.hh>
 #include <zenkit/Vfs.hh>
 #include <zenkit/World.hh>

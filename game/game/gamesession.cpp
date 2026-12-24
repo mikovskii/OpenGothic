@@ -385,9 +385,10 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   HeroStorage hdata;
   if(auto hero = wrld->player())
     hdata.save(*hero);
-  clearWorld();
-
+  // Detach the compatibility adapter while its native world still exists.
+  auto previous = clearWorld();
   vm->resetVarPointers();
+  previous.reset();
 
   const WorldStateStorage& wss = findStorage(w);
   // Update world name for non-empty wss in case we have a mixed-case world name - otherwise wss is empty for already visited world

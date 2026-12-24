@@ -54,41 +54,41 @@ static float intBitsToFloat(int32_t i) {
   }
 
 void DirectMemory::memory_instance::set_int(const zenkit::DaedalusSymbol& sym, uint16_t index, int32_t value) {
-  if(sym.name()=="ZCARRAY.NUMINARRAY" && value>1024)
-    Log::d("");
-  ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sizeof(int32_t));
-  owner.mem32.writeInt(addr, value);
-  if(owner.staticBase && address>=owner.staticBase && address-owner.staticBase<owner.staticBytes &&
-     (address-owner.staticBase)%NamedVobs::stride==0 && sym.name()=="ZCVOB.BITFIELD" && index==0) {
-    const auto i = (address-owner.staticBase)/NamedVobs::stride;
-    owner.gameScript.world().setStaticFlags(i,uint32_t(value));
+  if(owner.bindings.stale(worldRef))
+    return;
+  if(index==0 && sym.name()=="ZCVOB.BITFIELD" && owner.bindings.isStatic(address)) {
+    if(!owner.bindings.setStaticFlags(worldRef,uint32_t(value)))
+      Log::e("[VobList] invalid static binding ptr=",address);
+    return;
     }
+  const auto addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sizeof(int32_t));
+  owner.mem32.writeInt(addr,value);
   }
 
 int32_t DirectMemory::memory_instance::get_int(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
+  if(owner.bindings.stale(worldRef))
+    return 0;
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index * sizeof(int32_t));
   if(index==0 && sym.name()=="OCINFORMATIONMANAGER.NPC") {
     auto base = owner.vm.find_symbol_by_name("MEMINT_OCINFORMATIONMANAGER_ADDRESS");
     if(base && address==ptr32_t(base->get_int())) {
-      auto& gothic = Gothic::inst();
-      auto world = gothic.world();
-      if(!world || &world->script()!=&owner.gameScript || !gothic.dialogPartnerFn)
-        return 0;
-      auto npc = gothic.dialogPartnerFn();
-      if(!npc || world->npcById(world->npcId(npc))!=npc)
-        return 0;
-      return int32_t(owner.npcVob(*npc));
+      auto actor = owner.bindings.partner();
+      return actor ? int32_t(owner.npcVob(actor)) : 0;
       }
     }
   return owner.mem32.readInt(addr);
   }
 
 void DirectMemory::memory_instance::set_float(const zenkit::DaedalusSymbol& sym, uint16_t index, float value) {
+  if(owner.bindings.stale(worldRef))
+    return;
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sizeof(int32_t));
   owner.mem32.writeInt(addr, *reinterpret_cast<const int32_t*>(&value));
   }
 
 float DirectMemory::memory_instance::get_float(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
+  if(owner.bindings.stale(worldRef))
+    return 0.f;
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index * sizeof(int32_t));
   int32_t v = owner.mem32.readInt(addr);
 
@@ -98,12 +98,17 @@ float DirectMemory::memory_instance::get_float(const zenkit::DaedalusSymbol& sym
   }
 
 void DirectMemory::memory_instance::set_string(const zenkit::DaedalusSymbol& sym, uint16_t index, std::string_view value) {
+  if(owner.bindings.stale(worldRef))
+    return;
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sizeof(zString));
   if(auto* s = owner.mem32.deref<zString>(addr))
     owner.memAssignString(*s, value);
   }
 
 const std::string& DirectMemory::memory_instance::get_string(const zenkit::DaedalusSymbol& sym, uint16_t index) const {
+  static const std::string empty;
+  if(owner.bindings.stale(worldRef))
+    return empty;
   ptr32_t addr = address + ptr32_t(sym.offset_as_member()) + ptr32_t(index*sizeof(zString));
 
   if(auto zs = owner.mem32.deref<const zString>(addr)) {
@@ -114,7 +119,6 @@ const std::string& DirectMemory::memory_instance::get_string(const zenkit::Daeda
 
   Log::d("TODO: memory_instance::get_string ", sym.name());
   (void)addr;
-  static std::string empty;
   return empty;
   }
 
@@ -222,22 +226,13 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     // function patches asm code of zCView::PrintTimed* to fix text coloring - we can ignore it
     });
 
-  // override for now: need to expose way-net system and provide dma-access for npc
-  safeOverrideFunction("TELEPORTNPCTOWP", [this](int npcId, std::string_view wpName){
-    auto wp = gameScript.world().findPoint(wpName,false);
-    if(wp==nullptr) {
-      Log::d("TeleportNpcToWP: invalid waypoint: ", wpName);
-      return;
-      }
-    auto npcRef = this->vm.find_symbol_by_index(uint32_t(npcId))->get_instance();
-    if(npcRef==nullptr || npcRef->user_ptr==nullptr)
-      return;
-    auto& npc = *reinterpret_cast<Npc*>(npcRef->user_ptr);
-    npc.clearGoTo();
-    npc.setPosition (wp->position());
-    npc.setDirection(wp->direction());
+  safeOverrideFunction("TELEPORTNPCTOWP", [this](int npcId, std::string_view wpName) {
+    auto sym = this->vm.find_symbol_by_index(uint32_t(npcId));
+    if(!sym || sym->type()!=zenkit::DaedalusDataType::INSTANCE ||
+       !bindings.teleport(std::dynamic_pointer_cast<zenkit::INpc>(sym->get_instance()),wpName))
+      Log::e("TeleportNpcToWP: invalid NPC or waypoint: ",npcId," ",wpName);
     });
-  //
+
   if(vm.find_symbol_by_name("NPC_CHANGEFACE.HEADTEX")) {
     safeOverrideFunction("NPC_CHANGEFACE", [](std::shared_ptr<zenkit::INpc> instance, int texture) {
       if(!instance || !instance->user_ptr) {
@@ -340,10 +335,13 @@ void DirectMemory::setNpcFocus(Npc& npc, Npc* focus) {
   }
 
 DirectMemory::ptr32_t DirectMemory::npcVob(Npc& npc) {
+  return npcVob(npc.handlePtr());
+  }
+
+DirectMemory::ptr32_t DirectMemory::npcVob(const std::shared_ptr<zenkit::INpc>& instance) {
   auto* vtable = vm.find_symbol_by_name("OCNPC_VTBL");
   if(vtable==nullptr)
     return 0;
-  auto instance = npc.handlePtr();
   // Existing bindings are invalidated by native world removal. Only a newly
   // encountered target needs the linear world-membership check.
   if(focusNpcAddress.find(instance)==focusNpcAddress.end() && !isLiveNpc(instance))
@@ -384,10 +382,7 @@ void DirectMemory::invalidateNpcFocus(Npc& npc) {
   }
 
 bool DirectMemory::isLiveNpc(const std::shared_ptr<zenkit::INpc>& npc) const {
-  auto& world = gameScript.world();
-  const auto id = world.npcId(static_cast<Npc*>(npc->user_ptr));
-  auto* live = world.npcById(id);
-  return live!=nullptr && live->handlePtr()==npc;
+  return bindings.live(npc);
   }
 
 void DirectMemory::pruneFocusNpcs() {
@@ -404,64 +399,38 @@ void DirectMemory::pruneFocusNpcs() {
   }
 
 void DirectMemory::bindWayNet() {
+  if(!bindings.connected())
+    bindings.connect(makeOpenGothicAdapter(gameScript.world()),memGame._ZCSESSION_WORLD);
   auto bits = vm.find_symbol_by_name("ZCVOB.BITFIELD");
   if(bits && bits->offset_as_member()==NamedVobs::bitfield && vm.find_symbol_by_name("MEM_SEARCHALLVOBSBYNAME"))
-    staticBase = NamedVobs::bind(mem32,memGame._ZCSESSION_WORLD,gameScript.world().namedStatics(),staticBytes);
+    bindings.bindStatics();
   if(!vm.find_symbol_by_name("ZCWAYNET.WPLIST_NEXT"))
     return;
   if(!WayNet32::supported(vm)) {
     Log::e("[WayNet] unsupported script layout");
     return;
     }
-  auto world = mem32.deref<oWorld>(memGame._ZCSESSION_WORLD);
-  if(!world)
-    throw std::runtime_error("Missing virtual oWorld");
-  const auto& points = gameScript.world().wayPoints();
-  wayNetAddress = WayNet32::bind(mem32,memGame._ZCSESSION_WORLD,world->WAYNET,points);
-  wayNetBytes = WayNet32::bytes(points);
-  world->WAYNET = wayNetAddress;
+  const auto address = bindings.bindWayNet();
   if(auto sym = vm.find_symbol_by_name("MEM_WAYNET"); sym && sym->type()==zenkit::DaedalusDataType::INSTANCE)
-    sym->set_instance(mem_ptrtoinst(wayNetAddress));
-  Log::i("[WayNet] points=",points.size()," first=",points.empty() ? "<empty>" : points.front().name);
+    sym->set_instance(mem_ptrtoinst(address));
   }
 
 bool DirectMemory::itemPosition(std::string_view name, Tempest::Vec3& pos) {
-  if(!wayNetAddress)
-    return false;
-  const auto& points = gameScript.world().wayPoints();
-  if(points.empty() || points.front().name!=name || !mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag))
-    return false;
-  pos = WayNet32::firstPosition(mem32,wayNetAddress,points.size());
-  return pos!=points.front().pos;
+  return bindings.itemPosition(name,pos);
   }
 
 void DirectMemory::resetWorldReferences() {
-  const auto world = memGame._ZCSESSION_WORLD;
-  auto root = mem32.deref<oWorld>(world);
-  while(root && root->GLOBALVOBTREE_FIRSTCHILD!=0) {
-    auto node = ptr32_t(root->GLOBALVOBTREE_FIRSTCHILD);
-    if(!ScriptVob::erase(mem32,world,node-uint32_t(offsetof(ScriptVob::Object,node))))
-      break; // Other owners may also expose nodes in the virtual tree.
+  triaSelf.reset();
+  triaSpeaker.reset();
+  for(uint32_t i=0;i<vm.symbols().size();++i) {
+    auto& sym = *vm.find_symbol_by_index(i);
+    if(sym.is_member() || sym.type()!=zenkit::DaedalusDataType::INSTANCE)
+      continue;
+    auto ref = dynamic_cast<memory_instance*>(sym.get_instance().get());
+    if(ref && bindings.owns(ref->address))
+      sym.set_instance(nullptr);
     }
-  if(staticBase || wayNetAddress) {
-    for(uint32_t i=0;i<vm.symbols().size();++i) {
-      auto& sym = *vm.find_symbol_by_index(i);
-      if(sym.is_member() || sym.type()!=zenkit::DaedalusDataType::INSTANCE)
-        continue;
-      auto ref = dynamic_cast<memory_instance*>(sym.get_instance().get());
-      if(ref && ((ref->address>=wayNetAddress && ref->address-wayNetAddress<wayNetBytes) ||
-                 (ref->address>=staticBase && ref->address-staticBase<staticBytes)))
-        sym.set_instance(nullptr);
-      }
-    }
-  if(staticBase && mem32.isAllocation(staticBase,staticBytes,NamedVobs::tag))
-    mem32.free(staticBase);
-  if(wayNetAddress && mem32.isAllocation(wayNetAddress,wayNetBytes,WayNet32::tag)) {
-    root->WAYNET = 0;
-    mem32.free(wayNetAddress);
-    }
-  wayNetAddress = wayNetBytes = 0;
-  staticBase = staticBytes = 0;
+  bindings.disconnect();
   for(const auto& [ptr,npc]:focusNpc)
     mem32.writeInt(ptr,0);
   focusNpc.clear();
@@ -1028,6 +997,8 @@ void DirectMemory::load(Serialize& in) {
   // Older heaps pinned an uninitialized timer. LeGo 2.0 divides the next
   // frame-function delay by this factor, even while resuming a saved world.
   zTimer.restoreMotionFactor();
+  // Focus bindings below require the live NPC list before bindWayNet rebuilds the guest tables.
+  bindings.connect(makeOpenGothicAdapter(gameScript.world()),memGame._ZCSESSION_WORLD);
   focusNpc.clear();
   focusNpcAddress.clear();
   ASMINT_CallTargetPtr = mem32.pinAddress("ASMINT_CallTarget");
@@ -3437,7 +3408,7 @@ Npc& DirectMemory::dialogSpeaker(Npc& npc) {
   if(triaSelf.lock()!=npc.handlePtr())
     return npc;
   auto speaker = std::dynamic_pointer_cast<zenkit::INpc>(triaSpeaker.lock());
-  if(speaker==nullptr || speaker->user_ptr==nullptr)
+  if(!bindings.live(speaker))
     return npc;
   return *static_cast<Npc*>(speaker->user_ptr);
   }
@@ -3445,61 +3416,31 @@ Npc& DirectMemory::dialogSpeaker(Npc& npc) {
 void DirectMemory::setupWorldFunctions() {
   if(vm.find_symbol_by_name("MEM_INSERTVOB") && vm.find_symbol_by_name("OCNPC_PUTINSLOT") &&
      ScriptVob::supported(vm)) {
-    // The Windows helper borrows a player NPC to make Wld_InsertObject use
-    // the right world. The native session already owns that world.
     auto insert = [this](std::string_view visual,std::string_view waypoint) -> int32_t {
-      auto& world = gameScript.world();
-      auto wp = world.findPoint(waypoint,false);
-      if(!wp || visual.empty()) {
-        Log::e("[ScriptVob] invalid spawn visual=",visual," wp=",waypoint);
-        return 0;
-        }
-      auto view = world.addView(visual);
-      if(view.isEmpty()) {
-        Log::e("[ScriptVob] missing visual=",visual);
-        return 0;
-        }
-      auto pos = wp->position();
-      itemPosition(waypoint,pos);
-      Matrix4x4 mat;
-      mat.identity();
-      mat.translate(pos.x,pos.y,pos.z);
-      view.setObjMatrix(mat);
-      auto ptr = ScriptVob::insert(mem32,memGame._ZCSESSION_WORLD,pos.x,pos.y,pos.z);
-      world.addScriptView(ptr,std::move(view));
-      Log::i("[ScriptVob] inserted ptr=",ptr," visual=",visual," wp=",waypoint);
+      auto ptr = bindings.insert(visual,waypoint);
+      if(ptr)
+        Log::i("[ScriptVob] inserted ptr=",ptr," visual=",visual," wp=",waypoint);
       return int32_t(ptr);
       };
     auto release = [this](int32_t id) {
-      if(!ScriptVob::erase(mem32,memGame._ZCSESSION_WORLD,ptr32_t(id))) {
+      if(!bindings.erase(bindings.reference(ptr32_t(id)))) {
         Log::e("[ScriptVob] unsupported deletion ptr=",id);
         return;
         }
-      gameScript.world().removeScriptView(ptr32_t(id));
       Log::i("[ScriptVob] deleted ptr=",id);
       };
     auto attach = [this](std::shared_ptr<zenkit::INpc> actor,std::string_view slot,
                          int32_t id,int32_t slotId) -> int32_t {
-      auto& world = gameScript.world();
-      auto mesh = world.scriptView(ptr32_t(id));
-      if(!mesh || !actor || !isLiveNpc(actor) || !ScriptVob::lookup(mem32,memGame._ZCSESSION_WORLD,ptr32_t(id))) {
-        Log::e("[ScriptVob] unsupported slot source ptr=",id," slot=",slot);
+      if(!bindings.attach(bindings.reference(ptr32_t(id)),actor,slot,slotId)) {
+        Log::e("[ScriptVob] failed attachment ptr=",id," slot=",slot);
         return 0;
         }
-      auto npc = static_cast<Npc*>(actor->user_ptr);
-      if(!npc->putScriptSlot(std::move(*mesh),slot,slotId)) {
-        Log::e("[ScriptVob] failed attachment npc=",actor->symbol_index()," slot=",slot);
-        return 0;
-        }
-      world.removeScriptView(ptr32_t(id));
       Log::i("[ScriptVob] attached ptr=",id," npc=",actor->symbol_index()," slot=",slot);
       return id;
       };
     auto remove = [this](std::shared_ptr<zenkit::INpc> actor,std::string_view slot,
                          int32_t,int32_t slotId) -> int32_t {
-      if(!actor || !isLiveNpc(actor))
-        return 0;
-      return static_cast<Npc*>(actor->user_ptr)->removeScriptSlot(slot,slotId) ? 1 : 0;
+      return bindings.remove(actor,slot,slotId) ? 1 : 0;
       };
     ScriptVob::bind(vm,insert,release,attach,remove);
     }
@@ -3569,8 +3510,7 @@ void DirectMemory::setupWorldFunctions() {
 
   const ptr32_t OCWORLD__SEARCHVOBLISTBYNAME_G2 = 7866048;
   cpu.register_thiscall(OCWORLD__SEARCHVOBLISTBYNAME_G2, [this](ptr32_t pWorld, std::string vob, ptr32_t pOutArr) {
-    const auto n = pWorld==memGame._ZCSESSION_WORLD ?
-      NamedVobs::search(mem32,gameScript.world().namedStatics(),staticBase,vob,pOutArr) : -1;
+    const auto n = bindings.search(pWorld,vob,pOutArr);
     if(n<0)
       Log::e("[VobList] invalid world or result array name=",vob);
     else if(n==0)

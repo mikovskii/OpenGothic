@@ -30,3 +30,4 @@ archolos_test(world_load archolos_shared "${data}/KM_Worlds.mod" "${scripts}" "$
     ARCHOLOS_MAINLAND.ZEN ARCHOLOS_ISLAND.ZEN ARCHOLOS_SEWERS.ZEN ARCHOLOS_SILVERMINE.ZEN
     ARCHOLOS_ULRYK.ZEN ARCHOLOS_VOLFZACKE.ZEN ARCHOLOS_ENDGAME.ZEN)
 target_link_libraries(archolos_media PRIVATE Tempest)
+archolos_test(adapter archolos_shared)

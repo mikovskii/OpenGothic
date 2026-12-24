@@ -79,6 +79,7 @@ file(GLOB_RECURSE OPENGOTHIC_SOURCES
 
 if(APPLE AND NOT IOS)
   set(ARCHOLOS_SHARED_SOURCES
+      game/game/compatibility/adapter/worldbindings.cpp
       game/game/compatibility/cpu32.cpp
       game/game/compatibility/mem32.cpp
       game/game/questlog.cpp

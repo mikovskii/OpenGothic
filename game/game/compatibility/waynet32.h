@@ -1,11 +1,10 @@
 #pragma once
 
 #include "mem32.h"
-#include "world/waypoint.h"
+#include <Tempest/Vec>
 #include <zenkit/DaedalusScript.hh>
 #include <cstddef>
 #include <cstring>
-#include <span>
 #include <stdexcept>
 
 namespace Compatibility::WayNet32 {
@@ -38,7 +37,7 @@ inline bool supported(zenkit::DaedalusScript& script) {
          matches("ZCWAYPOINT.NAME",offsetof(Point,name));
   }
 
-inline uint32_t bytes(std::span<const WayPoint> points) {
+inline uint32_t bytes(const auto& points) {
   uint64_t size = sizeof(Net);
   for(auto& wp:points)
     size += sizeof(Node)+sizeof(Point)+wp.name.size()+1;
@@ -53,7 +52,7 @@ inline Tempest::Vec3 firstPosition(Mem32& mem, uint32_t base, size_t count) {
   return {wp->pos[0],wp->pos[1],wp->pos[2]};
   }
 
-inline uint32_t bind(Mem32& mem, uint32_t world, uint32_t previous, std::span<const WayPoint> points) {
+inline uint32_t bind(Mem32& mem, uint32_t world, uint32_t previous, const auto& points) {
   const auto size = bytes(points);
   // Reuse the saved allocation so existing script references remain valid.
   const auto base = mem.isAllocation(previous,size,tag) ? previous : mem.alloc(size,tag);

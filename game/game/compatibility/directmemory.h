@@ -7,6 +7,7 @@
 
 #include "game/gamescript.h"
 
+#include "adapter/worldbindings.h"
 #include "cpu32.h"
 #include "scriptoptions.h"
 #include "mem32.h"
@@ -63,7 +64,7 @@ class DirectMemory {
     using zString      = Compatibility::zString;
 
     struct memory_instance : public zenkit::DaedalusTransientInstance {
-      explicit memory_instance(DirectMemory &owner, ptr32_t address) : owner(owner), address(address) {}
+      explicit memory_instance(DirectMemory &owner, ptr32_t address) : owner(owner), address(address), worldRef(owner.bindings.reference(address)) {}
 
       void set_int(zenkit::DaedalusSymbol const& sym, uint16_t index, std::int32_t value) override;
       std::int32_t get_int(zenkit::DaedalusSymbol const& sym, uint16_t index) const override;
@@ -75,7 +76,8 @@ class DirectMemory {
       const std::string& get_string(zenkit::DaedalusSymbol const& sym, uint16_t index) const override;
 
       DirectMemory& owner;
-      ptr32_t       address = 0;
+      const ptr32_t address;
+      const Compatibility::WorldBindings::Reference worldRef;
       };
 
     struct ScriptVar {
@@ -86,9 +88,7 @@ class DirectMemory {
     GameScript&         gameScript;
     zenkit::DaedalusVm& vm;
     Mem32               mem32;
-    uint32_t            staticBase = 0, staticBytes = 0;
-    uint32_t            wayNetAddress = 0;
-    uint32_t            wayNetBytes = 0;
+    Compatibility::WorldBindings bindings{mem32};
     Cpu32               cpu;
     uint64_t            scriptFingerprint = 0;
     uint64_t            frameDt = 0;
@@ -127,6 +127,7 @@ class DirectMemory {
     void        bindReference(zenkit::DaedalusSymbol* ref, std::shared_ptr<zenkit::DaedalusInstance> context, Mem32::Type type);
     bool        isLiveNpc(const std::shared_ptr<zenkit::INpc>& npc) const;
     auto        npcVob(Npc& npc) -> ptr32_t;
+    auto        npcVob(const std::shared_ptr<zenkit::INpc>& instance) -> ptr32_t;
     void        logBuffProbeState(const char* phase);
     void        pruneFocusNpcs();
     auto        focusVob(Interactive& focus) -> ptr32_t;
