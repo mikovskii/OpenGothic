@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 //#include "mem32.h"
 
@@ -307,6 +308,35 @@ struct oWorld {
 
 struct GameMgr {
   };
+
+struct oSDamageDescriptor {
+  int32_t DWFIELDSVALID;
+  ptr32_t PVOBATTACKER;
+  ptr32_t PNPCATTACKER;
+  ptr32_t PVOBHIT;
+  ptr32_t PFXHIT;
+  ptr32_t PITEMWEAPON;
+  int32_t NSPELLID;
+  int32_t NSPELLCAT;
+  int32_t NSPELLLEVEL;
+  int32_t ENUMODEDAMAGE;
+  int32_t ENUMODEWEAPON;
+  int32_t ARYDAMAGE[8];
+  float   FDAMAGETOTAL;
+  float   FDAMAGEMULTIPLIER;
+  float   VECLOCATIONHIT[3];
+  float   VECDIRECTIONFLY[3];
+  zString STRVISUALFX;
+  float   FTIMEDURATION;
+  float   FTIMEINTERVAL;
+  float   FDAMAGEPERINTERVAL;
+  int32_t BDAMAGEDONTKILL;
+  int32_t FLAGS; // engine data, not declared in scripts
+  int32_t INTERNAL[16];
+  };
+static_assert(sizeof(oSDamageDescriptor)==0xd4);
+static_assert(offsetof(oSDamageDescriptor,NSPELLID)==0x18 && offsetof(oSDamageDescriptor,ARYDAMAGE)==0x2c);
+static_assert(offsetof(oSDamageDescriptor,STRVISUALFX)==0x6c && offsetof(oSDamageDescriptor,FLAGS)==0x90);
 
 struct zError {
   int32_t _VTBL;

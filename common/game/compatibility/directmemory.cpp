@@ -280,6 +280,8 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     vm.register_member("OCNPC.FOCUS_VOB",&zenkit::INpc::focus_vob);
   if(vm.find_symbol_by_name("OCITEM.MAGIC"))
     vm.register_member("OCITEM.MAGIC",&zenkit::IItem::magic);
+  if(vm.find_symbol_by_name("OCNPC.PROTECTION"))
+    vm.register_member("OCNPC.PROTECTION",&zenkit::INpc::protection);
   }
 
 bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
@@ -2352,9 +2354,7 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
       return zenkit::DaedalusNakedCall();
       }
     else if(inst!=nullptr) {
-      // HACK: ScriptVar doesn't really have any backing of data
-      const ptr32_t ptr = scriptVariables + inst->symbol_index()*ptr32_t(sizeof(ScriptVar));
-      vm.push_int(int32_t(ptr));
+      vm.push_int(int32_t(instanceAddress(sym->get_instance())));
       return zenkit::DaedalusNakedCall();
       }
     }
@@ -2403,9 +2403,18 @@ int DirectMemory::mem_insttoptr(int index) {
     }
 
   // Log::d("MEM_InstToPtr: not a memory instance");
+  return int32_t(instanceAddress(inst));
+  }
+
+DirectMemory::ptr32_t DirectMemory::instanceAddress(const std::shared_ptr<zenkit::DaedalusInstance>& inst) {
+  if(inst==nullptr)
+    return 0;
+  // Many npcs share one instance symbol: only their own address identifies them.
+  if(auto npc = std::dynamic_pointer_cast<zenkit::INpc>(inst))
+    if(auto ptr = npcVob(npc))
+      return ptr;
   // HACK: ScriptVar doesn't really have any backing of data
-  const ptr32_t ptr = scriptVariables + inst->symbol_index()*ptr32_t(sizeof(ScriptVar));
-  return int32_t(ptr);
+  return scriptVariables + inst->symbol_index()*ptr32_t(sizeof(ScriptVar));
   }
 
 int DirectMemory::mem_readint(int address) {
@@ -2979,6 +2988,51 @@ void DirectMemory::eventFallDamage(Npc& npc) {
   hooks.call(vm,Archolos::CreateFallDamage,regs);
   }
 
+void DirectMemory::eventDamage(Npc& victim, DamageEvent& hit, bool applied) {
+  enum : uint32_t { EffectName = 288, OnceFlag = 0x1 };
+
+  const auto address = mem32.alloc(sizeof(oSDamageDescriptor),"oSDamageDescriptor");
+  const auto stack   = mem32.alloc(8,"hooked call stack"); // return address, descriptor
+  ptr32_t    effect  = 0;
+  if(!hit.effect.empty()) {
+    effect = mem32.alloc(EffectName+sizeof(zString),"damage effect");
+    memAssignString(*mem32.deref<zString>(effect+EffectName),hit.effect);
+    }
+
+  const float total = float(hit.damage.total());
+  auto& desc = *mem32.deref<oSDamageDescriptor>(address);
+  desc.PNPCATTACKER      = hit.attacker!=nullptr ? npcVob(*hit.attacker) : 0;
+  desc.PVOBATTACKER      = desc.PNPCATTACKER;
+  desc.PVOBHIT           = npcVob(victim);
+  desc.PFXHIT            = effect;
+  desc.NSPELLID          = hit.spellId;
+  desc.NSPELLCAT         = hit.spellCategory;
+  desc.NSPELLLEVEL       = hit.spellLevel;
+  desc.ENUMODEDAMAGE     = hit.damageType;
+  desc.ENUMODEWEAPON     = hit.weaponType;
+  std::copy(std::begin(hit.damage.val),std::end(hit.damage.val),desc.ARYDAMAGE);
+  desc.FDAMAGETOTAL      = total;
+  desc.FDAMAGEMULTIPLIER = 1.f;
+  desc.BDAMAGEDONTKILL   = hit.dontKill;
+  desc.FLAGS             = OnceFlag;
+
+  mem32.writeInt(stack+4,int32_t(address));
+  ScriptHooks::Register regs[] = {{"ESP",int32_t(stack)},{"ECX",int32_t(npcVob(victim))}};
+  hooks.call(vm,applied ? Archolos::OnDamageScript : Archolos::OnDamage,regs);
+
+  // Scripts allocate memory: 'desc' may be stale here.
+  const auto& ret = *mem32.deref<oSDamageDescriptor>(address);
+  std::copy(std::begin(ret.ARYDAMAGE),std::end(ret.ARYDAMAGE),hit.damage.val);
+  hit.dontKill = ret.BDAMAGEDONTKILL!=0;
+
+  if(effect!=0) {
+    mem32.free(ptr32_t(mem32.deref<zString>(effect+EffectName)->ptr));
+    mem32.free(effect);
+    }
+  mem32.free(stack);
+  mem32.free(address);
+  }
+
 int32_t DirectMemory::pickLockBreakRange() {
   ScriptHooks::Register regs[] = {{"ECX",100}};
   hooks.call(vm,Archolos::PickLockBreak,regs);
@@ -3077,7 +3131,7 @@ void DirectMemory::setupzCParserFunctions() {
     return createInstance(instId,ptr);
     });
   if(vm.find_symbol_by_name("Create")!=nullptr) {
-    vm.override_function("Create", [this,createInstance](int32_t id) {
+    vm.override_function("Create", [this,createInstance,sizes=std::unordered_map<uint32_t,uint32_t>()](int32_t id) mutable {
       auto cls = this->vm.find_symbol_by_index(uint32_t(id));
       if(cls==nullptr || cls->type()!=zenkit::DaedalusDataType::INSTANCE)
         return 0;
@@ -3085,7 +3139,14 @@ void DirectMemory::setupzCParserFunctions() {
         cls = this->vm.find_symbol_by_index(cls->parent());
       if(cls==nullptr || cls->class_size()==0)
         return 0;
-      return createInstance(id,mem32.alloc(cls->class_size()));
+      // Members bound to native classes use native offsets, which may exceed the script layout.
+      auto [size,inserted] = sizes.emplace(cls->index(),cls->class_size());
+      if(inserted)
+        for(auto* m:this->vm.find_class_members(*cls)) {
+          const auto stride = m->type()==zenkit::DaedalusDataType::STRING ? sizeof(zString) : sizeof(int32_t);
+          size->second = std::max(size->second,uint32_t(m->offset_as_member()+m->count()*stride));
+          }
+      return createInstance(id,mem32.alloc(size->second));
       });
     }
   }
@@ -3504,6 +3565,49 @@ void DirectMemory::setupNpcFunctions() {
   cpu.register_thiscall(OCNPC__EQUIPWEAPON, [](ptr32_t pHero, ptr32_t pItem) {
     Log::e("LeGo: OCNPC__EQUIPWEAPON(", pItem, ")");
     });
+
+  const ptr32_t OCNPC__DROPUNCONSCIOUS = 7560880;
+  cpu.register_thiscall(OCNPC__DROPUNCONSCIOUS, [this](ptr32_t pNpc, int /*azimuth*/, ptr32_t pAttacker) {
+    if(auto* npc = nativeNpc(pNpc))
+      npc->dropUnconscious(nativeNpc(pAttacker)); else
+      Log::e("LeGo: OCNPC__DROPUNCONSCIOUS: invalid npc ", pNpc);
+    });
+
+  const ptr32_t OCNPC__ADDEFFECT = 7705904;
+  cpu.register_thiscall(OCNPC__ADDEFFECT, [this](ptr32_t pNpc, std::string name, ptr32_t pTarget) {
+    auto* npc    = nativeNpc(pNpc);
+    auto* target = nativeNpc(pTarget);
+    auto* vfx    = Gothic::inst().loadVisualFx(name);
+    if(npc!=nullptr && vfx!=nullptr)
+      npc->startEffect(target!=nullptr ? *target : *npc,*vfx); else
+      Log::e("LeGo: OCNPC__ADDEFFECT(", pNpc, ", ", name, ")");
+    });
+
+  const ptr32_t OCNPC__REMOVEEFFECT = 7706576;
+  cpu.register_thiscall(OCNPC__REMOVEEFFECT, [this](ptr32_t pNpc, std::string name) {
+    // Also called for every npc being created: it is not in the world yet and has no effects.
+    auto* npc = nativeNpc(pNpc);
+    auto* vfx = npc!=nullptr ? Gothic::inst().loadVisualFx(name) : nullptr;
+    if(vfx!=nullptr)
+      npc->stopEffect(*vfx);
+    });
+
+  // The script asks zCModel, which has no guest memory here.
+  if(vm.find_symbol_by_name("ANIISACTIVE")!=nullptr) {
+    vm.override_function("ANIISACTIVE", [this](std::shared_ptr<zenkit::INpc> npc, std::string_view name) -> int {
+      if(!bindings.live(npc))
+        return 0;
+      std::string upper(name);
+      for(auto& c:upper)
+        c = char(std::toupper(uint8_t(c)));
+      return static_cast<Npc*>(npc->user_ptr)->isAnimActive(upper) ? 1 : 0;
+      });
+    }
+  }
+
+Npc* DirectMemory::nativeNpc(ptr32_t address) {
+  auto npc = std::dynamic_pointer_cast<zenkit::INpc>(mem_ptrtoinst(address));
+  return bindings.live(npc) ? static_cast<Npc*>(npc->user_ptr) : nullptr;
   }
 
 Npc& DirectMemory::dialogSpeaker(Npc& npc) {

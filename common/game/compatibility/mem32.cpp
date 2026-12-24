@@ -573,11 +573,15 @@ bool Mem32::implRealloc(ptr32_t address, uint32_t nsize) {
   }
 
 Mem32::Region* Mem32::implTranslate(ptr32_t address) {
-  // TODO: binary-search
-  for(auto& rgn:region) {
-    if(rgn.address<=address && address-rgn.address<rgn.size && rgn.status!=S_Unused)
-      return &rgn;
-    }
+  // Splitting/coalescing regions and snapshot loading preserve address order.
+  auto r = std::upper_bound(region.begin(),region.end(),address,[](ptr32_t ptr, const Region& r) {
+    return ptr<r.address;
+    });
+  if(r==region.begin())
+    return nullptr;
+  --r;
+  if(address-r->address<r->size && r->status!=S_Unused)
+    return &*r;
   return nullptr;
   }
 

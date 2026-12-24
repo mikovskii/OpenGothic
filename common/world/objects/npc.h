@@ -22,6 +22,7 @@
 
 class Interactive;
 class WayPoint;
+struct DamageEvent;
 
 class Npc final {
   public:
@@ -183,6 +184,7 @@ class Npc final {
     bool       stopItemStateAnim();
     bool       hasAnim(std::string_view scheme) const;
     bool       hasAnim(Anim a) const;
+    bool       isAnimActive(std::string_view name) const;
     bool       hasSwimAnimations() const;
     bool       isFinishingMove() const;
 
@@ -220,6 +222,7 @@ class Npc final {
     int32_t    attribute (Attribute a) const;
     bool       changeAttribute(Attribute a, int32_t val);
     void       changeHitpoints(int32_t val, bool allowUnconscious = false);
+    void       dropUnconscious(Npc* attacker);
     int32_t    protection(Protection p) const;
     void       changeProtection(Protection p, int32_t val);
 
@@ -525,10 +528,11 @@ class Npc final {
     Npc*      updateNearestBody();
     void      checkHealth(bool allowUnconscious = false, HitSound sndMask = HS_Dead);
     void      onNoHealth(bool death = true, HitSound sndMask = HS_Dead);
+    auto      damageEvent(Npc& other, const Bullet* b, const VisualFx* vfx, CollideMask bMask, int32_t splId, bool isSpell) const -> DamageEvent;
     bool      hasAutoroll() const;
     bool      prepareTurn();
     void      stopWalkAnimation();
-    void      takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell);
+    void      takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const CollideMask bMask, int32_t splId, bool isSpell);
     void      takeFallDamage(const Tempest::Vec3& fallSpeed);
 
     void      dropTorch(bool burnout = false);

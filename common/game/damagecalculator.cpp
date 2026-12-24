@@ -13,16 +13,16 @@ static float mix(float x, float y, float a) {
   return x + (y-x)*a;
   }
 
-DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk) {
+DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk, const Damage& bonus) {
   DamageCalculator::Val ret;
   if(b!=nullptr) {
-    ret = rangeDamage(src,other,*b,bMsk);
+    ret = rangeDamage(src,other,*b,bMsk,bonus);
     } else
   if(isSpell) {
-    ret = rangeDamage(src,other,splDmg,bMsk);
+    ret = rangeDamage(src,other,splDmg,bMsk,bonus);
     }
   else {
-    ret = swordDamage(src,other);
+    ret = swordDamage(src,other,bonus);
     }
 
 #if 0
@@ -33,6 +33,22 @@ DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const 
   if(ret.hasHit && !ret.invincible && Gothic::inst().version().game==2)
     ret.value = std::max<int32_t>(ret.value,MinDamage);
   return ret;
+  }
+
+DamageCalculator::Damage DamageCalculator::meleeBonus(Npc& src, Damage added) {
+  // oCNpc::OnDamage_Hit adds weapon damage and strength only for these guilds.
+  // Other monsters deal their strength, unless scripts already set some damage.
+  const auto gl       = src.guild();
+  const bool humanoid = gl<=GIL_SEPERATOR_HUM || gl>=GIL_SEPERATOR_ORC ||
+                        gl==GIL_GOBBO || gl==GIL_GOBBO_SKELETON || gl==GIL_SUMMONED_GOBBO_SKELETON ||
+                        gl==GIL_SKELETON || gl==GIL_SUMMONED_SKELETON;
+  if(humanoid || added.total()==0)
+    return added;
+
+  const int32_t str = src.attribute(ATR_STRENGTH);
+  for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+    added[i] -= str + src.handle().damage[i];
+  return added;
   }
 
 float DamageCalculator::fallDamage(Npc& npc, float speed) {
@@ -61,40 +77,40 @@ DamageCalculator::Val DamageCalculator::damageFall(Npc& npc, float speed) {
   return ret;
   }
 
-DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, const Bullet& b, const CollideMask bMsk) {
-  float dist       = b.pathLength();
-  bool  noHit      = dist>float(MaxMagRange);
+bool DamageCalculator::isHit(Npc& nsrc, const Bullet& b) {
+  const float dist = b.pathLength();
+  if(b.isSpell())
+    return dist<=float(MaxMagRange);
+
+  auto& script    = nsrc.world().script();
+  float hitChance = float(script.rand(100))/100.f;
+  float hitCh     = 0;
+  bool  g2        = Gothic::inst().version().game==2;
+  float refRange  = g2 ? ReferenceBowRangeG2 : ReferenceBowRangeG1;
+  float maxRange  = float(MaxBowRange);
+  float chance    = b.hitChance();
+
+  if(dist<refRange)
+    hitCh = mix(1.f, chance, (dist / refRange));
+  else if(dist<maxRange)
+    hitCh = mix(chance, 0.f, (dist-refRange) / (maxRange-refRange));
+  else
+    hitCh = 0;
+
+  return dist<=float(MaxBowRange) && hitCh>hitChance;
+  }
+
+DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, const Bullet& b, const CollideMask bMsk, const Damage& bonus) {
   bool  invincible = !checkDamageMask(nsrc,nother,&b);
   auto  dmg        = b.damage();
 
-  if(!b.isSpell()) {
-    auto& script    = nsrc.world().script();
-    float hitChance = float(script.rand(100))/100.f;
-    float hitCh     = 0;
-    bool  g2        = Gothic::inst().version().game==2;
-    float refRange  = g2 ? ReferenceBowRangeG2 : ReferenceBowRangeG1;
-    float maxRange  = float(MaxBowRange);
-    float chance    = b.hitChance();
-
-    if(dist<refRange)
-      hitCh = mix(1.f, chance, (dist / refRange));
-    else if(dist<maxRange)
-      hitCh = mix(chance, 0.f, (dist-refRange) / (maxRange-refRange));
-    else
-      hitCh = 0;
-
-    noHit = (dist>float(MaxBowRange) || hitCh<=hitChance);
-
-    if(!g2 && !noHit && !invincible) {
-      const int32_t mul        = script.criticalDamageMultiplyer();
-      const int     critChance = int(script.rand(100));
-      if(std::lround(100.f * b.critChance())>critChance)
-        dmg *= mul;
-      }
+  if(!b.isSpell() && Gothic::inst().version().game!=2 && !invincible) {
+    auto&         script     = nsrc.world().script();
+    const int32_t mul        = script.criticalDamageMultiplyer();
+    const int     critChance = int(script.rand(100));
+    if(std::lround(100.f * b.critChance())>critChance)
+      dmg *= mul;
     }
-
-  if(noHit)
-    return Val(0,false,invincible);
 
   if(invincible)
     return Val(0,true,true);
@@ -102,16 +118,18 @@ DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, cons
   if((bMsk & (COLL_APPLYDAMAGE | COLL_APPLYDOUBLEDAMAGE | COLL_APPLYHALVEDAMAGE | COLL_DOEVERYTHING))==0)
     return Val(0,true,true);
 
-  return rangeDamage(nsrc,nother,dmg,bMsk);
+  return rangeDamage(nsrc,nother,dmg,bMsk,bonus);
   }
 
-DamageCalculator::Val DamageCalculator::rangeDamage(Npc&, Npc& nother, Damage dmg, const CollideMask bMsk) {
+DamageCalculator::Val DamageCalculator::rangeDamage(Npc&, Npc& nother, Damage dmg, const CollideMask bMsk, const Damage& bonus) {
   auto& other = nother.handle();
 
   if(bMsk & COLL_APPLYDOUBLEDAMAGE)
     dmg*=2;
   if(bMsk & COLL_APPLYHALVEDAMAGE)
     dmg/=2;
+  for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+    dmg[i] += bonus.val[i];
 
   int  value = 0;
   bool invincible = true;
@@ -128,7 +146,7 @@ DamageCalculator::Val DamageCalculator::rangeDamage(Npc&, Npc& nother, Damage dm
   return Val(value,true,invincible);
   }
 
-DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
+DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother, const Damage& bonus) {
   if(!checkDamageMask(nsrc,nother,nullptr))
     return Val(0,true,true);
 
@@ -160,7 +178,7 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
     for(unsigned int i=0; i<zenkit::DamageType::NUM; ++i) {
       if((dtype & (1<<i))==0)
         continue;
-      int vd = std::max(str + src.damage[i] - other.protection[i],0);
+      int vd = std::max(str + src.damage[i] + bonus.val[i] - other.protection[i],0);
       if(src.hitchance[tal]<=critChance)
         vd = (vd-1)/10;
       if(other.protection[i]>=0) { // Filter immune

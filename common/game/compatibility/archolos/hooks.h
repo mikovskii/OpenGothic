@@ -6,6 +6,8 @@
 // Archolos 2.0 functions passed to HookEngineI. Anything not listed is reported as not implemented.
 namespace Archolos {
   enum HookAddress : uint32_t {
+    OnDamage           = 0x6660e0, // oCNpc::OnDamage, victim in ECX, oSDamageDescriptor on stack
+    OnDamageScript     = 0x66e220, // oCNpc::OnDamage_Script, same registers, hit points already changed
     CreateFallDamage   = 0x681da0, // oCNpc::CreateFallDamage, npc in ECX
     NpcInventoryInsert = 0x70c8a8, // oCNpcInventory::Insert, inventory in ECX, item in ESI
     ItemGetDescription = 0x7120e0, // oCItem::GetDescription, item in ECX
@@ -22,6 +24,8 @@ namespace Archolos {
 
   // The matching native event runs the script function.
   inline constexpr Hook executedHooks[] = {
+    {"ONDAMAGE_HOOK",               OnDamage},
+    {"ONDAMAGESCRIPT_HOOK",         OnDamageScript},
     {"CREATEFALLDAMAGE_HOOK",       CreateFallDamage},
     {"OCNPCINVENTORY__INSERT_HOOK", NpcInventoryInsert},
     {"OCITEM__GETDESCRIPTION_HOOK", ItemGetDescription},

@@ -1250,6 +1250,16 @@ void GameScript::onFallDamage(Npc& npc) {
     dma->eventFallDamage(npc);
   }
 
+void GameScript::onDamage(Npc& victim, DamageEvent& hit) {
+  if(dma!=nullptr)
+    dma->eventDamage(victim,hit,false);
+  }
+
+void GameScript::onDamageApplied(Npc& victim, DamageEvent& hit) {
+  if(dma!=nullptr)
+    dma->eventDamage(victim,hit,true);
+  }
+
 int32_t GameScript::pickLockBreakRange() {
   return dma!=nullptr ? std::max(1,dma->pickLockBreakRange()) : 100;
   }

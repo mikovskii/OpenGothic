@@ -1062,6 +1062,10 @@ bool Npc::hasAnim(std::string_view scheme) const {
   return visual.hasAnim(scheme);
   }
 
+bool Npc::isAnimActive(std::string_view name) const {
+  return visual.pose().isInAnim(name);
+  }
+
 bool Npc::hasAnim(Anim a) const {
   auto st  = weaponState();
   auto wlk = walkMode();
@@ -1291,6 +1295,15 @@ bool Npc::changeAttribute(Attribute a, int32_t val) {
 void Npc::changeHitpoints(int32_t val, bool allowUnconscious) {
   if(changeAttribute(ATR_HITPOINTS,val))
     checkHealth(allowUnconscious);
+  }
+
+void Npc::dropUnconscious(Npc* attacker) {
+  if(isDown())
+    return;
+  if(attacker!=nullptr)
+    lastHit = attacker;
+  hnpc->attribute[ATR_HITPOINTS] = 1;
+  checkHealth(true);
   }
 
 int32_t Npc::protection(Protection p) const {
@@ -2052,7 +2065,7 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
   owner.sendPassivePerc(*this,other,*this,PERC_ASSESSFIGHTSOUND);
 
   if(!(isBlock || isJumpb) || b!=nullptr) {
-    takeDamage(other,b,COLL_DOEVERYTHING,0,false);
+    takeDamage(other,b,nullptr,COLL_DOEVERYTHING,0,false);
     } else {
     if(invent.activeWeapon()!=nullptr)
       visual.emitBlockEffect(*this,other);
@@ -2071,10 +2084,52 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
   CollideMask bMask = owner.script().canNpcCollideWithSpell(*this,&other,splId);
   if(bMask!=COLL_DONOTHING)
     Effect::onCollide(owner,vfx,position(),this,&other,splId);
-  takeDamage(other,b,bMask,splId,true);
+  takeDamage(other,b,vfx,bMask,splId,true);
   }
 
-void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell) {
+DamageEvent Npc::damageEvent(Npc& other, const Bullet* b, const VisualFx* vfx, CollideMask bMask, int32_t splId, bool isSpell) const {
+  DamageEvent hit;
+  hit.attacker = &other;
+  hit.dontKill = (bMask & COLL_DONTKILL)!=0;
+
+  if(!isSpell) {
+    hit.damageType = DamageCalculator::damageTypeMask(other);
+    if(b!=nullptr) {
+      hit.weaponType = DamageEvent::Range;
+      hit.damage     = b->damage();
+      } else {
+      hit.weaponType = other.inventory().activeWeapon()!=nullptr ? DamageEvent::Melee : DamageEvent::Fist;
+      hit.spellId    = -1;
+      }
+    return hit;
+    }
+
+  auto& spl = owner.script().spellDesc(splId);
+  hit.effect        = vfx!=nullptr ? vfx->dbgName : "";
+  for(auto& c:hit.effect)
+    c = char(std::toupper(uint8_t(c)));
+  hit.spellId       = splId;
+  hit.spellCategory = spl.spell_type;
+  hit.damageType    = spl.damage_type;
+  hit.spellLevel    = 1;
+  for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+    if((spl.damage_type&(1<<i))!=0)
+      hit.damage[i] = spl.damage_per_level;
+  if(b!=nullptr) {
+    // A charged projectile keeps the damage of its level.
+    const auto base = hit.damage.total();
+    hit.damage = b->damage();
+    if(base>0)
+      hit.spellLevel = std::max(1,hit.damage.total()/base);
+    }
+  if(bMask & COLL_APPLYDOUBLEDAMAGE)
+    hit.damage *= 2;
+  if(bMask & COLL_APPLYHALVEDAMAGE)
+    hit.damage /= 2;
+  return hit;
+  }
+
+void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const CollideMask bMask, int32_t splId, bool isSpell) {
   float a  = angleDir(other.x-x,other.z-z);
   float da = a-angle;
   if(std::cos(da*M_PI/180.0)<0)
@@ -2084,7 +2139,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   DamageCalculator::Damage dmg={};
   DamageCalculator::Val    hitResult;
   SpellCategory            splCat     = SpellCategory::SPELL_BAD;
-  const bool               dontKill   = ((b==nullptr && splId==0) || (bMask & COLL_DONTKILL)) && !isSwim() &&
+  bool                     dontKill   = ((b==nullptr && splId==0) || (bMask & COLL_DONTKILL)) && !isSwim() &&
                                          owner.script().canNpcDropUnconscious(*this,other);
   int32_t                  damageType = DamageCalculator::damageTypeMask(other);
 
@@ -2097,7 +2152,26 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
         dmg[i] = spl.damage_per_level;
     }
 
-  hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask);
+  const bool               noDamage   = (bMask & (COLL_APPLYDAMAGE | COLL_APPLYDOUBLEDAMAGE | COLL_APPLYHALVEDAMAGE | COLL_DOEVERYTHING))==0;
+  const bool               isHit      = b==nullptr || DamageCalculator::isHit(other,*b);
+  DamageCalculator::Damage bonus={};
+  DamageEvent              event;
+
+  if(isHit && !noDamage) {
+    event = damageEvent(other,b,vfx,bMask,splId,isSpell);
+    const auto base = event.damage;
+    owner.script().onDamage(*this,event);
+    // Damage of other types has no effect on this hit.
+    for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+      if((event.damageType&(1<<i))!=0)
+        bonus[i] = event.damage[i] - base.val[i];
+    if(b==nullptr && !isSpell)
+      bonus = DamageCalculator::meleeBonus(other,bonus);
+    dontKill |= event.dontKill && (bMask & COLL_DONTKILL)==0 && !isSwim();
+    }
+
+  if(isHit)
+    hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,bonus);
   if(!isSpell && !isDown() && hitResult.hasHit)
     owner.addWeaponHitEffect(other,b,*this);
 
@@ -2125,7 +2199,14 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   if(hitResult.value>0) {
     currentOther = &other;
     changeHitpoints(-hitResult.value,dontKill);
+    }
 
+  if(isHit && !noDamage) {
+    owner.script().onDamageApplied(*this,event);
+    checkHealth(false);
+    }
+
+  if(hitResult.value>0) {
     if(bMask&(COLL_APPLYVICTIMSTATE|COLL_DOEVERYTHING)) {
       owner.sendPassivePerc(*this,other,*this,PERC_ASSESSOTHERSDAMAGE);
       if(isUnconscious()){
@@ -2164,17 +2245,29 @@ void Npc::takeFallDamage(const Vec3& fallSpeed) {
       setAnim(lastHitType=='A' ? Anim::FallenA : Anim::FallenB);
       }
     }
-  if(DamageCalculator::fallDamage(*this,fallSpeed.length())>=1.f)
+  DamageEvent event;
+  const float base   = DamageCalculator::fallDamage(*this,fallSpeed.length());
+  const bool  hooked = base>=1.f;
+  if(hooked) {
+    event.damageType = 1<<zenkit::DamageType::FALL;
+    event.damage[zenkit::DamageType::FALL] = int32_t(base);
     owner.script().onFallDamage(*this);
+    owner.script().onDamage(*this,event);
+    }
   auto dmg = DamageCalculator::damageFall(*this,fallSpeed.length());
-  if(!dmg.hasHit)
+  if(!dmg.hasHit) {
+    if(hooked)
+      owner.script().onDamageApplied(*this,event);
     return;
+    }
   int32_t hp = attribute(ATR_HITPOINTS);
   if(hp>dmg.value) {
     emitSoundSVM("SVM_%d_AARGH");
     clearState(true);
     }
   changeHitpoints(-dmg.value,false);
+  if(hooked)
+    owner.script().onDamageApplied(*this,event);
   }
 
 Npc *Npc::updateNearestEnemy() {

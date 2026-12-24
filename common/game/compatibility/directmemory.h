@@ -61,6 +61,7 @@ class DirectMemory {
     void        eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
     int32_t     changeAttributeValue(Npc& npc, int32_t attribute, int32_t value);
     void        eventFallDamage(Npc& npc);
+    void        eventDamage(Npc& victim, DamageEvent& hit, bool applied);
     int32_t     pickLockBreakRange();
     bool        canOpenDeadNpc(Npc& npc);
 
@@ -138,6 +139,8 @@ class DirectMemory {
     void        bindReference(zenkit::DaedalusSymbol* ref, std::shared_ptr<zenkit::DaedalusInstance> context, Mem32::Type type);
     bool        isLiveNpc(const std::shared_ptr<zenkit::INpc>& npc) const;
     auto        npcVob(Npc& npc) -> ptr32_t;
+    Npc*        nativeNpc(ptr32_t address);
+    auto        instanceAddress(const std::shared_ptr<zenkit::DaedalusInstance>& inst) -> ptr32_t;
     auto        npcVob(const std::shared_ptr<zenkit::INpc>& instance) -> ptr32_t;
     void        logBuffProbeState(const char* phase);
     void        pruneFocusNpcs();

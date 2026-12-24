@@ -24,6 +24,7 @@ class Interactive;
 class GameSession;
 class World;
 class DirectMemory;
+struct DamageEvent;
 class Npc;
 class Item;
 class VisualFx;
@@ -159,6 +160,10 @@ class GameScript final {
     void onItemTaken(size_t item);
     int32_t changeAttributeValue(Npc& npc, Attribute a, int32_t val);
     void onFallDamage(Npc& npc);
+    // Runs before protections apply: the script may change the damage in 'hit'.
+    void onDamage(Npc& victim, DamageEvent& hit);
+    // Runs after hit points changed. Every onDamage must be followed by this call.
+    void onDamageApplied(Npc& victim, DamageEvent& hit);
     int32_t pickLockBreakRange();
     bool canOpenDeadNpc(Npc& npc);
     int  invokeMana (Npc& npc, Npc* target, int mana);
