@@ -327,6 +327,7 @@ void GameScript::initCommon() {
   bindExternal("infomanager_hasfinished",        &GameScript::infomanager_hasfinished);
 
   bindExternal("ai_snd_play",                    &GameScript::ai_snd_play);
+  bindExternal("ai_snd_play3d",                  &GameScript::ai_snd_play3d);
   bindExternal("snd_play",                       &GameScript::snd_play);
   bindExternal("snd_play3d",                     &GameScript::snd_play3d);
 
@@ -3567,6 +3568,13 @@ void GameScript::ai_snd_play(std::shared_ptr<zenkit::INpc> npcRef, std::string_v
   auto npc = findNpc(npcRef);
   if(npc!=nullptr && !fileS.empty())
     npc->aiPush(AiQueue::aiSndPlay(fileS));
+  }
+
+void GameScript::ai_snd_play3d(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> sourceRef, std::string_view fileS) {
+  auto npc    = findNpc(npcRef);
+  auto source = findNpc(sourceRef);
+  if(npc!=nullptr && source!=nullptr && !fileS.empty())
+    npc->aiPush(AiQueue::aiSndPlay3d(*source,fileS));
   }
 
 void GameScript::snd_play(std::string_view fileS) {

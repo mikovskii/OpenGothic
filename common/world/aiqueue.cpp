@@ -481,3 +481,11 @@ AiQueue::AiAction AiQueue::aiSndPlay(std::string_view sound) {
   a.s0  = sound;
   return a;
   }
+
+AiQueue::AiAction AiQueue::aiSndPlay3d(Npc& source, std::string_view sound) {
+  AiAction a;
+  a.act    = AI_SndPlay3D;
+  a.target = &source;
+  a.s0     = sound;
+  return a;
+  }

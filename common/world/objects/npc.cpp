@@ -2924,14 +2924,18 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         queue.pushFront(std::move(act));
       break;
       }
-    case AI_SndPlay:{
-      // same as snd_play: not positional, and silent for npc's that are far away
-      const bool audible = processPolicy()<NpcProcessPolicy::AiFar2;
-      if(audible)
+    case AI_SndPlay:
+    case AI_SndPlay3D:{
+      // same as snd_play/snd_play3d: silent for npc's that are far away
+      const bool is3d    = act.act==AI_SndPlay3D;
+      const bool audible = processPolicy()<NpcProcessPolicy::AiFar2 && (!is3d || act.target!=nullptr);
+      if(audible && is3d)
+        owner.addSound(WorldSound::T_3D,act.s0,act.target->centerPosition(),0.f,false);
+      else if(audible)
         Gothic::inst().emitGlobalSound(act.s0);
       static const bool profile = std::getenv("OPENGOTHIC_PROFILE")!=nullptr;
       if(profile)
-        Log::i("[AiSound] npc=",hnpc->symbol_index()," sound=",act.s0," ticket=",act.ticket," audible=",audible);
+        Log::i("[AiSound] npc=",hnpc->symbol_index()," sound=",act.s0," ticket=",act.ticket," 3d=",is3d," audible=",audible);
       break;
       }
     }

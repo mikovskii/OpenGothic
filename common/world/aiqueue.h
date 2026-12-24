@@ -100,6 +100,7 @@ class AiQueue {
     static AiAction aiStopPointAt();
     static AiAction aiPrintScreen(int time, std::string_view font, int x,int y, std::string_view msg);
     static AiAction aiSndPlay(std::string_view sound);
+    static AiAction aiSndPlay3d(Npc& source, std::string_view sound);
 
   private:
     std::deque<AiAction> aiActions;

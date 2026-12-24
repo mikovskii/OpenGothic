@@ -394,6 +394,7 @@ enum Action:uint32_t {
   AI_TurnAway,
   AI_WaitTillEnd,
   AI_SndPlay,
+  AI_SndPlay3D,
   };
 
 

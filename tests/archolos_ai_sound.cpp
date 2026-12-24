@@ -47,6 +47,18 @@ static void installedCaller(const char* scripts) {
   inDialog = false;
   vm.call_function("LOG_SETSTATUS",0,std::string_view("topic"),success);
   assert(queue.size()==0 && immediate==1);
+
+  // Chest animation: wait, positional sound, then put the lockpick away.
+  std::vector<std::string> order;
+  vm.register_external("AI_WAIT",[&](std::shared_ptr<INpc>, float) { order.push_back("wait"); });
+  vm.register_external("AI_SND_PLAY3D",[&](std::shared_ptr<INpc> npc, std::shared_ptr<INpc> source, std::string_view sound) {
+    assert(npc==hero && source==hero);
+    order.emplace_back(sound);
+    });
+  vm.register_external("HLP_ISVALIDNPC",[](std::shared_ptr<INpc>) { return true; });
+  vm.register_default_external([](std::string_view) {});
+  vm.call_function("B_USEFAKECHEST");
+  assert((order==std::vector<std::string>{"wait","PICKLOCK_SUCCESS"}));
   }
 
 static void queueOrder() {
@@ -90,5 +102,5 @@ int main(int argc, char** argv) {
   assert(argc==2);
   installedCaller(argv[1]);
   queueOrder();
-  std::cout << "AI_SND_PLAY caller, order, save and interruption passed\n";
+  std::cout << "AI_SND_PLAY and AI_SND_PLAY3D callers, order, save and interruption passed\n";
   }
