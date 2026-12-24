@@ -27,6 +27,10 @@ class GuestMemory {
       return true;
       }
 
+    bool writeByte(uint32_t address, uint8_t value) {
+      return writeBytes(address,{&value,1});
+      }
+
     bool writeWord(uint32_t address, uint32_t value) {
       return validRange(address,sizeof(value)) && writeBytes(address,{reinterpret_cast<const uint8_t*>(&value),sizeof(value)});
       }

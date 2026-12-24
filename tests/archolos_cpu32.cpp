@@ -107,6 +107,16 @@ void checkMem32() {
   assert(!memory.writeWord(UINT32_MAX-2,0));
   assert(memory.alloc(UINT32_MAX)==0 && memory.realloc(0x4000,UINT32_MAX)==0);
 
+  // MEM_WriteByte may patch the last byte of a .text block. Never touch its neighbour.
+  memory.alloc(0x4008,8,"next");
+  assert(memory.writeWord(0x4008,0x44332211));
+  assert(memory.writeByte(0x4007,0xfe));
+  assert(memory.read(0x4007,1).front()==0xfe);
+  assert(!memory.writeWord(0x4007,0));
+  assert(memory.read(0x4007,1).front()==0xfe && memory.readInt(0x4008)==0x44332211);
+  memory.free(0x4008);
+  assert(memory.read(0x4007,1).front()==0xfe && !memory.writeByte(0x4008,1));
+
   Cpu32 cpu(memory,unnamed,Compatibility::readStringArgument);
   Compatibility::zString str{};
   str.ptr = 0x4000;
@@ -139,6 +149,7 @@ void checkMem32() {
   memory.setCallbackW(type,[&](uint32_t& v,uint32_t) { value = v; });
   assert(memory.writeWord(0x6000,23) && value==23);
   assert(!memory.writeWord(0x6002,1) && value==23);
+  assert(memory.writeByte(0x6003,0x12) && value==0x12000017);
   }
 }
 
