@@ -24,10 +24,13 @@ class Cpu32 {
 
     struct Registers {
       uint32_t eax = 0, ecx = 0, edx = 0, esp = 0;
+      uint32_t ebx = 0, ebp = 0, esi = 0, edi = 0;
+      // Only ZF is modelled. DF is always clear: STD is not supported.
+      bool     zf  = false;
       bool operator==(const Registers&) const = default;
       };
 
-    enum class Stop { End, Return, Unknown, Truncated, InvalidCode, InvalidMemory };
+    enum class Stop { End, Return, Unknown, Truncated, InvalidCode, InvalidMemory, InvalidStack };
 
     // Snapshot before frame cleanup. End identifies the last instruction (or base for empty code).
     struct Result {
@@ -104,6 +107,7 @@ class Cpu32 {
     void     register_stdcall_inner(ptr32_t addr, std::function<void(Cpu32&)> f);
 
     void     callFunction(ptr32_t addr);
+    bool     compareBytes(Registers& r);
 
     template<class R, class...Args>
     void     callExternal(const std::function<R(Args...)>& callback) {

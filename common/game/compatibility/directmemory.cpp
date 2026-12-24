@@ -2193,8 +2193,10 @@ void DirectMemory::ASMINT_CallMyExternal() {
   switch(result.reason) {
     case Cpu32::Stop::InvalidMemory:
     case Cpu32::Stop::InvalidCode:
+    case Cpu32::Stop::InvalidStack:
     case Cpu32::Stop::Truncated:
-      Log::e("ASMINT: ",result.reason==Cpu32::Stop::Truncated ? "truncated instruction" : "invalid memory",
+      Log::e("ASMINT: ",result.reason==Cpu32::Stop::Truncated    ? "truncated instruction" :
+                        result.reason==Cpu32::Stop::InvalidStack ? "stack underflow"       : "invalid memory",
              " at ",result.address," offset ",result.offset);
       break;
     case Cpu32::Stop::Unknown:

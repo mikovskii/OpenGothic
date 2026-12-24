@@ -151,6 +151,70 @@ void checkMem32() {
   assert(!memory.writeWord(0x6002,1) && value==23);
   assert(memory.writeByte(0x6003,0x12) && value==0x12000017);
   }
+
+// MEM_CompareBytes from Ikarus, run at ship startup:
+// PUSHAD; MOV ESI,[p1]; MOV EDI,[p2]; MOV ECX,[n]; CLD; REPE CMPSB; SETZ [ret]; POPAD; RET
+void checkCompareBytes() {
+  Mem32 memory;
+  memory.alloc(0x4000,16,"args");
+  memory.alloc(0x5000,8,"left");
+  memory.alloc(0x6000,8,"right");
+  Cpu32 cpu(memory,unnamed);
+  run(cpu,{0xb8,1,0,0,0, 0xb9,2,0,0,0, 0xba,3,0,0,0});
+
+  constexpr std::array<uint8_t,31> code = {
+    0x60, 0x8b,0x35,0,0x40,0,0, 0x8b,0x3d,4,0x40,0,0, 0x8b,0x0d,8,0x40,0,0,
+    0xfc, 0xf3,0xa6, 0x0f,0x94,0x05,12,0x40,0,0, 0x61, 0xc3
+    };
+  auto compare = [&](uint32_t p1, uint32_t p2, uint32_t count) {
+    memory.writeWord(0x4000,p1);
+    memory.writeWord(0x4004,p2);
+    memory.writeWord(0x4008,count);
+    memory.writeWord(0x400c,0x11223344);
+    return cpu.exec(0x3000,code.data(),code.size());
+    };
+  auto ret = [&] {
+    uint32_t v = 0;
+    assert(memory.readWord(0x400c,v) && (v>>8)==0x112233); // SETZ stores one byte
+    return v&0xff;
+    };
+  auto equal = [&](uint32_t p1, uint32_t p2, uint32_t count) {
+    const auto r = compare(p1,p2,count);
+    assert(r.reason==Stop::Return && r.offset==30 && r.stackDepth==0);
+    assert(r.registers.eax==1 && r.registers.ecx==2 && r.registers.edx==3);
+    assert(r.registers.esi==0 && r.registers.edi==0 && r.registers.zf==(ret()==1));
+    return ret()==1;
+    };
+  memory.writeWord(0x5000,0x5f544943); // CIT_DAY
+  memory.writeWord(0x5004,0x00594144);
+  memory.writeWord(0x6000,0x5f544943); // CIT_NGT
+  memory.writeWord(0x6004,0x0054474e);
+  assert(equal(0x5000,0x6000,4) && equal(0x5000,0x5000,8));
+  assert(!equal(0x5000,0x6000,5) && !equal(0x5001,0x6000,1));
+  assert(equal(0x5007,0x6007,1));                 // last byte of both blocks
+  assert(!equal(0x5000,0x6000,UINT32_MAX));       // stops at the difference
+  assert(equal(0x5000,0x6000,4) && equal(0x5000,0x6000,0)); // no bytes: ZF is unchanged
+
+  // Leaving mapped memory is an error and must not look like a result.
+  auto fault = compare(0x5000,0x5000,UINT32_MAX);
+  assert(fault.reason==Stop::InvalidMemory && fault.offset==20 && fault.stackDepth==8);
+  assert(fault.registers.esi==0x5008 && fault.registers.ecx==UINT32_MAX-8 && memory.readInt(0x400c)==0x11223344);
+  assert(compare(0x5000,0x7000,1).reason==Stop::InvalidMemory);
+
+  // Registers advance past the first difference.
+  run(cpu,{0xb8,1,0,0,0});
+  memory.writeWord(0x4000,0x5000);
+  memory.writeWord(0x4004,0x6000);
+  memory.writeWord(0x4008,8);
+  auto regs = run(cpu,{0x8b,0x35,0,0x40,0,0, 0x8b,0x3d,4,0x40,0,0, 0x8b,0x0d,8,0x40,0,0, 0xf3,0xa6}).registers;
+  assert(regs.esi==0x5005 && regs.edi==0x6005 && regs.ecx==3 && !regs.zf);
+
+  assert(run(cpu,{0x61}).reason==Stop::InvalidStack);
+  assert(run(cpu,{0xf3}).reason==Stop::Truncated);
+  assert(run(cpu,{0x8b,0x35,0,0x40,0}).reason==Stop::Truncated);
+  assert(run(cpu,{0x0f,0x94,0x05,12,0x40,0}).reason==Stop::Truncated);
+  assert(run(cpu,{0x0f,0x94,0x05,0,0x70,0,0}).reason==Stop::InvalidMemory);
+  }
 }
 
 int main() {
@@ -173,24 +237,18 @@ int main() {
       debug.emplace_back(text);
     });
 
-  // Ship startup: PUSHAD, MOV ESI,[disp32]. The current decoder consumes
-  // only the MOV opcode and ModR/M, then tries to execute the displacement.
-  constexpr std::array<uint8_t,12> block = {
-    0x60, 0x8b, 0x35, 0x9c, 0x56, 0x34, 0x12, // synthetic address 0x1234569c
-    0xe8, 0, 0, 0, 0                          // CALL marker
-    };
-  const auto ship = cpu.exec(base, block.data(), block.size());
-  assert(ship.reason==Stop::Unknown && ship.offset==3 && ship.address==base+3);
+  // Unsupported code stops before the CALL that follows it.
+  constexpr std::array<uint8_t,7> block = {0x89, 0xe0, 0xe8, 0, 0, 0, 0}; // MOV EAX,ESP; CALL marker
+  const auto unsupported = cpu.exec(marker-7, block.data(), block.size());
+  assert(unsupported.reason==Stop::Unknown && unsupported.offset==0 && unsupported.address==marker-7);
   const bool stopped = calls == 0;
-  // Execute just the marker to distinguish an early stop from a broken CALL.
-  cpu.exec(base + 7, block.data() + 7, block.size() - 7);
-  cpu.exec(base + 8, block.data() + 7, block.size() - 7);
+  // Execute just the CALL to distinguish an early stop from a broken CALL.
+  cpu.exec(marker - 5, block.data() + 2, 5);
+  cpu.exec(marker - 4, block.data() + 2, 5);
   Log::setOutputCallback({});
 
   const std::vector<std::string> expected = {
-    "ASMINT: unimplemented instruction: 96",
-    "ASMINT: unimplemented instruction: 13707",
-    "ASMINT: unknown instruction: " + std::to_string(0x1234569c)
+    "ASMINT: unsupported instruction at " + std::to_string(marker-7) + " offset 0: 89 e0 e8 00"
     };
   if(!stopped || calls != 1 || errors != expected) {
     std::cerr << "Unexpected Cpu32 decode or call sequence\n";
@@ -202,5 +260,6 @@ int main() {
     }
   checkCalls(memory);
   checkMem32();
-  std::cout << "Cpu32 ship startup baseline and named call diagnostics passed\n";
+  checkCompareBytes();
+  std::cout << "Cpu32 byte comparison and named call diagnostics passed\n";
   }

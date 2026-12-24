@@ -1,6 +1,7 @@
 #include "cpu32.h"
 
 #include <Tempest/Log>
+#include <cstdio>
 #include <cstring>
 
 using namespace Tempest;
@@ -32,6 +33,17 @@ Cpu32::Result Cpu32::exec(ptr32_t basePc, const uint8_t* code, size_t len) {
   uint32_t pc = 0;
   auto stop = [&](Stop reason) {
     return Result{reason,basePc+pc,pc,r,frame.stack.size()};
+    };
+  // The length of an unsupported instruction is unknown, so nothing after it can be executed.
+  auto unknown = [&]() {
+    std::string bytes;
+    char        buf[4] = {};
+    for(size_t i=pc; i<len && i<size_t(pc)+4; ++i) {
+      std::snprintf(buf,sizeof(buf)," %02x",code[i]);
+      bytes += buf;
+      }
+    Log::e("ASMINT: unsupported instruction at ",basePc+pc," offset ",pc,":",bytes);
+    return stop(Stop::Unknown);
     };
   if(len==0)
     return stop(Stop::End);
@@ -71,33 +83,47 @@ Cpu32::Result Cpu32::exec(ptr32_t basePc, const uint8_t* code, size_t len) {
           }
         break;
         }
-      case 0x50:
+      case 0x50: // PUSH EAX
         frame.stack.push_back(r.eax);
+        break;
+      case 0x60: // PUSHAD
+        for(auto v:{r.eax,r.ecx,r.edx,r.ebx,r.esp,r.ebp,r.esi,r.edi})
+          frame.stack.push_back(v);
+        break;
+      case 0x61: { // POPAD, the saved ESP is discarded
+        uint32_t esp = 0;
+        if(frame.stack.size()<8)
+          return stop(Stop::InvalidStack);
+        for(auto v:{&r.edi,&r.esi,&r.ebp,&esp,&r.ebx,&r.edx,&r.ecx,&r.eax}) {
+          *v = frame.stack.back();
+          frame.stack.pop_back();
+          }
+        break;
+        }
+      case 0xfc: // CLD
         break;
       case 0xc3:
         return stop(Stop::Return);
-      case 0xe9: case 0xa2:
-        if(left<5)
-          return stop(Stop::Truncated);
-        [[fallthrough]];
-      case 0xfc: case 0xf3: case 0xa6: case 0x51:
-      case 0x58: case 0x59: case 0x60: case 0x61:
-        Log::e("ASMINT: unimplemented instruction: ",int32_t(op));
-        break;
       default: {
-        if(left==1 && (op==0x89 || op==0x8b || op==0x8a || op==0x88 ||
-                       op==0x83 || op==0xd9 || op==0x0f))
+        if(left==1 && (op==0x89 || op==0x8b || op==0x83 || op==0x0f || op==0xf3))
           return stop(Stop::Truncated);
         const auto pair = left>=2 ? uint32_t(op) | (uint32_t(ins[1])<<8) : 0u;
-        width = 2;
         switch(pair) {
-          case 0x0589: // MOV [addr],EAX
-          case 0x0d8b: { // MOV ECX,[addr]
+          case 0x0589:   // MOV [addr],EAX
+          case 0x0d8b:   // MOV ECX,[addr]
+          case 0x358b:   // MOV ESI,[addr]
+          case 0x3d8b: { // MOV EDI,[addr]
             width = 6;
             if(left<width)
               return stop(Stop::Truncated);
             const auto addr = load32(ins+2);
-            const bool ok = pair==0x0589 ? memory.writeWord(addr,r.eax) : memory.readWord(addr,r.ecx);
+            bool ok = false;
+            switch(pair) {
+              case 0x0589: ok = memory.writeWord(addr,r.eax); break;
+              case 0x0d8b: ok = memory.readWord(addr,r.ecx);  break;
+              case 0x358b: ok = memory.readWord(addr,r.esi);  break;
+              case 0x3d8b: ok = memory.readWord(addr,r.edi);  break;
+              }
             if(!ok)
               return stop(Stop::InvalidMemory);
             break;
@@ -107,34 +133,26 @@ Cpu32::Result Cpu32::exec(ptr32_t basePc, const uint8_t* code, size_t len) {
             if(left<width)
               return stop(Stop::Truncated);
             r.esp += ins[2];
+            r.zf = r.esp==0;
             break;
-          case 0x940f:
+          case 0xa6f3: // REPE CMPSB
+            width = 2;
+            if(!compareBytes(r))
+              return stop(Stop::InvalidMemory);
+            break;
+          case 0x940f: // SETZ [addr]
             if(left<3)
               return stop(Stop::Truncated);
-            if(ins[2]==0x05) {
-              if(left<7)
-                return stop(Stop::Truncated);
-              width = 3;
-              Log::e("ASMINT: unimplemented instruction: ",int32_t(0x05940f));
-              break;
-              }
-            [[fallthrough]];
+            if(ins[2]!=0x05)
+              return unknown();
+            width = 7;
+            if(left<width)
+              return stop(Stop::Truncated);
+            if(!memory.writeByte(load32(ins+3),r.zf ? 1 : 0))
+              return stop(Stop::InvalidMemory);
+            break;
           default:
-            Log::e("ASMINT: unknown instruction: ",int32_t(left>=4 ? load32(ins) : 0));
-            return stop(Stop::Unknown);
-          case 0x1dd9: case 0x0d8a: case 0x158b: case 0x3d8b: case 0x358b:
-            // Preserve the stage 2 diagnostic sequence for unsupported MOV ESI.
-            if(left<6)
-              return stop(Stop::Truncated);
-            [[fallthrough]];
-          case 0xc083:
-            if(left<3)
-              return stop(Stop::Truncated);
-            [[fallthrough]];
-          case 0x008a: case 0x0888: case 0xc18b: case 0xc48b: case 0xc189:
-          case 0xd889: case 0xc58b: case 0xc78b:
-            Log::e("ASMINT: unimplemented instruction: ",int32_t(pair));
-            break;
+            return unknown();
           }
         }
       }
@@ -143,6 +161,26 @@ Cpu32::Result Cpu32::exec(ptr32_t basePc, const uint8_t* code, size_t len) {
       return stop(Stop::End);
     pc += uint32_t(width);
     }
+  }
+
+// Ends at the first difference, after ECX bytes or at the end of mapped memory.
+bool Cpu32::compareBytes(Registers& r) {
+  while(r.ecx!=0) {
+    const auto a = memory.read(r.esi,1);
+    if(a.empty())
+      return false;
+    const uint8_t left = a.front(); // the view is lost on the next access
+    const auto    b    = memory.read(r.edi,1);
+    if(b.empty())
+      return false;
+    r.zf = left==b.front();
+    ++r.esi;
+    ++r.edi;
+    --r.ecx;
+    if(!r.zf)
+      break;
+    }
+  return true;
   }
 
 void Cpu32::register_stdcall_inner(ptr32_t addr, std::function<void (Cpu32&)> f) {

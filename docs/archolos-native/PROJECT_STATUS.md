@@ -8,6 +8,29 @@
 
 Отдельный профиль Hardcore, сложность 2, запуск `zsh work/logs/stage6/smoke.sh main`. С контрольным `fixed` совпали 175/175 строк по `python3 work/logs/integration-main/compare.py main` и полный отчёт `python3 tools/check_session.py work/logs/stage6/main/run.log`. HERO = PC_HERO, версия 102, разговор с NPC 86192 завершён. Пользовательские сохранения и переходы между мирами не проверяли. Следующий этап — 7.
 
+<a id="stage-7"></a>
+## Этап 7. Сравнение памяти в Cpu32
+
+24 декабря 2026 года, поверх `5f22b98d` с незакоммиченными правками меню.
+
+Сообщения 96, 13707 и 11436956 создавал один блок из MEM_CompareBytes (Ikarus). Его длина 31 байт: `PUSHAD; MOV ESI,[ptr1]; MOV EDI,[ptr2]; MOV ECX,[byteCount]; CLD; REPE CMPSB; SETZ [ret]; POPAD; RET`. Байт 9C — начало адреса в MOV ESI, инструкции PUSHFD там нет. Раньше исполнение обрывалось на смещении 3, и функция не получала результат. От неё зависят STR_StartsWith, STR_IndexOf и MEM_Compare, а от STR_StartsWith — GETWORLDNAME, B_LOCATIONENTRYCHECK, B_WATERCIRCLECHECK и B_CHECKARMORFORENDING.
+
+- В Cpu32 добавлены эти инструкции, регистры EBX, EBP, ESI, EDI и флаг ZF. DF всегда сброшен, STD не поддержан.
+- На неподдержанной инструкции блок останавливается, в журнал попадают адрес, смещение и до четырёх байтов. Раньше часть команд пропускалась с неверной длиной.
+- Отдельный счётчик шагов не нужен: переходов назад нет, а REPE CMPSB заканчивается на различии, по ECX или на границе выделенной памяти. Выход за границу даёт InvalidMemory, нехватка данных для POPAD — InvalidStack.
+
+`archolos_cpu32` проверяет регистры, ZF, стек, запись одного байта и ошибки. `archolos_compare_bytes` исполняет байткод MEM_CompareBytes из установленного GOTHIC.DAT. `./tools/check_native.command` — 12/12.
+
+| Сообщение ASMINT | 20261222-194102-19219.log | stage6/main | stage7 |
+|---|---:|---:|---:|
+| 96 | 5 | 5 | 0 |
+| 13707 | 5 | 5 | 0 |
+| 11436956 | 5 | 5 | 0 |
+
+Отдельный профиль Hardcore, сложность 2, `zsh work/logs/stage6/smoke.sh stage7`. Других ошибок ASMINT нет, разговор завершён, отчёт check_session.py совпал с `stage6/main`. В прогоне `stage7-tmp2` временный код вызвал в игре STR_StartsWith и STR_IndexOf, все восемь результатов верны. Пять сравнений при старте корабля дали «не равно». SHA-256 Gothic2Notr — `489effb228244f180e46d175dbd12476c9073ca8cacbd7bf36ce3b41d3869161`.
+
+Следующий шаг — этап 8.
+
 <a id="issue-10"></a>
 ## AI_SND_PLAY в очереди NPC
 
