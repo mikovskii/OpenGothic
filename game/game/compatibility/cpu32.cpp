@@ -1,230 +1,148 @@
 #include "cpu32.h"
 
 #include <Tempest/Log>
-#include <unordered_set>
 #include <cstring>
 
-#include "mem32.h"
-
 using namespace Tempest;
-using namespace Compatibility;
 
-Cpu32::Cpu32(Mem32& mem32, AddressName addressName)
-  : addressName(std::move(addressName)), mem32(mem32) {
-  stack.reserve(1024);
+Cpu32::Cpu32(GuestMemory& memory, AddressName addressName, StringReader readString)
+  : memory(memory), addressName(std::move(addressName)), readString(readString) {
   }
 
-void Cpu32::exec(const ptr32_t basePc, const uint8_t* ins, size_t len) {
-  std::vector<uint8_t> dbg{ins, ins+len};
-
-  ptr32_t pc = 0;
-  while(pc<len) {
-    if(exec1Byte(basePc, pc, ins, len))
-      pc += 1;
-    else if(exec2Byte(basePc, pc, ins, len))
-      pc += 2;
-    else if(exec3Byte(basePc, pc, ins, len))
-      pc += 3;
-    else {
-      auto op = readUInt32(ins, pc, len);
-      Log::e("ASMINT: unknown instruction: ", int32_t(op));
-      return;
-      }
-    }
-  stack.clear();
+Cpu32::Frame::Frame(Cpu32& cpu)
+  : cpu(cpu), parent(cpu.current), regs(parent ? parent->regs : cpu.registers) {
+  cpu.current = this;
   }
 
-bool Cpu32::exec1Byte(const ptr32_t basePc, ptr32_t& pc, const uint8_t* ins, size_t len) {
-  enum Op1:uint8_t {
-    ASMINT_OP_movImToEAX   = 184,  //0xB8
-    ASMINT_OP_movImToECX   = 185,  //0xB9
-    ASMINT_OP_movImToEDX   = 186,  //0xBA
-    ASMINT_OP_pushIm       = 104,  //0x68
-    ASMINT_OP_call         = 232,  //0xE8
-    ASMINT_OP_retn         = 195,  //0xC3
-    ASMINT_OP_nop          = 144,  //0x90
-    ASMINT_OP_jmp          = 233,  //0xE9
-    ASMINT_OP_cld          = 252,  //0xFC
-    ASMINT_OP_repz         = 243,  //0xF3
-    ASMINT_OP_cmpsb        = 166,  //0xA6
-    ASMINT_OP_pushEAX      =  80,  //0x50
-    ASMINT_OP_pushECX      =  81,  //0x51
-    ASMINT_OP_popEAX       =  88,  //0x58
-    ASMINT_OP_popECX       =  89,  //0x59
-    ASMINT_OP_pusha        =  96,  //0x60
-    ASMINT_OP_popa         =  97,  //0x61
-    ASMINT_OP_movMemToEAX  = 161,  //0xA1
-    ASMINT_OP_movALToMem   = 162,  //0xA2
+Cpu32::Frame::~Frame() {
+  cpu.current = parent;
+  if(!parent)
+    cpu.registers = regs;
+  }
+
+static uint32_t load32(const uint8_t* bytes) {
+  uint32_t value;
+  std::memcpy(&value,bytes,sizeof(value));
+  return value;
+  }
+
+Cpu32::Result Cpu32::exec(ptr32_t basePc, const uint8_t* code, size_t len) {
+  Frame frame(*this);
+  auto& r = frame.regs;
+  uint32_t pc = 0;
+  auto stop = [&](Stop reason) {
+    return Result{reason,basePc+pc,pc,r,frame.stack.size()};
     };
+  if(len==0)
+    return stop(Stop::End);
+  if(!code || !GuestMemory::validRange(basePc,len))
+    return stop(Stop::InvalidCode);
 
-  const Op1 op = Op1(readUInt8(ins, pc, len));
-  switch(op) {
-    case ASMINT_OP_pushIm: {
-      auto imm = readUInt32(ins, pc+1, len);
-      stack.push_back(imm);
-      pc += 4;
-      return true;
+  for(;;) {
+    const auto* ins = code+pc;
+    const auto left = len-pc;
+    const auto op = ins[0];
+    size_t width = 1;
+    switch(op) {
+      case 0x68: // PUSH imm32
+      case 0xb8: // MOV EAX,imm32
+      case 0xb9: // MOV ECX,imm32
+      case 0xba: // MOV EDX,imm32
+      case 0xa1: // MOV EAX,[addr]
+      case 0xe8: { // CALL rel32
+        width = 5;
+        if(left<width)
+          return stop(Stop::Truncated);
+        const auto imm = load32(ins+1);
+        switch(op) {
+          case 0x68: frame.stack.push_back(imm); break;
+          case 0xb8: r.eax = imm; break;
+          case 0xb9: r.ecx = imm; break;
+          case 0xba: r.edx = imm; break;
+          case 0xa1:
+            if(!memory.readWord(imm,r.eax))
+              return stop(Stop::InvalidMemory);
+            break;
+          case 0xe8:
+            callFunction(basePc+pc+5+imm);
+            if(frame.invalidArgument)
+              return stop(Stop::InvalidMemory);
+            break;
+          }
+        break;
+        }
+      case 0x50:
+        frame.stack.push_back(r.eax);
+        break;
+      case 0xc3:
+        return stop(Stop::Return);
+      case 0xe9: case 0xa2:
+        if(left<5)
+          return stop(Stop::Truncated);
+        [[fallthrough]];
+      case 0xfc: case 0xf3: case 0xa6: case 0x51:
+      case 0x58: case 0x59: case 0x60: case 0x61:
+        Log::e("ASMINT: unimplemented instruction: ",int32_t(op));
+        break;
+      default: {
+        if(left==1 && (op==0x89 || op==0x8b || op==0x8a || op==0x88 ||
+                       op==0x83 || op==0xd9 || op==0x0f))
+          return stop(Stop::Truncated);
+        const auto pair = left>=2 ? uint32_t(op) | (uint32_t(ins[1])<<8) : 0u;
+        width = 2;
+        switch(pair) {
+          case 0x0589: // MOV [addr],EAX
+          case 0x0d8b: { // MOV ECX,[addr]
+            width = 6;
+            if(left<width)
+              return stop(Stop::Truncated);
+            const auto addr = load32(ins+2);
+            const bool ok = pair==0x0589 ? memory.writeWord(addr,r.eax) : memory.readWord(addr,r.ecx);
+            if(!ok)
+              return stop(Stop::InvalidMemory);
+            break;
+            }
+          case 0xc483: // ADD ESP,imm8
+            width = 3;
+            if(left<width)
+              return stop(Stop::Truncated);
+            r.esp += ins[2];
+            break;
+          case 0x940f:
+            if(left<3)
+              return stop(Stop::Truncated);
+            if(ins[2]==0x05) {
+              if(left<7)
+                return stop(Stop::Truncated);
+              width = 3;
+              Log::e("ASMINT: unimplemented instruction: ",int32_t(0x05940f));
+              break;
+              }
+            [[fallthrough]];
+          default:
+            Log::e("ASMINT: unknown instruction: ",int32_t(left>=4 ? load32(ins) : 0));
+            return stop(Stop::Unknown);
+          case 0x1dd9: case 0x0d8a: case 0x158b: case 0x3d8b: case 0x358b:
+            // Preserve the stage 2 diagnostic sequence for unsupported MOV ESI.
+            if(left<6)
+              return stop(Stop::Truncated);
+            [[fallthrough]];
+          case 0xc083:
+            if(left<3)
+              return stop(Stop::Truncated);
+            [[fallthrough]];
+          case 0x008a: case 0x0888: case 0xc18b: case 0xc48b: case 0xc189:
+          case 0xd889: case 0xc58b: case 0xc78b:
+            Log::e("ASMINT: unimplemented instruction: ",int32_t(pair));
+            break;
+          }
+        }
       }
-    case ASMINT_OP_movImToEAX:{
-      eax = readUInt32(ins, pc+1, len);
-      pc += 4;
-      return true;
-      }
-    case ASMINT_OP_movImToECX: {
-      ecx = readUInt32(ins, pc+1, len);
-      pc += 4;
-      return true;
-      }
-    case ASMINT_OP_movImToEDX: {
-      edx = readUInt32(ins, pc+1, len);
-      pc += 4;
-      return true;
-      }
-    case ASMINT_OP_call: {
-      ptr32_t calle = readUInt32(ins, pc+1, len);
-      calle = basePc+pc+calle+5;
-      pc += 4;
-      callFunction(calle);
-      return true;
-      }
-    case ASMINT_OP_retn: {
-      //NOTE: 0xC3 is regular return
-      pc = ptr32_t(len);
-      return true;
-      }
-    case ASMINT_OP_nop:
-      break;
-    case ASMINT_OP_movMemToEAX: {
-      ptr32_t ptr = readUInt32(ins, pc+1, len);
-      pc += 4;
-      eax = uint32_t(mem32.readInt(ptr));
-      return true;
-      }
-    case ASMINT_OP_pushEAX: {
-      stack.push_back(eax);
-      return true;
-      }
-    case ASMINT_OP_jmp:
-    case ASMINT_OP_cld:
-    case ASMINT_OP_repz:
-    case ASMINT_OP_cmpsb:
-    case ASMINT_OP_pushECX:
-    case ASMINT_OP_popEAX:
-    case ASMINT_OP_popECX:
-    case ASMINT_OP_pusha:
-    case ASMINT_OP_popa:
-    case ASMINT_OP_movALToMem:
-      Log::e("ASMINT: unimplemented instruction: ", int32_t(op));
-      return true;
+    // End names the last completed instruction, even at UINT32_MAX.
+    if(width==left)
+      return stop(Stop::End);
+    pc += uint32_t(width);
     }
-  return false;
-  }
-
-bool Cpu32::exec2Byte(const ptr32_t basePc, ptr32_t& pc, const uint8_t* ins, size_t len) {
-  enum Op2:uint16_t {
-    ASMINT_OP_movEAXToMem     =  1417, //0x0589
-    ASMINT_OP_movEAXToAL      =   138, //0x008A
-    ASMINT_OP_movCLToEAX      =  2184, //0x0888
-    ASMINT_OP_floatStoreToMem =  7641, //0x1DD9
-    ASMINT_OP_addImToESP      = 50307, //0xC483
-    ASMINT_OP_movMemToECX     =  3467, //0x0D8B
-    ASMINT_OP_movMemToCL      =  3466, //0x0D8A
-    ASMINT_OP_movMemToEDX     =  5515, //0x158B
-    ASMINT_OP_movMemToEDI     = 15755, //0x3D8B
-    ASMINT_OP_movMemToESI     = 13707, //0x358B
-    ASMINT_OP_movECXtoEAX     = 49547, //0xC18B
-    ASMINT_OP_movESPtoEAX     = 50315, //0xC48B
-    ASMINT_OP_movEAXtoECX     = 49545, //0xC189
-    ASMINT_OP_movEBXtoEAX     = 55433, //0xD889
-    ASMINT_OP_movEBPtoEAX     = 50571, //0xC58B
-    ASMINT_OP_movEDItoEAX     = 51083, //0xC78B
-    ASMINT_OP_addImToEAX      = 49283, //0xC083
-    };
-
-  const Op2 op = Op2(readUInt16(ins, pc, len));
-  switch(op) {
-    case ASMINT_OP_movEAXToMem: {
-      ptr32_t mem = readUInt32(ins, pc+2, len);
-      pc += 4;
-      mem32.writeInt(mem, int32_t(eax));
-      return true;
-      }
-    case ASMINT_OP_addImToESP: {
-      //TODO: propper stack maintanance
-      uint8_t imm = readUInt8(ins, pc+2, len);
-      pc  += 1;
-      esp += imm;
-      return true;
-      }
-    case ASMINT_OP_movMemToECX: {
-      ptr32_t ptr = readUInt32(ins, pc+2, len);
-      pc += 4;
-      ecx = uint32_t(mem32.readInt(ptr));
-      return true;
-      }
-    case ASMINT_OP_movEAXToAL:
-    case ASMINT_OP_movCLToEAX:
-    case ASMINT_OP_floatStoreToMem:
-    case ASMINT_OP_movMemToCL:
-    case ASMINT_OP_movMemToEDX:
-    case ASMINT_OP_movMemToEDI:
-    case ASMINT_OP_movMemToESI:
-    case ASMINT_OP_movECXtoEAX:
-    case ASMINT_OP_movESPtoEAX:
-    case ASMINT_OP_movEAXtoECX:
-    case ASMINT_OP_movEBXtoEAX:
-    case ASMINT_OP_movEBPtoEAX:
-    case ASMINT_OP_movEDItoEAX:
-    case ASMINT_OP_addImToEAX:
-      Log::e("ASMINT: unimplemented instruction: ", int32_t(op));
-      return true;
-    }
-  return false;
-  }
-
-bool Cpu32::exec3Byte(const ptr32_t basePc, ptr32_t& pc, const uint8_t* ins, size_t len) {
-  enum Op3:uint32_t {
-    ASMINT_OP_setzMem = 365583, //0x05940F
-    };
-  const Op3 op = Op3(readUInt24(ins, pc, len));
-  switch(op) {
-    case ASMINT_OP_setzMem:
-      Log::e("ASMINT: unimplemented instruction: ", int32_t(op));
-      return true;
-    }
-  return false;
-  }
-
-uint8_t Cpu32::readUInt8(const uint8_t* code, size_t offset, size_t len) {
-  if(offset>=len)
-    return 0;
-  uint8_t ret = 0;
-  std::memcpy(&ret, code+offset, sizeof(uint8_t));
-  return ret;
-  }
-
-uint16_t Cpu32::readUInt16(const uint8_t* code, size_t offset, size_t len) {
-  if(offset+2>len)
-    return 0;
-  uint16_t ret = 0;
-  std::memcpy(&ret, code+offset, sizeof(uint16_t));
-  return ret;
-  }
-
-uint32_t Cpu32::readUInt24(const uint8_t* code, size_t offset, size_t len) {
-  if(offset+3>len)
-    return 0;
-  uint32_t ret = 0;
-  std::memcpy(&ret, code+offset, 3);
-  return ret;
-  }
-
-uint32_t Cpu32::readUInt32(const uint8_t* code, size_t offset, size_t len) {
-  if(offset+4>len)
-    return 0;
-  uint32_t ret = 0;
-  std::memcpy(&ret, code+offset, sizeof(uint32_t));
-  return ret;
   }
 
 void Cpu32::register_stdcall_inner(ptr32_t addr, std::function<void (Cpu32&)> f) {
@@ -244,28 +162,11 @@ void Cpu32::callFunction(ptr32_t func) {
     return;
     }
 
-  static std::unordered_set<ptr32_t> once;
-  if(!once.insert(func).second)
+  if(!unknownFunctions.insert(func).second)
     return;
 
   auto str = addressName(func);
   if(!str.empty())
     Log::d("ASMINT_OP_call: unknown external function: \"", str, "\"");else
     Log::d("ASMINT_OP_call: unknown external function: ", func);
-  }
-
-std::string Cpu32::popString() {
-  if(stack.size()==0)
-    return {};
-  auto ptr = stack.back();
-  stack.pop_back();
-
-  auto mem = mem32.deref<const zString>(ptr);
-  if(mem==nullptr || mem->len<=0)
-    return "";
-  auto chr = reinterpret_cast<const char*>(mem32.deref(mem->ptr, uint32_t(mem->len)));
-  if(chr==nullptr)
-    return "";
-  std::string ret(chr, size_t(mem->len));
-  return ret;
   }

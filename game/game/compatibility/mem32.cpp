@@ -260,7 +260,9 @@ void Mem32::free(ptr32_t address) {
   for(size_t i=0; i<region.size(); ++i) {
     if(region[i].address!=address)
       continue;
-    std::free(region[i].real);
+    if(region[i].status!=S_Pin)
+      std::free(region[i].real);
+    region[i].type   = Type::plain;
     region[i].real   = nullptr;
     region[i].status = S_Unused;
     compactage();
@@ -275,7 +277,7 @@ const void* Mem32::deref(ptr32_t address, uint32_t size) {
     Log::e("deref: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
     return nullptr;
     }
-  if(r->address+r->size < address+size) {
+  if(size>r->size-(address-r->address)) {
     Log::e("deref: memmory block is too small: ", reinterpret_cast<void*>(uint64_t(address)), " ", size);
     return nullptr;
     }
@@ -291,7 +293,7 @@ void* Mem32::derefv(ptr32_t address, uint32_t size) {
     Log::e("deref: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
     return nullptr;
     }
-  if(rgn->address+rgn->size < address+size) {
+  if(size>rgn->size-(address-rgn->address)) {
     Log::e("deref: memmory block is too small: ", reinterpret_cast<void*>(uint64_t(address)), " ", size);
     return nullptr;
     }
@@ -332,35 +334,58 @@ void Mem32::compactage() {
     }
   }
 
-void Mem32::writeInt(ptr32_t address, int32_t v) {
-  auto rgn = translate(address);
-  if(rgn==nullptr) {
-    Log::e("mem_writeint: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
-    return;
+Mem32::Region* Mem32::checkedRegion(ptr32_t address, size_t size, bool writing) {
+  auto r = implTranslate(address);
+  if(!r || !address)
+    return nullptr;
+  const auto offset = address-r->address;
+  if(size>r->size-offset)
+    return nullptr;
+  if(r->type!=Type::plain) {
+    auto cb = memMap.find(r->type);
+    if(cb==memMap.end() || !cb->second.read || (writing && !cb->second.write))
+      return nullptr;
+    // Synchronization touches whole elements, even for an unaligned read.
+    const auto stride = cb->second.elementSize;
+    if(!stride || offset+size>r->size-r->size%stride)
+      return nullptr;
     }
+  if(r->status==S_Callback && !r->real)
+    return translate(address);
+  return r->real ? r : nullptr;
+  }
 
-  memSyncRead(rgn->type, *rgn, address, 4); // memory hazzards othwerwise!
-  const ptr32_t dAddr = address-rgn->address;
-  auto ptr = reinterpret_cast<uint8_t*>(rgn->real)+dAddr;
-  std::memcpy(ptr,&v,4);
-  memSyncWrite(rgn->type, *rgn, address, 4);
+std::span<const uint8_t> Mem32::readBytes(uint32_t address, size_t size) {
+  auto r = checkedRegion(address,size,false);
+  if(!r)
+    return {};
+  // A callback may allocate another region and move the region table.
+  const auto regionCopy = *r;
+  memSyncRead(regionCopy.type,regionCopy,address,uint32_t(size));
+  return {static_cast<const uint8_t*>(regionCopy.real)+(address-regionCopy.address),size};
+  }
+
+bool Mem32::writeBytes(uint32_t address, std::span<const uint8_t> bytes) {
+  auto r = checkedRegion(address,bytes.size(),true);
+  if(!r)
+    return false;
+  const auto regionCopy = *r;
+  memSyncRead(regionCopy.type,regionCopy,address,uint32_t(bytes.size()));
+  std::memcpy(static_cast<uint8_t*>(regionCopy.real)+(address-regionCopy.address),bytes.data(),bytes.size());
+  memSyncWrite(regionCopy.type,regionCopy,address,uint32_t(bytes.size()));
+  return true;
+  }
+
+void Mem32::writeInt(ptr32_t address, int32_t v) {
+  if(!writeWord(address,uint32_t(v)))
+    Log::e("mem_writeint: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
   }
 
 int32_t Mem32::readInt(ptr32_t address) {
-  const auto r = translate(address);
-  if(r==nullptr) {
+  uint32_t value = 0;
+  if(!readWord(address,value))
     Log::e("mem_readint:  address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
-    return 0;
-    }
-
-  const auto    rgn   = *r;
-  const ptr32_t dAddr = address-rgn.address;
-  memSyncRead(rgn.type, rgn, address, 4);
-
-  auto ptr = reinterpret_cast<uint8_t*>(rgn.real)+dAddr;
-  int32_t ret = 0;
-  std::memcpy(&ret,ptr,4);
-  return ret;
+  return int32_t(value);
   }
 
 void Mem32::copyBytes(ptr32_t psrc, ptr32_t pdst, uint32_t size) {
@@ -397,6 +422,8 @@ void Mem32::copyBytes(ptr32_t psrc, ptr32_t pdst, uint32_t size) {
   }
 
 Mem32::Region* Mem32::implAlloc(uint32_t size) {
+  if(size>UINT32_MAX-(memAlign-1))
+    return nullptr;
   size = ((size+memAlign-1)/memAlign)*memAlign;
 
   for(size_t i=0; i<region.size(); ++i) {
@@ -419,6 +446,8 @@ Mem32::Region* Mem32::implAlloc(uint32_t size) {
   }
 
 Mem32::ptr32_t Mem32::realloc(ptr32_t address, uint32_t size) {
+  if(size>UINT32_MAX-(memAlign-1))
+    return 0;
   size = ((size+memAlign-1)/memAlign)*memAlign;
   if(implRealloc(address,size))
     return address;
@@ -461,7 +490,7 @@ Mem32::Region* Mem32::implAllocAt(ptr32_t address, uint32_t size) {
     auto& rgn = region[i];
 
     if(address!=0) {
-      if(!(rgn.address<=address && address+size<=rgn.address+rgn.size))
+      if(address<rgn.address || size>rgn.size || address-rgn.address>rgn.size-size)
         continue;
       } else {
       if(rgn.size<size)
@@ -546,7 +575,7 @@ bool Mem32::implRealloc(ptr32_t address, uint32_t nsize) {
 Mem32::Region* Mem32::implTranslate(ptr32_t address) {
   // TODO: binary-search
   for(auto& rgn:region) {
-    if(rgn.address<=address && address<rgn.address+rgn.size && rgn.status!=S_Unused)
+    if(rgn.address<=address && address-rgn.address<rgn.size && rgn.status!=S_Unused)
       return &rgn;
     }
   return nullptr;

@@ -1,4 +1,5 @@
 #include "directmemory.h"
+#include "zenginarguments.h"
 #include "waynet32.h"
 #include "scriptvob.h"
 #include "namedvobs.h"
@@ -119,7 +120,7 @@ const std::string& DirectMemory::memory_instance::get_string(const zenkit::Daeda
 
 
 DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
-  : gameScript(owner), vm(vm), cpu(mem32, [this](ptr32_t address) { return demangleAddress(address); }) {
+  : gameScript(owner), vm(vm), cpu(mem32, [this](ptr32_t address) { return demangleAddress(address); }, readStringArgument) {
   // Virtual pointers include bytecode/symbol addresses: accept snapshots only
   // for the same script, including string literals and original constants.
   scriptFingerprint = 14695981039346656037ull;
@@ -2214,7 +2215,21 @@ void DirectMemory::ASMINT_CallMyExternal() {
   auto ins = reinterpret_cast<const uint8_t*>(std::get<0>(mem));
   auto len = std::get<1>(mem);
 
-  cpu.exec(ASMINT_CallTarget, ins, len);
+  if(!ins || !len)
+    return;
+  auto result = cpu.exec(ASMINT_CallTarget, ins, len);
+  switch(result.reason) {
+    case Cpu32::Stop::InvalidMemory:
+    case Cpu32::Stop::InvalidCode:
+    case Cpu32::Stop::Truncated:
+      Log::e("ASMINT: ",result.reason==Cpu32::Stop::Truncated ? "truncated instruction" : "invalid memory",
+             " at ",result.address," offset ",result.offset);
+      break;
+    case Cpu32::Stop::Unknown:
+    case Cpu32::Stop::Return:
+    case Cpu32::Stop::End:
+      break;
+    }
   }
 
 void DirectMemory::setupMemoryFunctions() {

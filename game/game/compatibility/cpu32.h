@@ -4,25 +4,43 @@
 #include <cstddef>
 #include <vector>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
-#include "mem32instances.h"
-
-class Mem32;
+#include "guestmemory.h"
 
 class Cpu32 {
   public:
-    using ptr32_t = Compatibility::ptr32_t;
+    using ptr32_t = uint32_t;
 
     using AddressName = std::function<std::string_view(ptr32_t)>;
 
-    Cpu32(Mem32& mem32, AddressName addressName);
+    using StringReader = std::optional<std::string> (*)(GuestMemory&,ptr32_t);
 
-    void exec(const ptr32_t basePc, const uint8_t* code, size_t len);
+    struct Registers {
+      uint32_t eax = 0, ecx = 0, edx = 0, esp = 0;
+      bool operator==(const Registers&) const = default;
+      };
+
+    enum class Stop { End, Return, Unknown, Truncated, InvalidCode, InvalidMemory };
+
+    // Snapshot before frame cleanup. End identifies the last instruction (or base for empty code).
+    struct Result {
+      Stop      reason;
+      ptr32_t   address;
+      uint32_t  offset;
+      Registers registers;
+      size_t    stackDepth;
+      };
+
+    Cpu32(GuestMemory& memory, AddressName addressName, StringReader readString = nullptr);
+
+    Result exec(ptr32_t basePc, const uint8_t* code, size_t len);
 
     template<class R, class...Args>
     void register_stdcall(ptr32_t addr, const std::function<R(Args...)>& callback) {
@@ -34,7 +52,7 @@ class Cpu32 {
     template<class R, class...Args>
     void register_thiscall(ptr32_t addr, const std::function<R(Args...)>& callback) {
       register_stdcall_inner(addr, [callback](Cpu32& cpu32) {
-        cpu32.stack.push_back(cpu32.ecx);
+        cpu32.current->stack.push_back(cpu32.current->regs.ecx);
         cpu32.callExternal<R,Args...>(callback);
         });
       }
@@ -62,24 +80,26 @@ class Cpu32 {
       }
 
   private:
-    AddressName           addressName;
-    Mem32&                mem32;
-    std::vector<uint32_t> stack;
-    uint32_t              eax = 0;
-    uint32_t              ecx = 0;
-    uint32_t              edx = 0;
-    uint32_t              esp = 0;
+    // Each exec owns its arguments. A callback may re-enter the same CPU.
+    struct Frame {
+      explicit Frame(Cpu32& cpu);
+      ~Frame();
+
+      Cpu32&                cpu;
+      Frame*                parent;
+      Registers             regs;
+      std::vector<uint32_t> stack;
+      bool                  invalidArgument = false;
+      };
+
+    GuestMemory& memory;
+    AddressName  addressName;
+    StringReader readString;
+    Registers    registers;
+    Frame*       current = nullptr;
 
     std::unordered_map<ptr32_t, std::function<void(Cpu32&)>> stdcall_Overrides;
-
-    bool     exec1Byte(const ptr32_t basePc, ptr32_t& pc, const uint8_t* code, size_t len);
-    bool     exec2Byte(const ptr32_t basePc, ptr32_t& pc, const uint8_t* code, size_t len);
-    bool     exec3Byte(const ptr32_t basePc, ptr32_t& pc, const uint8_t* code, size_t len);
-
-    uint8_t  readUInt8 (const uint8_t* code, size_t offset, size_t len);
-    uint16_t readUInt16(const uint8_t* code, size_t offset, size_t len);
-    uint32_t readUInt24(const uint8_t* code, size_t offset, size_t len);
-    uint32_t readUInt32(const uint8_t* code, size_t offset, size_t len);
+    std::unordered_set<ptr32_t> unknownFunctions;
 
     void     register_stdcall_inner(ptr32_t addr, std::function<void(Cpu32&)> f);
 
@@ -87,40 +107,33 @@ class Cpu32 {
 
     template<class R, class...Args>
     void     callExternal(const std::function<R(Args...)>& callback) {
-      auto v = std::make_tuple(this->pop<Args>()...);
+      std::tuple<Args...> v{pop<Args>()...};
+      if(current->invalidArgument)
+        return;
       if constexpr(std::is_same<void,R>::value) {
         std::apply(callback, std::move(v));
         } else {
         auto r = std::apply(callback, std::move(v));
-        this->eax = uint32_t(r);
+        current->regs.eax = uint32_t(r);
         }
       }
 
     template<class T>
-    T           pop();
-
-    std::string popString();
+    T pop() {
+      auto& stack = current->stack;
+      if(stack.empty())
+        return {};
+      const auto value = stack.back();
+      stack.pop_back();
+      if constexpr(std::is_same_v<T,std::string>) {
+        if(readString!=nullptr) {
+          if(auto text = readString(memory,value))
+            return std::move(*text);
+          }
+        current->invalidArgument = true;
+        return {};
+        } else {
+        return T(value);
+        }
+      }
   };
-
-template<>
-inline int32_t Cpu32::pop<int>() {
-  if(stack.size()==0)
-    return 0;
-  auto ret = stack.back();
-  stack.pop_back();
-  return int32_t(ret);
-  }
-
-template<>
-inline Cpu32::ptr32_t Cpu32::pop<Cpu32::ptr32_t>() {
-  if(stack.size()==0)
-    return 0;
-  auto ret = stack.back();
-  stack.pop_back();
-  return Cpu32::ptr32_t(ret);
-  }
-
-template<>
-inline std::string Cpu32::pop<std::string>() {
-  return popString();
-  }

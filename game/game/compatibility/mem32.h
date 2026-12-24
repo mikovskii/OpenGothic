@@ -1,6 +1,9 @@
 #pragma once
 
+#include "guestmemory.h"
+
 #include <vector>
+#include <unordered_map>
 #include <cstdint>
 #include <functional>
 #include <type_traits>
@@ -12,13 +15,13 @@
 
 class Serialize;
 
-class Mem32 {
+class Mem32 : public GuestMemory {
   private:
     struct Region;
 
   public:
     Mem32();
-    ~Mem32();
+    ~Mem32() override;
 
     enum class Type : uint32_t {
       plain,
@@ -116,6 +119,10 @@ class Mem32 {
 
     void     implSetCallbackR(Type t, std::function<void (void*, uint32_t)> fn, size_t elt);
     void     implSetCallbackW(Type t, std::function<void (void*, uint32_t)> fn, size_t elt);
+
+    Region*  checkedRegion(ptr32_t address, size_t size, bool writing);
+    std::span<const uint8_t> readBytes(uint32_t address, size_t size) override;
+    bool     writeBytes(uint32_t address, std::span<const uint8_t> bytes) override;
 
     Region*  implAlloc(uint32_t size);
     Region*  implAllocAt(ptr32_t address, uint32_t size);
