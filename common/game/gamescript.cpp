@@ -1233,6 +1233,36 @@ void GameScript::updateDescription(const Item& item) {
     dma->updateItemDescription(item.handlePtr());
   }
 
+void GameScript::onItemInfo(const Item& item) {
+  if(dma!=nullptr)
+    dma->eventItemInfo(item.handlePtr());
+  }
+
+bool GameScript::isUnreadDocument(const Item& item) {
+  auto*      states = vm.find_symbol_by_name("DOCUMENTSREADSTATES");
+  const auto id     = item.handle().nutrition;
+  return states!=nullptr && item.mainFlag()==ITM_CAT_DOCS && 0<id && uint32_t(id)<states->count() &&
+         states->get_int(uint16_t(id))==0;
+  }
+
+std::vector<GameScript::InventoryCategory> GameScript::inventoryCategories() {
+  auto* groups = vm.find_symbol_by_name("INV_CAT_GROUPS");
+  auto* names  = vm.find_symbol_by_name("TXT_INV_CAT");
+  if(groups==nullptr || names==nullptr)
+    return {};
+  // CATINV_GETCATID: the categories follow invCatOrder, the first one holds all items.
+  std::vector<InventoryCategory> ret(1);
+  for(auto flags:Gothic::invCatOrder())
+    for(uint16_t i=1; i<groups->count() && i<names->count(); ++i) {
+      const int32_t group = groups->get_int(i);
+      if(flags==ITM_CAT_NONE || (group&int32_t(flags))==0)
+        continue;
+      if(std::none_of(ret.begin(),ret.end(),[&](auto& r){ return r.flags==group; }))
+        ret.push_back({group,names->get_string(i)});
+      }
+  return ret;
+  }
+
 // Callbacks add and remove items of the hero, so they run after the inventory operation: see tick
 void GameScript::onItemTaken(size_t item) {
   if(dma!=nullptr)

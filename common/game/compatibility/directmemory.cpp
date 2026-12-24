@@ -2382,6 +2382,7 @@ void DirectMemory::setupMemoryFunctions() {
   vm.override_function("MEM_WriteInt",         [this](int address, int val){ mem_writeint(address, val);          });
   vm.override_function("MEM_CopyBytes",        [this](int src, int dst, int size){ mem_copybytes(src, dst, size); });
   vm.override_function("MEM_ReadString",       [this](int sym){ return mem_readstring(sym);           });
+  vm.override_function("MEM_WriteString",      [this](int address, std::string_view v){ mem_writestring(address, v); });
   vm.override_function("MEM_ReadStatArr",      [this](zenkit::DaedalusVm& vm){ return mem_readstatarr(vm); });
   vm.override_function("MEM_WriteStatArr",     [this](zenkit::DaedalusVm& vm){ return mem_writestatarr(vm); });
 
@@ -2561,6 +2562,14 @@ std::string DirectMemory::mem_readstring(int address) {
     return str;
     }
   return "";
+  }
+
+void DirectMemory::mem_writestring(int address, std::string_view val) {
+  // copyBytes also updates native members. The previous buffer of the string stays allocated.
+  const auto tmp = mem32.alloc(sizeof(zString),"MEM_WriteString");
+  memAssignString(*mem32.deref<zString>(tmp),val);
+  mem32.copyBytes(tmp,ptr32_t(address),sizeof(zString));
+  mem32.free(tmp);
   }
 
 zenkit::DaedalusNakedCall DirectMemory::mem_readstatarr(zenkit::DaedalusVm& vm) {
@@ -3109,6 +3118,15 @@ void DirectMemory::updateItemDescription(const std::shared_ptr<zenkit::IItem>& i
   ScopeItem scope(vm,item);
   ScriptHooks::Register regs[] = {{"ECX",scriptVariable(scope.sym)}};
   hooks.call(vm,Archolos::ItemGetDescription,regs);
+  }
+
+void DirectMemory::eventItemInfo(const std::shared_ptr<zenkit::IItem>& item) {
+  ScopeItem scope(vm,item);
+  const auto stack = mem32.alloc(12,"hooked call stack"); // return address, item, view
+  mem32.writeInt(stack+4,scriptVariable(scope.sym));
+  ScriptHooks::Register regs[] = {{"ESP",int32_t(stack)}};
+  hooks.call(vm,Archolos::DrawItemInfo,regs);
+  mem32.free(stack);
   }
 
 void DirectMemory::eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item) {

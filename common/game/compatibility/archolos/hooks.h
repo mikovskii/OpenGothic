@@ -26,6 +26,7 @@ namespace Archolos {
     OnDamageScript     = 0x66e220, // oCNpc::OnDamage_Script, same registers, hit points already changed
     CreateFallDamage   = 0x681da0, // oCNpc::CreateFallDamage, npc in ECX
     NpcInventoryInsert = 0x70c8a8, // oCNpcInventory::Insert, inventory in ECX, item in ESI
+    DrawItemInfo       = 0x706e40, // oCItemContainer::DrawItemInfo, item and view on stack
     ItemGetDescription = 0x7120e0, // oCItem::GetDescription, item in ECX
     PickLockBreak      = 0x724001, // the lockpick survives if rand()%ECX is below the dexterity
     PickLockBreak2     = 0x724d41,
@@ -68,6 +69,7 @@ namespace Archolos {
     {"CREATEFALLDAMAGE_HOOK",       CreateFallDamage},
     {"OCNPCINVENTORY__INSERT_HOOK", NpcInventoryInsert},
     {"OCITEM__GETDESCRIPTION_HOOK", ItemGetDescription},
+    {"OCITEMCONTAINER__DRAWITEMINFO_HOOK", DrawItemInfo},
     {"BREAKLOCKPICKCHANCE_HOOK",    PickLockBreak},
     {"BREAKLOCKPICKCHANCE_HOOK",    PickLockBreak2},
     {"OCNPC__CHANGEATTRIBUTE_HOOK", ChangeAttribute},
@@ -125,6 +127,33 @@ namespace Archolos {
     "_FIXEQUIPBESTWEAPONS",
     // DialogMenu colors subtitles by speaker and shows the final boards without a name.
     "ZCVIEW__DIALOGMESSAGECXY_HOOK",
+    // InventoryMenu shows the categories: selection, title, keys and options of CatInv.
+    "CATINV_OPEN",
+    "CATINV_RIGHT",
+    "CATINV_LEFT",
+    "CATINV_HANDLEEVENTEDI",
+    "CATINV_HANDLEEVENTEBX",
+    "CATINV_HANDLEEVENTNPCINVENTORY",
+    "CATINV_DEADRESETCATEGORY",
+    "CATINV_DRAWCATEGORY",
+    "CATINV_CLAMPCATEGORY",
+    // They keep filtered copies of item lists. Inventory::Iterator filters the inventory itself.
+    "CATINV_CLOSE",
+    "CATINV_CONTAINERREMOVE",
+    "CATINV_CONTAINERINSERT",
+    "CATINV_NPCINVREMOVE",
+    "CATINV_NPCINVREMOVEBYPTR",
+    "CATINV_NPCINVREMOVEITEM",
+    "CATINV_NPCINVINSERT",
+    "CATINV_MANIPULATECREATELIST",
+    // InventoryMenu closes a body when all its items are taken, not when a category is empty.
+    "CATINV_PREVENTCLOSEDEADINV",
+    // The weapon key does not move the camera of an open chest.
+    "CATINV_DELAYMOBCAMERA",
+    // InventoryMenu draws an opaque background and marks unread documents.
+    "INVTRANSPARENCYHACK_HOOK",
+    "OCITEMCONTAINER__DRAW_HOOK",
+    "OCITEM__RENDERITEM_HOOK",
     // The called TELEMETRY_* functions are empty in the released scripts.
     "TELEMETRY_ONTRADELEFTHOOK",
     "TELEMETRY_ONTRADERIGHTHOOK",

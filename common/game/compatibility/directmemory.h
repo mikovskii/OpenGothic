@@ -65,6 +65,7 @@ class DirectMemory {
     void        restoreHooks();
     bool        isHeapRestored() const { return !restoreQuestCallbacks; }
     void        updateItemDescription(const std::shared_ptr<zenkit::IItem>& item);
+    void        eventItemInfo(const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemPicked(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemUsed(const std::shared_ptr<zenkit::IItem>& item);
@@ -255,6 +256,7 @@ class DirectMemory {
     void        mem_writeint      (int address, int val);
     void        mem_copybytes     (int src, int dst, int size);
     std::string mem_readstring    (int address);
+    void        mem_writestring(int address, std::string_view val);
     auto        mem_readstatarr   (zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall;
     auto        mem_writestatarr  (zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall;
     // pointers: MEM_Alloc and MEM_Free ##

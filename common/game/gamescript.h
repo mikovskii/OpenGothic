@@ -155,6 +155,10 @@ class GameScript final {
     int  invokeState(Npc* npc, Npc* other, Npc *victim, ScriptFn fn);
     void invokeItem (Npc* npc, Item& item, ScriptFn fn);
     void updateDescription(const Item& item);
+    void onItemInfo(const Item& item);
+    bool isUnreadDocument(const Item& item);
+    struct InventoryCategory { int32_t flags = 0; std::string name; };
+    auto inventoryCategories() -> std::vector<InventoryCategory>;
     void onItemTaken(size_t item);
     int32_t changeAttributeValue(Npc& npc, Attribute a, int32_t val);
     void onFallDamage(Npc& npc);

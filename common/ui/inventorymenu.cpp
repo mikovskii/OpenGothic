@@ -44,6 +44,8 @@ struct InventoryMenu::Page {
 
   virtual bool                is(const Inventory* i) const { return i==nullptr; }
   virtual Inventory::Iterator iterator() const { throw std::runtime_error("index out of range");  }
+
+  int32_t                     category = 0;
   };
 
 struct InventoryMenu::InvPage : InventoryMenu::Page {
@@ -51,7 +53,7 @@ struct InventoryMenu::InvPage : InventoryMenu::Page {
 
   bool                is(const Inventory* i) const override { return &inv==i; }
   Inventory::Iterator iterator() const override {
-    return inv.iterator(Inventory::T_Inventory);
+    return inv.iterator(Inventory::T_Inventory,category);
     }
 
   const Inventory& inv;
@@ -62,7 +64,7 @@ struct InventoryMenu::TradePage : InventoryMenu::Page {
 
   bool                is(const Inventory* i) const override { return &inv==i; }
   Inventory::Iterator iterator() const override {
-    return inv.iterator(Inventory::T_Trade);
+    return inv.iterator(Inventory::T_Trade,category);
     }
 
   const Inventory& inv;
@@ -73,7 +75,7 @@ struct InventoryMenu::RansackPage : InventoryMenu::Page {
 
   bool                is(const Inventory* i) const override { return &inv==i; }
   Inventory::Iterator iterator() const override {
-    return inv.iterator(Inventory::T_Ransack);
+    return inv.iterator(Inventory::T_Ransack,category);
     }
 
   const Inventory& inv;
@@ -85,6 +87,7 @@ InventoryMenu::InventoryMenu(const KeyCodec& key)
   selT = Resources::loadTexture("INV_SLOT_HIGHLIGHTED.TGA");
   selU = Resources::loadTexture("INV_SLOT_EQUIPPED.TGA");
   tex  = Resources::loadTexture("INV_BACK.TGA"); // INV_TITEL.TGA
+  unread = Resources::loadTexture("READ_DOCS_LABEL.TGA");
 
   int invMaxColumns = Gothic::settingsGetI("GAME","invMaxColumns");
   if(invMaxColumns>0)
@@ -127,6 +130,7 @@ void InventoryMenu::open(Npc &pl) {
   page   = 0;
   pagePl .reset(new InvPage  (pl.inventory()));
   pageOth.reset();
+  setupCategories();
   adjustScroll();
   update();
 
@@ -144,6 +148,7 @@ void InventoryMenu::trade(Npc &pl, Npc &tr) {
   page   = 0;
   pagePl .reset(new InvPage  (pl.inventory()));
   pageOth.reset(new TradePage(tr.inventory()));
+  setupCategories();
   adjustScroll();
   update();
   Gothic::inst().emitGlobalSound("TRADE_OPEN");
@@ -162,6 +167,7 @@ bool InventoryMenu::ransack(Npc &pl, Npc &tr) {
   page   = 0;
   pagePl .reset(new InvPage    (pl.inventory()));
   pageOth.reset(new RansackPage(tr.inventory()));
+  setupCategories();
   adjustScroll();
   update();
   Gothic::inst().emitGlobalSound("INV_OPEN");
@@ -187,6 +193,7 @@ void InventoryMenu::open(Npc &pl, Interactive &ch) {
   page   = 0;
   pagePl .reset(new InvPage(pl.inventory()));
   pageOth.reset(new InvPage(ch.inventory()));
+  setupCategories();
   adjustScroll();
   update();
   }
@@ -251,8 +258,94 @@ void InventoryMenu::tick(uint64_t /*dt*/) {
     }
   }
 
+void InventoryMenu::setupCategories() {
+  categories.clear();
+  if(auto* world = Gothic::inst().world())
+    categories = world->script().inventoryCategories();
+  showUnread     = Gothic::settingsGetI("GAME","showUnreadDocsIndicator")!=0;
+  categoryG1     = Gothic::settingsGetI("GAME","invCatG1Mode")!=0;
+  categoryOnLast = Gothic::settingsGetI("GAME","invCatChangeOnLast")!=0;
+  infoItem       = nullptr;
+
+  if(!categoryG1)
+    category = 0; else
+    category = std::max<size_t>(category,1);
+  if(category>=categories.size())
+    category = 0;
+  applyCategory();
+  }
+
+void InventoryMenu::applyCategory() {
+  const int32_t flags = category<categories.size() ? categories[category].flags : 0;
+  if(pagePl!=nullptr)
+    pagePl->category = flags;
+  if(pageOth!=nullptr)
+    pageOth->category = categoryG1 ? 0 : flags;
+  }
+
+bool InventoryMenu::setCategory(int pos) {
+  pos = std::clamp(pos, categoryG1 ? 1 : 0, int(categories.size())-1);
+  if(size_t(pos)==category)
+    return false;
+  category = size_t(pos);
+  applyCategory();
+  for(size_t i=(categoryG1 ? 1 : 0); i<2; ++i) {
+    pageLocal[i].sel   -= std::min(pageLocal[i].sel, pageLocal[i].scroll*columsCount);
+    pageLocal[i].scroll = 0;
+    }
+  return true;
+  }
+
+bool InventoryMenu::shiftCategory(int dir, bool force) {
+  if(categories.size()<2 || (categoryG1 && state!=State::Equip && state!=State::Chest))
+    return false;
+  if(force) {
+    setCategory(int(category)+dir);
+    return true;
+    }
+  if(!categoryOnLast)
+    return false;
+
+  auto& sel = activePageSel();
+  if(dir<0)
+    return sel.sel%columsCount==0 && setCategory(int(category)-1);
+  if((sel.sel+1)%columsCount!=0 && sel.sel+1<activePage().size())
+    return false;
+  if((categoryG1 && !isPlayerPage()) || !setCategory(int(category)+1))
+    return false;
+  // stay at the right edge, so the same key goes on to the next category
+  sel.sel += columsCount-1-sel.sel%columsCount;
+  return true;
+  }
+
+bool InventoryMenu::processCategoryKey(const KeyEvent& e) {
+  if(categories.size()<2)
+    return false;
+  if(e.key==KeyEvent::K_Home || e.key==KeyEvent::K_End) {
+    const bool end = e.key==KeyEvent::K_End;
+    if((e.modifier&Event::M_Shift)==Event::M_Shift) {
+      if(!categoryG1 || state==State::Equip || state==State::Chest)
+        setCategory(end ? int(categories.size())-1 : 0);
+      } else {
+      const size_t size = activePage().size();
+      activePageSel().sel = (end && size>0) ? size-1 : 0;
+      }
+    return true;
+    }
+  if((state==State::Chest || state==State::Trade) && keycodec.tr(e)==KeyCodec::Weapon) {
+    page = page==0 ? 1 : 0;
+    return true;
+    }
+  return false;
+  }
+
 void InventoryMenu::processMove(KeyEvent& e) {
-  auto key = keycodec.tr(e);
+  auto       key   = keycodec.tr(e);
+  const bool left  = key==KeyCodec::Left  || key==KeyCodec::RotateL;
+  const bool right = key==KeyCodec::Right || key==KeyCodec::RotateR;
+  if((left || right) && shiftCategory(left ? -1 : 1, (e.modifier&Event::M_Shift)==Event::M_Shift))
+    return;
+
   if(key==KeyCodec::Forward)
     moveUp();
   else if(key==KeyCodec::Back)
@@ -308,9 +401,13 @@ void InventoryMenu::keyDownEvent(KeyEvent &e) {
     return;
     }
 
+  infoItem = nullptr; // the action may change what is known about the item
   processMove(e);
 
-  if(keycodec.tr(e)==KeyCodec::Jump) {
+  if(processCategoryKey(e)) {
+    // selection only
+    }
+  else if(keycodec.tr(e)==KeyCodec::Jump) {
     lootMode = LootMode::Stack;
     takeTimer.start(200);
     onTakeStuff();
@@ -591,18 +688,24 @@ void InventoryMenu::drawAll(Painter &p, Npc &player, DrawPass pass) {
   if(chest!=nullptr){
     if(pass==DrawPass::Back)
       drawHeader(p,chest->displayName(),left,top);
+    if(pass==DrawPass::Back)
+      drawCategory(p,left+headerWidth(chest->displayName()),top,false);
     drawItems(p,pass,*pageOth,pageLocal[0],left,iy,wcount,hcount);
     }
 
   if(trader!=nullptr) {
     if(pass==DrawPass::Back)
       drawHeader(p,trader->displayName(),left,top);
+    if(pass==DrawPass::Back)
+      drawCategory(p,left+headerWidth(trader->displayName()),top,false);
     drawItems(p,pass,*pageOth,pageLocal[0],left,iy,wcount,hcount);
     }
 
   if(state!=State::Ransack) {
     if(pass==DrawPass::Back)
       drawGold (p,player,right-2*slotSize().w,top);
+    if(pass==DrawPass::Back)
+      drawCategory(p,right-2*slotSize().w,top,true);
     drawItems(p,pass,*pagePl,pageLocal[1],right-wcount*slotSize().w,iy,wcount,hcount);
     }
 
@@ -670,7 +773,15 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
     const int dsz = (id==sel.sel ? 5 : 0);
     renderer.drawItem(x-dsz, y-dsz, slotSize().w+2*dsz, slotSize().h+2*dsz, *it);
     } else {
-    auto fnt = Resources::font(scale);
+    auto  fnt   = Resources::font(scale);
+    auto* world = Gothic::inst().world();
+
+    if(showUnread && unread!=nullptr && world!=nullptr && world->script().isUnreadDocument(*it)) {
+      // part of the virtual 8192 cell
+      p.setBrush(*unread);
+      p.drawRect(x+slotSize().w*250/8192, y+slotSize().h*250/8192, slotSize().w*2000/8192, slotSize().h*2000/8192,
+                 0,0,unread->w(),unread->h());
+      }
 
     if(it.count()>1) {
       string_frm vint(int(it.count()));
@@ -705,14 +816,27 @@ void InventoryMenu::drawGold(Painter &p, Npc &player, int x, int y) {
   drawHeader(p,vint,x,y);
   }
 
+int InventoryMenu::headerWidth(std::string_view title) const {
+  const float scale = Gothic::interfaceScale(this);
+  return std::max(slotSize().w*2, Resources::font(scale).textSize(title).w+2*int(8*scale));
+  }
+
+void InventoryMenu::drawCategory(Painter &p, int x, int y, bool playerSide) {
+  if(category==0 || category>=categories.size() || (categoryG1 && !playerSide))
+    return;
+  // next to the title of the list, on the inner side
+  auto&     name = categories[category].name;
+  const int gap  = int(8*Gothic::interfaceScale(this));
+  drawHeader(p, name, playerSide ? x-gap-headerWidth(name) : x+gap, y);
+  }
+
 void InventoryMenu::drawHeader(Painter &p, std::string_view title, int x, int y) {
   const float scale = Gothic::interfaceScale(this);
   auto&       fnt   = Resources::font(scale);
 
   const int   tw    = fnt.textSize(title).w;
   const int   th    = fnt.textSize(title).h;
-  const int   padd  = int(8*scale);
-  const int   dw    = std::max(slotSize().w*2, tw+padd*2);
+  const int   dw    = headerWidth(title);
   const int   dh    = headerHeight();
 
   if(tex) {
@@ -743,8 +867,13 @@ void InventoryMenu::drawInfo(Painter &p) {
     return;
 
   auto& r = *pg.get(sel.sel);
-  if(auto* world = Gothic::inst().world())
+  if(auto* world = Gothic::inst().world()) {
     world->script().updateDescription(r);
+    if(infoItem!=&r) {
+      infoItem = &r;
+      world->script().onItemInfo(r);
+      }
+    }
   if(tex) {
     p.setBrush(*tex);
     p.drawRect(x,y,dw,dh,

@@ -64,23 +64,26 @@ bool Inventory::Iterator::isValid() const {
   return at<owner->items.size();
   }
 
-Inventory::Iterator::Iterator(Inventory::IteratorType t, const Inventory* owner)
-  :type(t), owner(owner) {
+Inventory::Iterator::Iterator(Inventory::IteratorType t, const Inventory* owner, int32_t category)
+  :type(t), owner(owner), category(category) {
   owner->sortItems();
   skipHidden();
   }
 
+bool Inventory::Iterator::isHidden(const Item& it) const {
+  if(category!=0 && (int32_t(it.mainFlag())&category)==0)
+    return true;
+  if(type==T_Trade)
+    return it.isEquipped() || it.isGold();
+  if(type==T_Ransack)
+    return !it.isLootable();
+  return false;
+  }
+
 void Inventory::Iterator::skipHidden() {
   auto& it = owner->items;
-  if(type==T_Trade) {
-    while(at<it.size() && (it[at]->isEquipped() || it[at]->isGold()))
-      ++at;
-    }
-  if(type==T_Ransack) {
-    while(at<it.size() && !it[at]->isLootable()) {
-      ++at;
-      }
-    }
+  while(at<it.size() && isHidden(*it[at]))
+    ++at;
   }
 
 
@@ -196,8 +199,8 @@ void Inventory::save(Serialize &fout) const {
   fout.write(curItem,stateItem);
   }
 
-Inventory::Iterator Inventory::iterator(IteratorType t) const {
-  return Iterator(t,this);
+Inventory::Iterator Inventory::iterator(IteratorType t, int32_t category) const {
+  return Iterator(t,this,category);
   }
 
 int32_t Inventory::priceOf(size_t cls) const {

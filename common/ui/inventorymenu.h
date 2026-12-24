@@ -6,6 +6,7 @@
 
 #include "graphics/inventoryrenderer.h"
 #include "game/inventory.h"
+#include "game/gamescript.h"
 #include "game/scriptitem.h"
 
 class Npc;
@@ -80,10 +81,19 @@ class InventoryMenu : public Tempest::Widget {
 
     const KeyCodec&           keycodec;
 
+    // Archolos item categories, the first one shows all items
+    std::vector<GameScript::InventoryCategory> categories;
+    size_t                    category         = 0;
+    bool                      categoryG1       = false; // no common list, only for the player's side
+    bool                      categoryOnLast   = false; // switch at the edge of the page
+    bool                      showUnread       = false;
+    const Item*               infoItem         = nullptr;
+
     const Tempest::Texture2d* tex =nullptr;
     const Tempest::Texture2d* slot=nullptr;
     const Tempest::Texture2d* selT=nullptr;
     const Tempest::Texture2d* selU=nullptr;
+    const Tempest::Texture2d* unread=nullptr;
 
     State                     state      =State::Closed;
     Npc*                      player     =nullptr;
@@ -114,6 +124,12 @@ class InventoryMenu : public Tempest::Widget {
     PageLocal&                activePageSel();
 
     void          processMove(Tempest::KeyEvent& e);
+    void          setupCategories();
+    void          applyCategory();
+    bool          setCategory(int pos);
+    bool          shiftCategory(int dir, bool force);
+    bool          processCategoryKey(const Tempest::KeyEvent& e);
+    bool          isPlayerPage() const { return pageOth==nullptr || page==1; }
     void          moveLeft(bool usePage);
     void          moveRight(bool usePage);
     void          moveUp();
@@ -127,6 +143,8 @@ class InventoryMenu : public Tempest::Widget {
     void          drawSlot  (Tempest::Painter& p, DrawPass pass, const Inventory::Iterator& it,
                              const Page& page, const PageLocal &sel, int x, int y, size_t id);
     void          drawGold  (Tempest::Painter& p, Npc &player, int x, int y);
+    int           headerWidth(std::string_view title) const;
+    void          drawCategory(Tempest::Painter& p, int x, int y, bool playerSide);
     void          drawHeader(Tempest::Painter& p, std::string_view title, int x, int y);
     void          drawInfo  (Tempest::Painter& p);
   };
