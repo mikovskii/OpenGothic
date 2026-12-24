@@ -128,6 +128,8 @@ MainWindow::MainWindow(Device& device)
 
   displayPos = Shortcut(*this,Event::M_Alt,Event::K_P);
   displayPos.onActivated.bind(this, &MainWindow::onMarvinKey<Event::K_P>);
+
+  setupGamepad();
   }
 
 MainWindow::~MainWindow() {
@@ -368,6 +370,7 @@ void MainWindow::mouseDownEvent(MouseEvent &event) {
       event.accept();
       return;
       }
+  padActive = false;
   if(event.button<sizeof(mouseP))
     mouseP[event.button]=true;
   auto act     = keycodec.tr(event);
@@ -405,6 +408,8 @@ void MainWindow::processMouse(MouseEvent& event, bool enable) {
   auto center = Point(w()/2,h()/2);
   if(enable && event.pos()!=center && hasFocus()) {
     dMouse += (event.pos()-center);
+    if(std::abs(dMouse.x)+std::abs(dMouse.y)>4)
+      padActive = false;
     setCursorPosition(center);
     }
   }
@@ -469,6 +474,8 @@ void MainWindow::mouseWheelEvent(MouseEvent &event) {
   }
 
 void MainWindow::keyDownEvent(KeyEvent &event) {
+  if(!padSending)
+    padActive = false;
   if(auto* world=Gothic::inst().world(); world!=nullptr) {
     const auto action=keycodec.tr(event);
     if((event.key==Event::K_ESCAPE || event.key==Event::K_Return ||
@@ -618,6 +625,11 @@ void MainWindow::keyUpEvent(KeyEvent &event) {
   auto act     = keycodec.tr(event);
   auto mapping = keycodec.mapping(event);
 
+  openScreen(act);
+  player.onKeyReleased(act, mapping);
+  }
+
+void MainWindow::openScreen(KeyCodec::Action act) {
   std::string_view menuEv;
   if(act==KeyCodec::Escape)
     menuEv = Gothic::inst().menuMain();
@@ -649,7 +661,6 @@ void MainWindow::keyUpEvent(KeyEvent &event) {
       }
     clearInput();
     }
-  player.onKeyReleased(act, mapping);
   }
 
 void MainWindow::focusEvent(FocusEvent &event) {
@@ -1061,6 +1072,7 @@ uint64_t MainWindow::tick() {
   if(document.isActive())
     clearInput();
   tickMouse(dt);
+  tickGamepad(dt);
   player.tickMove(dt);
   update();
   return dt;
@@ -1095,7 +1107,7 @@ void MainWindow::tickCamera(uint64_t dt) {
     else if(inventory.isActive()) {
       camera.setTarget(pos);
       }
-    else if(player.focus().npc!=nullptr && meleeFocus && pl!=nullptr) {
+    else if(player.focus().npc!=nullptr && meleeFocus && pl!=nullptr && !padCamera) {
       auto spin = camera.spin();
       spin.y = pl->rotation();
       camera.setSpin(spin);
@@ -1103,7 +1115,7 @@ void MainWindow::tickCamera(uint64_t dt) {
       }
     else if(pl!=nullptr && !camera.isFree()) {
       auto spin = camera.spin();
-      if(pl->interactive()==nullptr && !pl->isDown())
+      if(pl->interactive()==nullptr && !pl->isDown() && !padCamera)
         spin.y = pl->rotation();
       if(pl->isDive() && !camera.isMarvin())
         spin.x = -pl->rotationY();

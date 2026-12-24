@@ -318,6 +318,21 @@ bool InventoryMenu::shiftCategory(int dir, bool force) {
   return true;
   }
 
+void InventoryMenu::switchCategory(int dir) {
+  if(state==State::Closed || state==State::LockPicking)
+    return;
+  shiftCategory(dir,true);
+  adjustScroll();
+  update();
+  }
+
+size_t InventoryMenu::selectedItem() {
+  if(state==State::Closed || state==State::LockPicking)
+    return size_t(-1);
+  auto it = activePage().get(activePageSel().sel);
+  return it.isValid() ? it->clsId() : size_t(-1);
+  }
+
 bool InventoryMenu::processCategoryKey(const KeyEvent& e) {
   if(categories.size()<2)
     return false;

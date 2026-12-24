@@ -78,6 +78,9 @@ class KeyCodec final {
       Mapping mapping;
       };
 
+    /// @return A key that triggers the action, or K_NoKey when it has none.
+    Tempest::Event::KeyType key(Action a) const;
+
     static auto   keysStr(std::string_view keys) -> string_frm<64>;
 
     Action        tr(Tempest::KeyEvent const& e) const;    

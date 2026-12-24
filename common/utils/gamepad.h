@@ -1,0 +1,225 @@
+#pragma once
+
+#include <Tempest/GameController>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+/// Button layout and stick filtering, free of any game state.
+namespace Gamepad {
+
+using Button = Tempest::GameController::Button;
+
+// Stick directions act as extra buttons next to the native ones.
+constexpr uint32_t FirstStickBit = 20;
+constexpr Button LeftUp     = Button(1u << 20);
+constexpr Button LeftDown   = Button(1u << 21);
+constexpr Button LeftLeft   = Button(1u << 22);
+constexpr Button LeftRight  = Button(1u << 23);
+constexpr Button RightUp    = Button(1u << 24);
+constexpr Button RightDown  = Button(1u << 25);
+constexpr Button RightLeft  = Button(1u << 26);
+constexpr Button RightRight = Button(1u << 27);
+
+enum class Context : uint8_t {
+  None,      // loading, no input
+  Skip,      // video, chapter screen, document: any button closes
+  Menu,
+  Dialog,
+  Inventory, // items of the hero
+  Loot,      // chest, body, trade
+  Lock,
+  World,
+  Melee,
+  Ranged,
+  Magic,
+  };
+
+enum class Command : uint8_t {
+  None,
+  // keys for the ui, repeat while held
+  Up, Down, Left, Right,
+  // keys for the ui
+  Accept, Back, Delete, DropItem, TakeStack, SwitchSide,
+  PrevCategory, NextCategory,
+  // quick items: up, right, down, left
+  Assign0, Assign1, Assign2, Assign3,
+  Quick0,  Quick1,  Quick2,  Quick3,
+  // held in the world
+  Use, Jump, Attack, AttackLeft, AttackRight, Block, Aim,
+  // one shot
+  LockLeft, LockRight,
+  Cancel, Sneak, Weapon, DrawMelee, DrawRanged, DrawMagic, PrevSpell, NextSpell,
+  TargetLock, PrevTarget, NextTarget,
+  OpenMenu, OpenInventory, OpenJournal, OpenStatus, OpenMap, QuickSave, QuickLoad,
+  };
+
+inline bool has(Button mask, Button b) { return (mask & b)!=Button::None; }
+
+inline bool isRepeatable(Command c) { return Command::Up<=c && c<=Command::Right; }
+
+/// @param held   Buttons that were already down.
+/// @param locked The hero keeps a locked target.
+inline Command command(Context ctx, Button b, Button held, bool locked) {
+  const bool l1 = has(held,Button::LeftShoulder);
+  const bool l2 = has(held,Button::LeftTrigger);
+
+  if(ctx==Context::None)
+    return Command::None;
+
+  if(ctx==Context::Skip) {
+    switch(b) {
+      case Button::South: case Button::East: case Button::Menu: case Button::View:
+        return Command::Back;
+      default:
+        return Command::None;
+      }
+    }
+
+  if(ctx==Context::Lock) {
+    switch(b) {
+      case Button::DpadLeft:  case LeftLeft:  return Command::LockLeft;
+      case Button::DpadRight: case LeftRight: return Command::LockRight;
+      case Button::East:                      return Command::Cancel;
+      case Button::Menu:                      return Command::OpenMenu;
+      default:                                return Command::None;
+      }
+    }
+
+  if(ctx==Context::Inventory && l2) {
+    switch(b) {
+      case Button::DpadUp:    return Command::Assign0;
+      case Button::DpadRight: return Command::Assign1;
+      case Button::DpadDown:  return Command::Assign2;
+      case Button::DpadLeft:  return Command::Assign3;
+      default:                break;
+      }
+    }
+
+  if(ctx==Context::Menu || ctx==Context::Dialog || ctx==Context::Inventory || ctx==Context::Loot) {
+    switch(b) {
+      case Button::DpadUp:    case LeftUp:    return Command::Up;
+      case Button::DpadDown:  case LeftDown:  return Command::Down;
+      case Button::DpadLeft:  case LeftLeft:  return Command::Left;
+      case Button::DpadRight: case LeftRight: return Command::Right;
+      case Button::South:                     return Command::Accept;
+      case Button::East:                      return Command::Back;
+      default:                                break;
+      }
+    if(ctx==Context::Dialog)
+      return Command::None;
+    if(b==Button::Menu || b==Button::View)
+      return Command::Back;
+    if(ctx==Context::Menu)
+      return b==Button::West ? Command::Delete : Command::None;
+    if(b==Button::LeftShoulder)
+      return Command::PrevCategory;
+    if(b==Button::RightShoulder)
+      return Command::NextCategory;
+    if(ctx==Context::Inventory)
+      return b==Button::North ? Command::DropItem : Command::None;
+    if(b==Button::West)
+      return Command::TakeStack;
+    if(b==Button::LeftTrigger || b==Button::RightTrigger)
+      return Command::SwitchSide;
+    return Command::None;
+    }
+
+  // L1 is a modifier only while no weapon is drawn
+  if(ctx==Context::World && l1) {
+    switch(b) {
+      case Button::Menu:          return Command::QuickSave;
+      case Button::View:          return Command::QuickLoad;
+      case Button::RightShoulder: return Command::OpenJournal;
+      case Button::RightTrigger:  return Command::OpenStatus;
+      case Button::North:         return Command::OpenMap;
+      default:                    break;
+      }
+    }
+
+  switch(b) {
+    case Button::DpadUp:    return Command::Quick0;
+    case Button::DpadRight: return Command::Quick1;
+    case Button::DpadDown:  return Command::Quick2;
+    case Button::DpadLeft:  return Command::Quick3;
+    case Button::Menu:      return Command::OpenMenu;
+    case Button::View:      return Command::OpenInventory;
+    case Button::West:      return Command::Jump;
+    case Button::North:     return Command::Weapon;
+    case Button::East:      return Command::Cancel;
+    default:                break;
+    }
+
+  if(ctx==Context::World) {
+    switch(b) {
+      case Button::South:         return Command::Use;
+      case Button::RightThumb:    return Command::Sneak;
+      case Button::RightShoulder: return Command::DrawMagic;
+      case Button::RightTrigger:  return Command::DrawMelee;
+      case Button::LeftTrigger:   return Command::DrawRanged;
+      default:                    return Command::None;
+      }
+    }
+
+  if(b==Button::RightThumb)
+    return Command::TargetLock;
+  if(b==Button::RightTrigger)
+    return Command::Attack;
+  if(locked && b==RightLeft)
+    return Command::PrevTarget;
+  if(locked && b==RightRight)
+    return Command::NextTarget;
+
+  if(ctx==Context::Melee) {
+    switch(b) {
+      case Button::LeftShoulder:  return Command::AttackLeft;
+      case Button::RightShoulder: return Command::AttackRight;
+      case Button::LeftTrigger:   return Command::Block;
+      default:                    return Command::None;
+      }
+    }
+
+  const bool spell = ctx==Context::Magic && !locked;
+  switch(b) {
+    case Button::LeftTrigger:   return Command::Aim;
+    case Button::LeftShoulder:  return spell ? Command::PrevSpell : Command::PrevTarget;
+    case Button::RightShoulder: return spell ? Command::NextSpell : Command::NextTarget;
+    default:                    return Command::None;
+    }
+  }
+
+/// Radial dead zone; the rest of the travel is stretched back to [0..1].
+inline Tempest::Vec2 filter(Tempest::Vec2 v, float deadZone) {
+  const float len = std::sqrt(v.x*v.x + v.y*v.y);
+  if(!(len>deadZone))
+    return {};
+  const float out = std::min((len-deadZone)/(0.95f-deadZone), 1.f);
+  return {v.x*out/len, v.y*out/len};
+  }
+
+/// Turns a stick into one of four buttons, with a gap between press and release.
+/// @param first Button of the "up" direction.
+inline Button direction(Tempest::Vec2 v, Button prev, Button first) {
+  const uint32_t base = uint32_t(first);
+  const float    ax   = std::abs(v.x), ay = std::abs(v.y);
+  const float    held = has(prev,Button(base | base<<1)) ? ay : ax;
+  const float    lim  = prev==Button::None ? 0.6f : 0.4f;
+  if(std::max(ax,ay)<lim)
+    return Button::None;
+  // keep the axis until the other one clearly wins
+  if(prev!=Button::None && held>=lim && std::max(ax,ay)<held*1.3f) {
+    const bool vert = held==ay;
+    return Button(vert ? (v.y>0 ? base : base<<1) : (v.x<0 ? base<<2 : base<<3));
+    }
+  if(ay>=ax)
+    return Button(v.y>0 ? base : base<<1);
+  return Button(v.x<0 ? base<<2 : base<<3);
+  }
+
+/// Difference of two angles in degrees, [-180..180].
+inline float angleDiff(float to, float from) {
+  return std::remainder(to-from, 360.f);
+  }
+
+}

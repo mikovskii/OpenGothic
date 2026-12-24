@@ -142,6 +142,13 @@ KeyCodec::Action KeyCodec::tr(Tempest::MouseEvent const& e) const {
   return Idle;
   }
 
+Tempest::Event::KeyType KeyCodec::key(Action a) const {
+  for(auto& i:keys)
+    if(implTr(i.code).action==a)
+      return i.k;
+  return Tempest::Event::K_NoKey;
+  }
+
 KeyCodec::Mapping KeyCodec::mapping(Tempest::KeyEvent const& e) const {
   return implTr(keyToCode(e.key)).mapping;
   }

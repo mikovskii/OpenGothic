@@ -37,3 +37,4 @@ archolos_test(world_load archolos_shared "${data}/KM_Worlds.mod" "${scripts}" "$
     ARCHOLOS_ULRYK.ZEN ARCHOLOS_VOLFZACKE.ZEN ARCHOLOS_ENDGAME.ZEN)
 target_link_libraries(archolos_media PRIVATE Tempest)
 archolos_test(adapter archolos_shared)
+archolos_test(gamepad Tempest)

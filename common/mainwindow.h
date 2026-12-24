@@ -19,6 +19,7 @@
 #include <Tempest/Timer>
 #include <Tempest/Swapchain>
 
+#include <deque>
 #include <vector>
 #include <thread>
 
@@ -35,6 +36,7 @@
 #include "ui/consolewidget.h"
 #include "ui/touchinput.h"
 
+#include "utils/gamepad.h"
 #include "utils/keycodec.h"
 #include "resources.h"
 
@@ -92,6 +94,32 @@ class MainWindow : public Tempest::Window {
 
     void processMouse(Tempest::MouseEvent& event, bool enable);
     void tickMouse(uint64_t dt);
+
+    // see mainwindow_gamepad.cpp
+    struct PadEvent {
+      Gamepad::Button button = Gamepad::Button::None; // none releases everything
+      bool            down   = false;
+      };
+    struct PadHeld {
+      Gamepad::Button         button   = Gamepad::Button::None;
+      Gamepad::Command        command  = Gamepad::Command::None;
+      Tempest::Event::KeyType key      = Tempest::Event::K_NoKey;
+      uint32_t                id       = 0;
+      uint64_t                repeatAt = 0;
+      };
+    void setupGamepad();
+    void pollGamepad();
+    void processGamepad();
+    void tickGamepad(uint64_t dt);
+    auto gamepadContext() const -> Gamepad::Context;
+    void padSendKey(Tempest::Event::KeyType key, uint32_t id, bool down);
+    void padButtonDown(Gamepad::Button b);
+    void padButtonUp  (Gamepad::Button b);
+    void padCommand   (Gamepad::Command c);
+    void padCommandEnd(Gamepad::Command c);
+    void assignQuickItem(int slot);
+    void useQuickItem   (int slot);
+    void openScreen(KeyCodec::Action act);
     void onSettings();
 
     void setupUi();
@@ -163,6 +191,20 @@ class MainWindow : public Tempest::Window {
     Tempest::Point            dMouse;
     PlayerControl             player;
     uint64_t                  lastTick=0;
+
+    Tempest::Timer            padTimer;
+    std::vector<Tempest::GameController> padDevices;
+    size_t                    padCurrent=0;
+    std::deque<PadEvent>      padEvents;
+    std::vector<PadHeld>      padHeld;
+    Gamepad::Button           padMask=Gamepad::Button::None;
+    Gamepad::Button           padDir[2]={};
+    Tempest::Vec2             padStick[2];
+    uint32_t                  padKeyId=0;
+    bool                      padActive=false;  // the last input came from a gamepad
+    bool                      padSending=false;
+    bool                      padCamera=false;  // the camera doesn't follow the hero's rotation
+    bool                      padWalk=false;
 
     Tempest::Shortcut         funcKey[11];
     Tempest::Shortcut         displayPos;

@@ -51,6 +51,10 @@ class InventoryMenu : public Tempest::Widget {
     bool  isActive() const;
     void  onWorldChanged();
 
+    void  switchCategory(int dir);
+    /// @return Class of the selected item, or size_t(-1).
+    size_t selectedItem();
+
     void  tick(uint64_t dt);
     void  draw(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void  setScriptItems(const std::vector<ScriptItem>& items);

@@ -191,6 +191,11 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("GAME", "highlightMeleeFocus", 0);
   defaults->set("GAME", "useQuickSaveKeys",    1);
 
+  defaults->set("GAMEPAD", "enabled",          1);
+  defaults->set("GAMEPAD", "modernMovement",   1);
+  defaults->set("GAMEPAD", "sensitivity",      1.f);
+  defaults->set("GAMEPAD", "deadZone",         0.2f);
+
   defaults->set("GAME", "animatedWindows",     1);
   defaults->set("GAME", "subTitles",           1);
   defaults->set("GAME", "subTitlesPlayer",     1);

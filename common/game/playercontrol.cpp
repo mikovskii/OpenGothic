@@ -9,6 +9,7 @@
 #include "world/world.h"
 #include "ui/dialogmenu.h"
 #include "ui/inventorymenu.h"
+#include "utils/gamepad.h"
 #include "gothic.h"
 
 PlayerControl::PlayerControl(DialogMenu& dlg, InventoryMenu &inv)
@@ -37,7 +38,7 @@ void PlayerControl::setTarget(Npc *other) {
   const auto ws    = pl->weaponState();
   const bool melle = (ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H);
   if(other==nullptr) {
-    if(!(melle && ctrl[Action::ActionGeneric])) {
+    if(!(melle && (ctrl[Action::ActionGeneric] || targetLock))) {
       // dont lose focus in melee combat
       pl->setTarget(nullptr);
       }
@@ -233,6 +234,92 @@ void PlayerControl::onKeyReleased(KeyCodec::Action a, KeyCodec::Mapping mapping)
     }
   }
 
+void PlayerControl::onPadAttack(PadAttack a, bool pressed) {
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  if(a==PadAttack::Aim)
+    ctrl[Action::ActionGeneric] = pressed;
+
+  std::memset(actrl,0,sizeof(actrl));
+  if(!pressed) {
+    ctrl [Action::Forward] = false; // could be set by an attack in motion
+    actrl[ActGeneric]      = ctrl[Action::ActionGeneric];
+    return;
+    }
+  if(pl==nullptr || pl->weaponState()==WeaponState::NoWeapon || pl->interactive()!=nullptr || w->isCutsceneLock()) {
+    ctrl[Action::ActionGeneric] = false;
+    return;
+    }
+
+  actrl[ActGeneric] = ctrl[Action::ActionGeneric];
+  switch(a) {
+    case PadAttack::Forward:
+      if(pl->target()!=nullptr && pl->canFinish(*pl->target()) && !pl->isAttackAnim())
+        actrl[ActKill] = true;
+      else if(this->wantsToMoveForward() && pl->weaponState()!=WeaponState::Mage &&
+              pl->weaponState()!=WeaponState::Bow && pl->weaponState()!=WeaponState::CBow)
+        actrl[ActMove] = true;
+      else
+        actrl[ActForward] = true;
+      break;
+    case PadAttack::Left:
+      actrl[ActLeft] = true;
+      break;
+    case PadAttack::Right:
+      actrl[ActRight] = true;
+      break;
+    case PadAttack::Block:
+      actrl[ActBack] = true;
+      break;
+    case PadAttack::Aim:
+      break;
+    }
+  }
+
+void PlayerControl::setPadMove(float forward, float side, std::optional<float> heading) {
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  auto c  = Gothic::inst().camera();
+
+  // strafe where the camera already turns the hero
+  const bool strafe = pl!=nullptr && !pl->isDive() && !pl->isSwim() &&
+                      (pl->weaponState()!=WeaponState::NoWeapon || (c!=nullptr && c->isFirstPerson()));
+  movement.forwardBackward.pad = forward;
+  movement.strafeRightLeft.pad = strafe ? side : 0;
+  movement.turnRightLeft  .pad = strafe ? 0 : side;
+  padHeading                   = heading;
+  }
+
+void PlayerControl::toggleTargetLock() {
+  targetLock = !targetLock && currentFocus.npc!=nullptr;
+  }
+
+void PlayerControl::switchTarget(bool right) {
+  moveFocus(right ? ActRight : ActLeft);
+  if(currentFocus.npc!=nullptr)
+    setTarget(currentFocus.npc);
+  }
+
+void PlayerControl::drawSpell(int dir) {
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  if(pl==nullptr || w->isCutsceneLock())
+    return;
+
+  const uint8_t count = 8;
+  for(uint8_t i=0; i<count; ++i) {
+    const int     step = dir==0 ? i : dir*(i+1);
+    const uint8_t id   = uint8_t((lastSpell + step + count*2) % count);
+    if(pl->inventory().currentSpell(id)==nullptr)
+      continue;
+    if(dir!=0 && id==lastSpell)
+      return; // the only one
+    lastSpell         = id;
+    wctrl[Weapon3+id] = true;
+    return;
+    }
+  }
+
 auto PlayerControl::handleMovementAction(KeyCodec::ActionMapping actionMapping, bool pressed) -> void {
   auto[action, mapping] = actionMapping;
   auto mappingIndex = (mapping == KeyCodec::Mapping::Primary ? size_t(0) : size_t(1));
@@ -277,6 +364,16 @@ void PlayerControl::drawVobRay(DbgPainter& p) const {
   }
 
 void PlayerControl::tickFocus() {
+  if(targetLock) {
+    auto w  = Gothic::inst().world();
+    auto pl = w!=nullptr ? w->player() : nullptr;
+    // the focus could be gone together with the npc
+    currentFocus = w!=nullptr ? w->validateFocus(currentFocus) : Focus();
+    if(pl==nullptr || pl->weaponState()==WeaponState::NoWeapon || currentFocus.npc==nullptr || currentFocus.npc->isDead())
+      targetLock = false;
+    cacheFocus |= targetLock;
+    }
+
   auto previous = currentFocus.npc;
   currentFocus = findFocus(&currentFocus);
   setTarget(currentFocus.npc);
@@ -315,6 +412,7 @@ void PlayerControl::tickFocus() {
 
 void PlayerControl::clearFocus() {
   pendingTalk = false;
+  targetLock  = false;
   currentFocus = Focus();
   }
 
@@ -595,7 +693,7 @@ bool PlayerControl::tickMove(uint64_t dt) {
     marvinF8(dt);
   if(ctrl[Action::K_K] && Gothic::inst().isMarvinEnabled())
     marvinK(dt);
-  cacheFocus = ctrl[Action::ActionGeneric];
+  cacheFocus = ctrl[Action::ActionGeneric] || targetLock;
   if(camera!=nullptr)
     camera->setLookBack(ctrl[Action::LookBack]);
 
@@ -634,7 +732,7 @@ void PlayerControl::implMove(uint64_t dt) {
   float rspeed    = (pl.weaponState()==WeaponState::NoWeapon ? 90.f : 180.f)*(float(dt)/1000.f);
   auto  ws        = pl.weaponState();
   auto  bs        = pl.bodyStateMasked();
-  bool  allowRot  = !ctrl[KeyCodec::ActionGeneric] && pl.isRotationAllowed();
+  bool  allowRot  = !ctrl[KeyCodec::ActionGeneric] && !targetLock && pl.isRotationAllowed();
 
   Npc::Anim ani = Npc::Anim::Idle;
 
@@ -685,6 +783,7 @@ void PlayerControl::implMove(uint64_t dt) {
           bool ret = pl.drawMage(uint8_t(3+i));
           wctrl[Weapon3+i] = !ret;
           wctrlLast = static_cast<WeaponAction>(Weapon3+i);
+          lastSpell = i;
           if(ret) {
             if(auto spl = pl.inventory().currentSpell(i)) {
               Gothic::inst().onPrint(spl->description());
@@ -704,7 +803,15 @@ void PlayerControl::implMove(uint64_t dt) {
     }
 
   int rotation = 0;
-  if(allowRot) {
+  if(allowRot && padHeading) {
+    const float step = 720.f*(float(dt)/1000.f);
+    const float diff = Gamepad::angleDiff(*padHeading,rot);
+    rot      += std::min(std::max(diff,-step),step);
+    rotation  = std::abs(diff)<1.f ? 0 : (diff>0 ? -1 : 1);
+    rotMouse  = 0;
+    rotMouseY = 0;
+    }
+  else if(allowRot) {
     if(this->wantsToTurnLeft()) {
       rot += rspeed;
       rotation = -1;
@@ -968,7 +1075,7 @@ void PlayerControl::implMove(uint64_t dt) {
     }
 
   setAnimRotate(pl, rot, ani==Npc::Anim::Idle ? rotation : 0, movement.turnRightLeft.any(), dt);
-  if(actrl[ActGeneric] || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove()) {
+  if(actrl[ActGeneric] || targetLock || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove()) {
     processAutoRotate(pl,rot,dt);
     }
 
@@ -1004,10 +1111,10 @@ void PlayerControl::implMoveMobsi(Npc& pl, uint64_t /*dt*/) {
       inter->onKeyInput(KeyCodec::ActionGeneric);
       ctrl[KeyCodec::ActionGeneric] = false;
       }
-    else if(ctrl[KeyCodec::Forward]) {
+    else if(ctrl[KeyCodec::Forward] || movement.forwardBackward.pad>0.5f) {
       inter->onKeyInput(KeyCodec::Forward);
       }
-    else if(ctrl[KeyCodec::Back]) {
+    else if(ctrl[KeyCodec::Back] || movement.forwardBackward.pad<-0.5f) {
       inter->onKeyInput(KeyCodec::Back);
       }
     }
@@ -1085,7 +1192,7 @@ void PlayerControl::assignRunAngle(Npc& pl, float rotation, uint64_t dt) {
   auto  camera = Gothic::inst().camera();
 
   float dest = 0;
-  if(camera!=nullptr && pl.walkMode()==WalkBit::WM_Run && pl.bodyState()==BS_RUN) {
+  if(camera!=nullptr && !padHeading && pl.walkMode()==WalkBit::WM_Run && pl.bodyState()==BS_RUN) {
     const float az   = camera->azimuth();
     const float maxV = 14.5f;
     dest = std::min(std::abs(az), maxV)*(az>=0 ? 1 : -1);

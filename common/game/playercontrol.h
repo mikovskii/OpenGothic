@@ -5,6 +5,7 @@
 #include "constants.h"
 
 #include <array>
+#include <optional>
 
 class DialogMenu;
 class InventoryMenu;
@@ -37,6 +38,17 @@ class PlayerControl final {
     bool  interact(Item&        item);
 
     void  clearInput();
+
+    /// Actions of a gamepad: they don't depend on the keyboard control scheme.
+    enum class PadAttack : uint8_t { Forward, Left, Right, Block, Aim };
+    void  onPadAttack(PadAttack a, bool pressed);
+    /// @param heading direction to run to, in degrees; turns the hero instead of strafing
+    void  setPadMove(float forward, float side, std::optional<float> heading);
+    void  toggleTargetLock();
+    bool  hasTargetLock() const { return targetLock; }
+    void  switchTarget(bool right);
+    /// @param dir zero for the last used spell, otherwise previous or next one
+    void  drawSpell(int dir);
 
     void  setTarget(Npc* other);
     void  actionFocus(Npc& other);
@@ -84,11 +96,15 @@ class PlayerControl final {
         /// Reverse direction (e.g. S or Down arrow)
         std::array<bool, KeyCodec::NumMappings> reverse;
 
+        /// Deflection of a gamepad stick, [-1, 1]
+        float pad = 0;
+
         /// Current axis value (scale from -1 to 1)
         auto value() const -> float {
           return
               (this->anyMain() ? 1.f : 0.f)
-            + (this->anyReverse() ? -1.f : 0.f);
+            + (this->anyReverse() ? -1.f : 0.f)
+            + this->pad;
           }
 
         /// True if only one of directions is active
@@ -100,6 +116,7 @@ class PlayerControl final {
         void reset() {
           this->main.fill(false);
           this->reverse.fill(false);
+          this->pad = 0;
           }
 
       private:
@@ -140,6 +157,10 @@ class PlayerControl final {
     bool           actrl[7]={};
 
     WeaponAction   wctrlLast = WeaponAction::WeaponMele; //!< Reminder for weapon toggle.
+
+    std::optional<float> padHeading;                     //!< Direction of the stick, if it turns the hero.
+    bool           targetLock=false;
+    uint8_t        lastSpell=0;
 
     bool           cacheFocus=false;
     Focus          currentFocus;
