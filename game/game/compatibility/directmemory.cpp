@@ -1025,6 +1025,9 @@ void DirectMemory::load(Serialize& in) {
     if(name=="ASMINT_CallTarget" && size==sizeof(ASMINT_CallTarget)) return &ASMINT_CallTarget;
     return nullptr;
     });
+  // Older heaps pinned an uninitialized timer. LeGo 2.0 divides the next
+  // frame-function delay by this factor, even while resuming a saved world.
+  zTimer.restoreMotionFactor();
   focusNpc.clear();
   focusNpcAddress.clear();
   ASMINT_CallTargetPtr = mem32.pinAddress("ASMINT_CallTarget");

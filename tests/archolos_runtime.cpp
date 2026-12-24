@@ -1,3 +1,4 @@
+#include "game/compatibility/mem32instances.h"
 #include "game/compatibility/archolositems.h"
 #include "game/questlog.h"
 #include "game/compatibility/scriptoptions.h"
@@ -76,6 +77,16 @@ static void talkLoop(DaedalusVm& vm) {
   }
 
 int main(int argc, char** argv) {
+  static_assert(sizeof(Compatibility::zCTimer)==40);
+  Compatibility::zCTimer motionTimer{};
+  assert(std::bit_cast<float>(motionTimer.FACTORMOTION)==1.f);
+  motionTimer.FACTORMOTION = 0;
+  motionTimer.restoreMotionFactor();
+  assert(std::bit_cast<float>(motionTimer.FACTORMOTION)==1.f);
+  motionTimer.FACTORMOTION = std::bit_cast<int32_t>(0.5f);
+  motionTimer.restoreMotionFactor();
+  assert(std::bit_cast<float>(motionTimer.FACTORMOTION)==0.5f);
+
   if(argc!=2)
     return 2;
   Vfs vfs;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cstdint>
 //#include "mem32.h"
 
@@ -322,7 +323,13 @@ struct zError {
   };
 
 struct zCTimer {
-  int32_t FACTORMOTION;
+  static constexpr int32_t normalMotion = std::bit_cast<int32_t>(1.f);
+  void restoreMotionFactor() {
+    if(FACTORMOTION==0)
+      FACTORMOTION = normalMotion;
+    }
+
+  int32_t FACTORMOTION = normalMotion;
   int32_t FRAMETIMEFLOAT;
   int32_t TOTALTIMEFLOAT;
   int32_t FRAMETIMEFLOATSECS;
