@@ -4540,9 +4540,7 @@ void Npc::excRoutine(size_t callback) {
 
   // Living actors parked at TOT cannot walk back from the removal area.
   if(wasRemoved && r.point!=nullptr && r.wayPointName()!="TOT" && !isPlayer() && !isDead()) {
-    clearGoTo();
-    wayPath.clear();
-    attachToPoint(nullptr);
+    clearRoute();
     setPosition(r.point->position());
     setDirection(r.point->direction());
     owner.script().fixNpcPosition(*this,0,0);
@@ -4765,6 +4763,12 @@ void Npc::clearGoTo() {
     stopWalking();
     go2.clear();
     }
+  }
+
+void Npc::clearRoute() {
+  clearGoTo();
+  wayPath.clear();
+  attachToPoint(nullptr);
   }
 
 void Npc::stopWalking() {

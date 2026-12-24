@@ -194,6 +194,13 @@ void WayMatrix::marchPoints(DbgPainter &p) const {
 void WayMatrix::adjustWaypoints(std::vector<WayPoint> &wp) {
   for(auto& w:wp) {
     auto ray = world.physic()->landRay(w.position());
+    if(!ray.hasCol || w.pos.y-ray.v.y>maxGroundGap) {
+      // the point can be slightly under the floor it belongs to: ship decks
+      auto top = world.physic()->landRay(w.position()+Vec3(0,maxGroundGap,0),2.f*maxGroundGap);
+      if(top.hasCol) {
+        ray = top;
+        }
+      }
     if(ray.hasCol) {
       //NOTE: what about water?
       w.groundPos = ray.v;

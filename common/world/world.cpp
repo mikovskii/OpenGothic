@@ -1034,13 +1034,14 @@ const WayPoint* World::findWayPoint(const Tempest::Vec3& pos, std::string_view n
   }
 
 const WayPoint* World::findFreePoint(const Npc &npc, std::string_view name) const {
+  const auto pos = npc.centerPosition();
   if(auto p = npc.currentWayPoint()){
-    if(p->isFreePoint() && p->checkName(name)) {
+    // the point can be far away, if npc was moved by script
+    if(p->isFreePoint() && p->checkName(name) && wmatrix->isInRange(pos,*p)) {
       return p;
       }
     }
 
-  const auto pos = npc.centerPosition();
   return wmatrix->findFreePoint(pos,name,[&npc](const WayPoint& wp) -> bool {
     if(wp.isLocked())
       return false;

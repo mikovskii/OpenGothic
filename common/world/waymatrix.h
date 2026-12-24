@@ -29,6 +29,9 @@ class WayMatrix final {
     const WayPoint& deadPoint() const;
     void            buildIndex();
     const std::vector<WayPoint>& points() const { return wayPoints; }
+    bool            isInRange(const Tempest::Vec3& at, const WayPoint& wp) const {
+      return (wp.pos-at).quadLength()<distanceThreshold*distanceThreshold;
+      }
 
     const WayPoint* findWayPoint(std::string_view name) const;
     const WayPoint* findPoint(std::string_view name, bool inexact) const;
@@ -50,7 +53,8 @@ class WayMatrix final {
     // Harry(CoM) requires less(!) than 8 meters (~7.96)
     // Gothic 1 range is identical
     // Vanilla is buggy here as Vatras can't reach his praying spot from teaching location
-    float                  distanceThreshold = 800.f;
+    static constexpr float distanceThreshold = 800.f;
+    static constexpr float maxGroundGap      = 50.f;
 
     std::vector<WayEdge>   edges;
 

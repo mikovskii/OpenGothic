@@ -36,7 +36,7 @@ class OpenGothicAdapter final : public EngineAdapter {
       auto wp = world.findPoint(waypoint,false);
       if(!npc || !wp)
         return false;
-      npc->clearGoTo();
+      npc->clearRoute();
       npc->setPosition(wp->position());
       npc->setDirection(wp->direction());
       return true;

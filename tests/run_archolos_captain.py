@@ -59,6 +59,15 @@ try:
     ezekiel = re.findall(r"npc=NONE_3_EZEKIEL pos=([^ ]+) bs=(\d+) wp=(\S+)", trace)
     assert ezekiel and int(ezekiel[-1][1]) & 31 == 11, "Ezekiel did not sit after departure"
     assert ezekiel[-1][2] == "PART_13_DARRYL_DEAD", "Ezekiel retained his ship routine"
+    def track(npc, wp):
+        found = [tuple(map(float, pos.split(","))) for pos in
+                 re.findall(rf"npc={npc} pos=([^ ]+) bs=\d+ wp={wp}\b", trace)]
+        return [p for p in found if p[1] < 0]  # the scene removes actors to TOT, high above the ship
+    deck = track("NONE_3_EZEKIEL", "SHIP_EZEKIEL_02")
+    assert deck and all(abs(x - deck[0][0]) + abs(z - deck[0][2]) < 300 for x, _, z in deck), "Ezekiel walked off his place"
+    rupert = [x for x, _, _ in track("NONE_7_RUPERT", "SHIP_GUY_02")]
+    plank = next((i for i, x in enumerate(rupert) if x > -41000), None)
+    assert plank is not None and all(x > -41500 for x in rupert[plank:]), "Rupert left the plank"
     with zipfile.ZipFile(out / "save_slot_2.sav") as z:
         assert z.testzip() is None
         assert b"Captain sequence test" in z.read("header")
