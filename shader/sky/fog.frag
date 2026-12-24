@@ -113,20 +113,20 @@ vec4 fog(vec2 uv, float z) {
   const float distZ    = length(posz-pos0)*0.01; // meters
 
   // float d    = (dZ-d0)/(d1-d0);
-  // return vec4(debugColors[min(int(d*textureSize(fogLut,0).z), textureSize(fogLut,0).z-1)%MAX_DEBUG_COLORS], 1);
+  // return vec4(debugColor(uint(min(int(d*textureSize(fogLut,0).z), textureSize(fogLut,0).z-1))), 1);
 
 #if defined(GL_COMPUTE_SHADER)
   uint occlusion = 0;
   [[dont_unroll]]
   for(uint i=0; i<steps; ++i) {
-    float t      = (i+0.3)/float(steps);
+    float t      = (i+0.5)/float(steps);
     vec4  shPos  = mix(shPos0,shPos1,t+noise);
     bool  shadow = shadowFactor(shPos);
     occlusion = occlusion | ((shadow ? 1u : 0u) << uint(i));
     }
 #else
   vec3  scatteredLight = vec3(0.0);
-  vec4  prevVal        = textureLod(fogLut, vec3(uv,0), 0);
+  vec4  prevVal        = vec4(0.0); //textureLod(fogLut, vec3(uv,0), 0);
 #endif
 
 #if defined(GL_COMPUTE_SHADER)
@@ -152,10 +152,10 @@ vec4 fog(vec2 uv, float z) {
       i = (lsb<0) ? 31 : lsb-1;
     }
 
-    const float t   = (i+0.3)/float(steps);
+    const float t   = (i+0.5)/float(steps);
     const float dd  = (t*distZ)/(dist);
 
-    const vec4  val = textureLod(fogLut, vec3(uv,dd), 0);
+    const vec4  val = textureLod(fogLut, vec3(uv,dd), 0) * min(dd*steps*2.0, 1.0);
     scatteredLight += (val.rgb-prevVal.rgb)*shadow;
     prevVal = val;
     }
@@ -171,7 +171,7 @@ vec4 fog(vec2 uv, float z) {
   float d0   = linearDepth(dFogMin, scene.clipInfo);
   float d1   = linearDepth(dFogMax, scene.clipInfo);
   float d    = (dZ-d0)/(d1-d0);
-  // return vec4(debugColors[min(int(d*textureSize(fogLut,0).z), textureSize(fogLut,0).z-1)%MAX_DEBUG_COLORS], 0);
+  // return vec4(debugColor(uint(min(int(d*textureSize(fogLut,0).z), textureSize(fogLut,0).z-1))), 0);
 
   return textureLod(fogLut, vec3(uv,d), 0);
   }

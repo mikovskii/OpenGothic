@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(Gothic2Notr LANGUAGES C CXX)
+project(OpenGothic LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_OBJCXX_STANDARD ${CMAKE_CXX_STANDARD})
 set(BUILD_SHARED_LIBS OFF)
 
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/opengothic)
@@ -11,7 +12,14 @@ set(CMAKE_RELWITHDEBINFO_POSTFIX "")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_SKIP_RPATH ON)
 
-add_executable(${PROJECT_NAME})
+add_library(${PROJECT_NAME} STATIC)
+if(ANDROID)
+  add_library(Gothic2Notr SHARED)
+  add_library(Spacer SHARED)
+else()
+  add_executable(Gothic2Notr)
+  add_executable(Spacer)
+endif()
 
 if(MSVC)
   add_definitions(-D_USE_MATH_DEFINES)
@@ -51,54 +59,50 @@ if(WIN32)
 elseif(IOS)
   enable_language(OBJCXX)
   set(CMAKE_OSX_DEPLOYMENT_TARGET 15.0)
-  set_directory_properties("${CMAKE_SOURCE_DIR}" PROPERTIES
-    PROPERTY XCODE_STARTUP_PROJECT "${PROJECT_NAME}")
-  set_target_properties(${PROJECT_NAME} PROPERTIES
-    MACOSX_BUNDLE_INFO_PLIST "Info.plist.in"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "opengothic.gothic2"
-    MACOSX_BUNDLE_BUNDLE_VERSION 1
-    MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
-    XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "iPhone Developer")
 elseif(APPLE)
   enable_language(OBJCXX)
 endif()
 
 if(IOS)
-  file(GLOB_RECURSE ObjCSOURCES "game/*.mm")
+  file(GLOB_RECURSE ObjCSOURCES "common/*.mm")
 elseif(APPLE)
   target_link_libraries(${PROJECT_NAME} "-framework AppKit")
-  file(GLOB_RECURSE ObjCSOURCES "game/*.mm")
+  file(GLOB_RECURSE ObjCSOURCES "common/*.mm")
+  file(GLOB_RECURSE SPACER_OBJCXX_SOURCES "spacer/*.mm")
 endif()
 
 ## OpenGothic
 
 # sources
-file(GLOB_RECURSE OPENGOTHIC_SOURCES
-    "game/*.h"
-    "game/*.cpp")
+file(GLOB_RECURSE OPENGOTHIC_SOURCES "common/*.h" "common/*.cpp")
+file(GLOB_RECURSE SPACER_SOURCES "spacer/*.h" "spacer/*.cpp")
 
 if(APPLE AND NOT IOS)
   set(ARCHOLOS_SHARED_SOURCES
-      game/game/compatibility/adapter/worldbindings.cpp
-      game/game/compatibility/cpu32.cpp
-      game/game/compatibility/mem32.cpp
-      game/game/questlog.cpp
-      game/world/waypoint.cpp)
+      common/game/compatibility/adapter/worldbindings.cpp
+      common/game/compatibility/cpu32.cpp
+      common/game/compatibility/mem32.cpp
+      common/game/questlog.cpp
+      common/world/waypoint.cpp)
   list(TRANSFORM ARCHOLOS_SHARED_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
   list(REMOVE_ITEM OPENGOTHIC_SOURCES ${ARCHOLOS_SHARED_SOURCES})
   add_library(archolos_shared STATIC ${ARCHOLOS_SHARED_SOURCES})
-  target_compile_options(archolos_shared PRIVATE "$<TARGET_PROPERTY:Gothic2Notr,COMPILE_OPTIONS>")
+  target_compile_options(archolos_shared PRIVATE "$<TARGET_PROPERTY:OpenGothic,COMPILE_OPTIONS>")
   target_link_libraries(archolos_shared PUBLIC zenkit PRIVATE Tempest)
   target_link_libraries(${PROJECT_NAME} archolos_shared)
 endif()
 
-target_sources(${PROJECT_NAME} PRIVATE ${OPENGOTHIC_SOURCES} ${ObjCSOURCES} icon.rc)
+target_sources(${PROJECT_NAME} PRIVATE game/build.h ${OPENGOTHIC_SOURCES} ${ObjCSOURCES})
+target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/game")
 
 # shaders
 add_subdirectory(shader)
 target_link_libraries(${PROJECT_NAME} GothicShaders)
 
-include_directories("game")
+# editor icons and such
+add_subdirectory(spacer/assets)
+
+include_directories("common")
 
 ## submodule dependencies
 
@@ -111,6 +115,8 @@ endif()
 
 if(WIN32)
   target_link_libraries(${PROJECT_NAME} shlwapi DbgHelp)
+elseif(ANDROID)
+  target_link_libraries(${PROJECT_NAME} dl)
 elseif(UNIX)
   target_link_libraries(${PROJECT_NAME} -lpthread -ldl)
 endif()
@@ -134,6 +140,9 @@ target_link_libraries(${PROJECT_NAME} dmusic)
 add_definitions(-DTSF_NO_STDIO)
 include_directories(lib/TinySoundFont)
 
+# Rapidjson
+include_directories(lib/rapidjson/include)
+
 # Tempest
 if(WIN32)
   set(TEMPEST_BUILD_SHARED ON  CACHE INTERNAL "")
@@ -147,7 +156,7 @@ target_link_libraries(${PROJECT_NAME} Tempest)
 # zip
 include_directories(lib/miniz)
 add_definitions(-DMINIZ_NO_STDIO)
-add_library(miniz STATIC "lib/miniz/miniz.h" "lib/miniz/miniz.c")
+add_library(miniz STATIC EXCLUDE_FROM_ALL "lib/miniz/miniz.h" "lib/miniz/miniz.c")
 target_link_libraries(${PROJECT_NAME} miniz)
 
 # bullet physics
@@ -199,12 +208,43 @@ if(WIN32)
 endif()
 
 # in debug mode, enable sanitizers
-if(${CMAKE_BUILD_TYPE} MATCHES "Debug")
+if(${CMAKE_BUILD_TYPE} MATCHES "Debug" AND NOT ANDROID)
   add_compile_options(-fsanitize=address)
   add_compile_options(-fsanitize=leak)
   add_link_options   (-fsanitize=address)
   add_link_options   (-fsanitize=leak)
 endif()
 
+# the game
+if(IOS)
+  set_directory_properties("${CMAKE_SOURCE_DIR}" PROPERTIES
+    PROPERTY XCODE_STARTUP_PROJECT "Gothic2Notr")
+  set_target_properties(Gothic2Notr PROPERTIES
+    MACOSX_BUNDLE_INFO_PLIST "Info.plist.in"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "opengothic.gothic2"
+    MACOSX_BUNDLE_BUNDLE_VERSION 1
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
+    XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "iPhone Developer")
+endif()
+
+target_sources(Gothic2Notr PRIVATE game/main.cpp)
+if(WIN32)
+  target_sources(Gothic2Notr PRIVATE icon.rc)
+  set_source_files_properties(icon.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icon.ico")
+endif()
+target_link_libraries(Gothic2Notr PRIVATE OpenGothic)
+
+# editor
+target_sources(Spacer PRIVATE ${SPACER_SOURCES} ${SPACER_OBJCXX_SOURCES} spacer/main.cpp)
+target_include_directories(Spacer PRIVATE "spacer")
+target_link_libraries(Spacer PRIVATE OpenGothic SpacerAssets)
+
+if(ANDROID)
+  add_android_apk(OpenGothic-apk
+    PACKAGE_NAME org.opengothic.app
+    CODE Gothic2Notr
+    MANIFEST android/AndroidManifest.xml)
+endif()
+
 # installation
-install(TARGETS ${PROJECT_NAME} DESTINATION bin)
+install(TARGETS Gothic2Notr Spacer DESTINATION bin)

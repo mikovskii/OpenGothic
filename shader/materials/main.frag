@@ -119,7 +119,7 @@ vec3 diffuseLight(float a) {
 #else
   float light  = lambert(norm);
 #endif
-  float shadow = calcShadow(vec4(shInp.pos,1), 0, scene, textureSm0, textureSm1);
+  float shadow = calcShadow(vec4(shInp.pos,1), scene, textureSm0, textureSm1);
 
   vec3  lcolor  = scene.sunColor * light * shadow;
   vec3  ambient = scene.ambient + (norm.y*0.25+0.75) * NightAmbient * Fd_Lambert;
@@ -187,7 +187,7 @@ void mainGBuffer(vec4 t) {
   outNormal      = encodeNormal(shInp.normal);
   // outNormal      = vec4(flatNormal()*0.5 + vec3(0.5), 1.0);
 #if DEBUG_DRAW
-  outDiffuse.rgb *= debugColors[debugId%debugColors.length()];
+  outDiffuse.rgb *= debugColor(debugId);
 #endif
   }
 #endif
@@ -268,8 +268,7 @@ vec4 underWaterColorDepth(vec3 normal) {
   }
 
 vec3 waterScatter(vec3 back, vec3 normal, float len) {
-  float depth         = len / 5000.0; // 50 meters
-  vec3  transmittance = exp(-depth * vec3(4,2,1)*1.25);
+  vec3  transmittance = waterTransmittance(len);
   // note: less sun light and less obsevable light
   transmittance = transmittance*transmittance;
 
@@ -349,7 +348,7 @@ void main() {
 #endif
 
 #if DEBUG_DRAW && !defined(GBUFFER) && !defined(DEPTH_ONLY)
-  outColor   = vec4(debugColors[debugId%debugColors.length()],1.0);
+  outColor   = vec4(debugColor(debugId),1.0);
 #endif
 
   //outColor = vec4(inZ.xyz/inZ.w,1.0);

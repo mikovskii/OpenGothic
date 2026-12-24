@@ -1,0 +1,50 @@
+diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
+index 0773c39..052cdc3 100644
+--- a/include/zenkit/addon/daedalus.hh
++++ b/include/zenkit/addon/daedalus.hh
+@@ -214,6 +214,7 @@ namespace zenkit {
+ 		var int32_t lp;
+ 		var int32_t bodystate_interruptable_override;
+ 		var int32_t no_focus;
++		var int32_t focus_vob = 0;
+ 
+ 		ZKAPI static void register_(DaedalusScript& s);
+ 	};
+diff --git a/src/CutsceneLibrary.cc b/src/CutsceneLibrary.cc
+index 49bd4cd..1e3043d 100644
+--- a/src/CutsceneLibrary.cc
++++ b/src/CutsceneLibrary.cc
+@@ -109,7 +109,7 @@ namespace zenkit {
+ 			return it->name < n;
+ 		});
+ 
+-		if (result == this->blocks.end()) {
++		if (result == this->blocks.end() || (*result)->name != name) {
+ 			return nullptr;
+ 		}
+ 
+diff --git a/tests/TestCutsceneLibrary.cc b/tests/TestCutsceneLibrary.cc
+index b4e71fb..8797ed8 100644
+--- a/tests/TestCutsceneLibrary.cc
++++ b/tests/TestCutsceneLibrary.cc
+@@ -36,6 +36,20 @@ static void verify_g1(zenkit::CutsceneLibrary const& msgs) {
+ }
+ 
+ TEST_SUITE("CutsceneLibrary") {
++	TEST_CASE("CutsceneLibrary.exact_lookup") {
++		zenkit::CutsceneLibrary msgs;
++		CHECK_EQ(msgs.block_by_name(""), nullptr);
++		for (auto name : {"B", "D"}) {
++			auto block = std::make_shared<zenkit::CutsceneBlock>();
++			block->name = name;
++			msgs.blocks.push_back(block);
++		}
++		for (auto missing : {"", "A", "C", "E"})
++			CHECK_EQ(msgs.block_by_name(missing), nullptr);
++		CHECK_EQ(msgs.block_by_name("B"), msgs.blocks[0]);
++		CHECK_EQ(msgs.block_by_name("D"), msgs.blocks[1]);
++	}
++
+ 	TEST_CASE("CutsceneLibrary.load(GOTHIC1)") {
+ 		auto r = zenkit::Read::from("./samples/ou.proprietary.bin");
+ 		auto ar = zenkit::ReadArchive::from(r.get());

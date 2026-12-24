@@ -52,11 +52,15 @@ python3 tools/check_assets.py "$game"
 [[ "${1:-}" != --prepare ]] || exit 0
 if [[ "${1:-}" != --run ]]; then
   git submodule update --init --recursive
-  for patchFile in "$root"/patches/zenkit-{binary-header,model-tag}.patch; do
+  for patchFile in "$root"/patches/zenkit-{binary-header,model-tag,archolos-fork}.patch; do
     if ! git -C lib/ZenKit apply --reverse --check "$patchFile" 2>/dev/null; then
       git -C lib/ZenKit apply "$patchFile"
     fi
   done
+  patchFile="$root/patches/tempest-profile.patch"
+  if ! git -C lib/Tempest apply --reverse --check "$patchFile" 2>/dev/null; then
+    git -C lib/Tempest apply "$patchFile"
+  fi
   git log -5 --oneline
   git submodule status --recursive
   if ! command -v cmake >/dev/null; then brew install cmake; fi
