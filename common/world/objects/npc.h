@@ -429,6 +429,7 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    struct ItemTaken;
     struct Routine final {
       gtime            start;
       gtime            end;

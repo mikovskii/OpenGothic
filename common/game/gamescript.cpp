@@ -1231,6 +1231,33 @@ void GameScript::updateDescription(const Item& item) {
     dma->updateItemDescription(item.handlePtr());
   }
 
+// Callbacks add and remove items of the hero, so they run after the inventory operation: see tick
+void GameScript::onItemTaken(size_t item) {
+  if(dma!=nullptr)
+    takenItems.push_back(item);
+  }
+
+int32_t GameScript::changeAttributeValue(Npc& npc, Attribute a, int32_t val) {
+  // The script only replaces lethal changes. Skip bodies: it would give them one hitpoint.
+  const int32_t hp = npc.attribute(ATR_HITPOINTS);
+  if(dma==nullptr || a!=ATR_HITPOINTS || hp<=0 || hp+val>0)
+    return val;
+  return dma->changeAttributeValue(npc,a,val);
+  }
+
+void GameScript::onFallDamage(Npc& npc) {
+  if(dma!=nullptr)
+    dma->eventFallDamage(npc);
+  }
+
+int32_t GameScript::pickLockBreakRange() {
+  return dma!=nullptr ? std::max(1,dma->pickLockBreakRange()) : 100;
+  }
+
+bool GameScript::canOpenDeadNpc(Npc& npc) {
+  return dma==nullptr || dma->canOpenDeadNpc(npc);
+  }
+
 int GameScript::invokeMana(Npc &npc, Npc* target, int mana) {
   auto fn = vm.find_symbol_by_name("Spell_ProcessMana");
   if(fn==nullptr)
@@ -1582,6 +1609,12 @@ uint64_t GameScript::tickCount() const {
 
 void GameScript::tick(uint64_t dt) {
   speech.tick(tickCount());
+  if(auto* pl = world().player(); pl!=nullptr && !takenItems.empty()) {
+    for(auto id:std::exchange(takenItems,{})) {
+      Item item(world(),id,Item::T_Inventory);
+      dma->eventItemTaken(*pl,item.handlePtr());
+      }
+    }
   if(dma!=nullptr)
     dma->tick(dt);
   }

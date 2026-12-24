@@ -45,7 +45,11 @@ int main(int argc, char** argv) {
 
   auto* ecx = vm.find_symbol_by_name("ECX");
   ecx->set_int(77);
-  assert(!hooks.call(vm,GetDescription,"ECX",guestItem));
+  auto call = [&] {
+    ScriptHooks::Register regs[] = {{"ECX",int32_t(guestItem)}};
+    return hooks.call(vm,GetDescription,regs);
+    };
+  assert(!call());
 
   vm.call_function("INIT_CUSTOMITEMDESCRIPTION");
   vm.call_function("INIT_CUSTOMITEMDESCRIPTION"); // after loading a save
@@ -61,7 +65,7 @@ int main(int argc, char** argv) {
   for(int percent:{100,150,150,100}) {
     bonus->set_int(percent);
     callbacks = 0;
-    assert(hooks.call(vm,GetDescription,"ECX",guestItem));
+    assert(call());
     assert(callbacks==1 && ecx->get_int()==77);
     assert(item->change_value[0]==hp*percent/100);
     int shown = 0;
@@ -74,7 +78,7 @@ int main(int argc, char** argv) {
   item->magic = 0;
   item->change_value[0] = 5;
   callbacks = 0;
-  assert(hooks.call(vm,GetDescription,"ECX",guestItem));
+  assert(call());
   assert(callbacks==0 && item->change_value[0]==5);
   std::cout << "Item description hook from GOTHIC.DAT passed\n";
   }

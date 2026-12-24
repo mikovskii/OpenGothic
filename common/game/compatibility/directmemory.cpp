@@ -1,4 +1,5 @@
 #include "directmemory.h"
+#include "archolos/hooks.h"
 #include "archolos/items.h"
 #include "zenginarguments.h"
 #include "waynet32.h"
@@ -53,11 +54,6 @@ static float intBitsToFloat(int32_t i) {
   std::memcpy(&f, &i, sizeof(f));
   return f;
   }
-
-// Hooked addresses of Gothic II 2.6
-static constexpr uint32_t OCITEM__GETDESCRIPTION    = 0x7120e0;
-static constexpr uint32_t OCGAME__CHANGELEVEL_BEGIN = 0x6c7290;
-static constexpr uint32_t OCGAME__CHANGELEVEL_END   = 0x6c7acb;
 
 void DirectMemory::memory_instance::set_int(const zenkit::DaedalusSymbol& sym, uint16_t index, int32_t value) {
   if(owner.bindings.stale(worldRef))
@@ -2924,39 +2920,91 @@ void DirectMemory::setupUtilityFunctions() {
 // The snapshot restores the script flag that stops hooks from being registered twice,
 // but in the original game the hooks themselves live as long as the process.
 void DirectMemory::restoreHooks() {
-  if(vm.find_symbol_by_name("INIT_CUSTOMITEMDESCRIPTION")!=nullptr)
-    vm.call_function("INIT_CUSTOMITEMDESCRIPTION");
+  for(auto& h:Archolos::executedHooks)
+    if(auto* sym = vm.find_symbol_by_name(h.function))
+      hooks.add(h.address,sym->index());
   }
 
-// oCItem::GetDescription, item in ECX. Archolos attaches the same refresh to
-// oCItem::InitByScript and oCNpc::PutInInv; only the UI reads its result.
+// mem_ptrtoinst resolves this address to the current instance of the variable
+int32_t DirectMemory::scriptVariable(const zenkit::DaedalusSymbol& sym) const {
+  return int32_t(scriptVariables + sym.index()*ptr32_t(sizeof(ScriptVar)));
+  }
+
+namespace {
+struct ScopeItem {
+  ScopeItem(zenkit::DaedalusVm& vm, const std::shared_ptr<zenkit::IItem>& item)
+    :sym(*vm.global_item()), prev(sym.get_instance()) {
+    sym.set_instance(item);
+    }
+  ~ScopeItem() { sym.set_instance(prev); }
+
+  zenkit::DaedalusSymbol&                   sym;
+  std::shared_ptr<zenkit::DaedalusInstance> prev;
+  };
+}
+
 void DirectMemory::updateItemDescription(const std::shared_ptr<zenkit::IItem>& item) {
-  auto* sym = vm.global_item();
-  if(sym==nullptr)
+  ScopeItem scope(vm,item);
+  ScriptHooks::Register regs[] = {{"ECX",scriptVariable(scope.sym)}};
+  hooks.call(vm,Archolos::ItemGetDescription,regs);
+  }
+
+void DirectMemory::eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item) {
+  auto* owner = vm.find_symbol_by_name("OCNPCINVENTORY.OWNER");
+  if(owner==nullptr)
     return;
-  struct Restore {
-    zenkit::DaedalusSymbol&                   sym;
-    std::shared_ptr<zenkit::DaedalusInstance> prev;
-    ~Restore() { sym.set_instance(prev); }
-    } restore{*sym,sym->get_instance()};
-  sym->set_instance(item);
-  // mem_ptrtoinst resolves the address of a script variable to its native instance
-  hooks.call(vm,OCITEM__GETDESCRIPTION,"ECX",scriptVariables + sym->index()*ptr32_t(sizeof(ScriptVar)));
+  const auto offset    = ptr32_t(owner->offset_as_member());
+  const auto inventory = mem32.alloc(offset+4,"hooked oCNpcInventory");
+  mem32.writeInt(inventory+offset,int32_t(npcVob(npc)));
+
+  ScopeItem scope(vm,item);
+  ScriptHooks::Register regs[] = {{"ECX",int32_t(inventory)},{"ESI",scriptVariable(scope.sym)}};
+  hooks.call(vm,Archolos::NpcInventoryInsert,regs);
+  mem32.free(inventory);
+  }
+
+int32_t DirectMemory::changeAttributeValue(Npc& npc, int32_t attribute, int32_t value) {
+  const auto stack = mem32.alloc(12,"hooked call stack"); // return address, attribute, value
+  mem32.writeInt(stack+4,attribute);
+  mem32.writeInt(stack+8,value);
+  ScriptHooks::Register regs[] = {{"ESP",int32_t(stack)},{"ECX",int32_t(npcVob(npc))}};
+  hooks.call(vm,Archolos::ChangeAttribute,regs);
+  value = mem32.readInt(stack+8);
+  mem32.free(stack);
+  return value;
+  }
+
+void DirectMemory::eventFallDamage(Npc& npc) {
+  ScriptHooks::Register regs[] = {{"ECX",int32_t(npcVob(npc))}};
+  hooks.call(vm,Archolos::CreateFallDamage,regs);
+  }
+
+int32_t DirectMemory::pickLockBreakRange() {
+  ScriptHooks::Register regs[] = {{"ECX",100}};
+  hooks.call(vm,Archolos::PickLockBreak,regs);
+  return regs[0].value;
+  }
+
+bool DirectMemory::canOpenDeadNpc(Npc& npc) {
+  // The hook replaces an unlootable body with the hero, who is not dead.
+  const auto body = int32_t(npcVob(npc));
+  ScriptHooks::Register regs[] = {{"EAX",body}};
+  hooks.call(vm,Archolos::OpenDeadNpc,regs);
+  return regs[0].value==body;
   }
 
 void DirectMemory::setupHookEngine() {
   vm.override_function("HookEngineI", [this](int address, int oldInstr, zenkit::DaedalusFunction function){
     auto sym  = function.value;
-    switch(uint32_t(address)) {
-      case OCITEM__GETDESCRIPTION:
-        if(sym!=nullptr)
-          hooks.add(uint32_t(address),sym->index());
-        return;
-      case OCGAME__CHANGELEVEL_BEGIN: // GameSession::implChangeWorld calls these functions by name
-      case OCGAME__CHANGELEVEL_END:
-        return;
-      }
     auto name = sym==nullptr ? "" : sym->name().c_str();
+    for(auto& h:Archolos::executedHooks)
+      if(h.address==uint32_t(address) && h.function==name) {
+        hooks.add(h.address,sym->index());
+        return;
+        }
+    for(auto& h:Archolos::coveredHooks)
+      if(h==name)
+        return;
     Log::e("not implemented call [HookEngineI] (", reinterpret_cast<void*>(uint64_t(address)),
            " -> ", name, ")");
     });

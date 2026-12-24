@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // Script functions attached to engine addresses with HookEngineI. The engine has
@@ -21,23 +23,36 @@ class ScriptHooks {
       return true;
       }
 
-    // Scripts read the hooked call's registers from global variables.
-    bool call(zenkit::DaedalusVm& vm, uint32_t address, std::string_view reg, uint32_t value) const {
-      auto it   = hooks.find(address);
-      auto* var = vm.find_symbol_by_name(reg);
-      if(it==hooks.end() || var==nullptr)
+    struct Register {
+      std::string_view name;
+      int32_t          value;
+      };
+
+    // Scripts read and change the hooked call's registers through global variables.
+    bool call(zenkit::DaedalusVm& vm, uint32_t address, std::span<Register> regs) const {
+      auto it = hooks.find(address);
+      if(it==hooks.end())
         return false;
 
       struct Restore {
-        zenkit::DaedalusSymbol& var;
-        int32_t                 prev;
-        ~Restore() { var.set_int(prev); }
-        } restore{*var,var->get_int()};
-
-      for(auto id:it->second) {
-        var->set_int(int32_t(value));
-        vm.call_function<void>(vm.find_symbol_by_index(id));
+        std::vector<std::pair<zenkit::DaedalusSymbol*,int32_t>> vars;
+        ~Restore() {
+          for(auto& [var,value]:vars)
+            var->set_int(value);
+          }
+        } restore;
+      for(auto& r:regs) {
+        auto* var = vm.find_symbol_by_name(r.name);
+        if(var==nullptr)
+          return false;
+        restore.vars.emplace_back(var,var->get_int());
+        var->set_int(r.value);
         }
+
+      for(auto id:it->second)
+        vm.call_function<void>(vm.find_symbol_by_index(id));
+      for(size_t i=0;i<regs.size();++i)
+        regs[i].value = restore.vars[i].first->get_int();
       return true;
       }
 

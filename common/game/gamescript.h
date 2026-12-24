@@ -156,6 +156,11 @@ class GameScript final {
     int  invokeState(Npc* npc, Npc* other, Npc *victim, ScriptFn fn);
     void invokeItem (Npc* npc, Item& item, ScriptFn fn);
     void updateDescription(const Item& item);
+    void onItemTaken(size_t item);
+    int32_t changeAttributeValue(Npc& npc, Attribute a, int32_t val);
+    void onFallDamage(Npc& npc);
+    int32_t pickLockBreakRange();
+    bool canOpenDeadNpc(Npc& npc);
     int  invokeMana (Npc& npc, Npc* target, int mana);
     int  invokeManaRelease (Npc& npc, Npc* target, int mana);
     void invokeSpell(Npc& npc, Npc *target, Item&  fn);
@@ -492,6 +497,7 @@ class GameScript final {
     NpcProcessPolicy                                            aiProcessPolicy = NpcProcessPolicy::AiNormal;
 
     std::unique_ptr<DirectMemory>                               dma;
+    std::vector<size_t>                                         takenItems;
 
     std::unique_ptr<SpellDefinitions>                           spells;
     std::unique_ptr<SvmDefinitions>                             svm;

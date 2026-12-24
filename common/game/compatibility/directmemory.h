@@ -58,6 +58,11 @@ class DirectMemory {
     void        load(Serialize& in);
     void        restoreHooks();
     void        updateItemDescription(const std::shared_ptr<zenkit::IItem>& item);
+    void        eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
+    int32_t     changeAttributeValue(Npc& npc, int32_t attribute, int32_t value);
+    void        eventFallDamage(Npc& npc);
+    int32_t     pickLockBreakRange();
+    bool        canOpenDeadNpc(Npc& npc);
 
   private:
     using ptr32_t      = Mem32::ptr32_t;
@@ -95,6 +100,7 @@ class DirectMemory {
     Compatibility::WorldBindings bindings{mem32};
     Cpu32               cpu;
     ScriptHooks         hooks;
+    int32_t             scriptVariable(const zenkit::DaedalusSymbol& sym) const;
     uint64_t            scriptFingerprint = 0;
     uint64_t            frameDt = 0;
 

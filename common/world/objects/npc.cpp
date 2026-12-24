@@ -1272,6 +1272,9 @@ bool Npc::changeAttribute(Attribute a, int32_t val) {
       return false;
     }
 
+  if(val<0)
+    val = owner.script().changeAttributeValue(*this,a,val);
+
   hnpc->attribute[a]+=val;
   if(hnpc->attribute[a]<0)
     hnpc->attribute[a]=0;
@@ -2161,6 +2164,8 @@ void Npc::takeFallDamage(const Vec3& fallSpeed) {
       setAnim(lastHitType=='A' ? Anim::FallenA : Anim::FallenB);
       }
     }
+  if(DamageCalculator::fallDamage(*this,fallSpeed.length())>=1.f)
+    owner.script().onFallDamage(*this);
   auto dmg = DamageCalculator::damageFall(*this,fallSpeed.length());
   if(!dmg.hasHit)
     return;
@@ -3435,11 +3440,27 @@ void Npc::resumeAiRoutine() {
     }
   }
 
+// Tells the script about items that reach the hero's inventory while in scope
+struct Npc::ItemTaken {
+  ItemTaken(Npc& npc, size_t id):npc(npc), id(id), count(npc.itemCount(id)) {}
+  ~ItemTaken() {
+    if(npc.isPlayer() && npc.itemCount(id)>count)
+      npc.owner.script().onItemTaken(id);
+    }
+
+  Npc&   npc;
+  size_t id, count;
+  };
+
 Item* Npc::addItem(const size_t item, size_t count) {
+  ItemTaken event(*this,item);
   return invent.addItem(item,count,owner);
   }
 
 Item* Npc::addItem(std::unique_ptr<Item>&& i) {
+  if(i==nullptr)
+    return nullptr;
+  ItemTaken event(*this,i->clsId());
   return invent.addItem(std::move(i));
   }
 
@@ -3487,10 +3508,12 @@ void Npc::onWldItemRemoved(const Item& itm) {
   }
 
 void Npc::addItem(size_t id, Interactive &chest, size_t count) {
+  ItemTaken event(*this,id);
   Inventory::transfer(invent,chest.inventory(),nullptr,id,count,owner);
   }
 
 void Npc::addItem(size_t id, Npc &from, size_t count) {
+  ItemTaken event(*this,id);
   Inventory::transfer(invent,from.invent,&from,id,count,owner);
   }
 
@@ -3519,6 +3542,7 @@ void Npc::buyItem(size_t id, Npc &from, size_t count) {
     return;
     }
 
+  ItemTaken event(*this,id);
   Inventory::transfer(invent,from.invent,nullptr,id,count,owner);
   if(price>=0)
     invent.delItem(owner.script().goldId()->index(),size_t( price)*count,*this); else
