@@ -33,6 +33,16 @@ namespace Archolos {
     ChangeAttribute    = 0x72ff60, // oCNpc::ChangeAttribute, npc in ECX, attribute and value on stack
     GodMode            = 0x43324c, // god mode switched in CGameManager::HandleResultString
     MarvinMode         = 0x4344a3, // test mode enabled, same function
+    LogScreenInit      = 0x47b9b0, // oCMenu_Log::ScreenInit
+    LogShow            = 0x47f3e0, // oCMenu_Log::Show
+    LogSetTopics       = 0x47bf90, // oCMenu_Log::SetLogTopics
+    LogClose           = 0x47bde0, // end of oCMenu_Log
+    MenuItemHide       = 0x4e03a0, // zCMenuItem::Hide, item in ECX
+    MenuItemShow       = 0x4e0360, // zCMenuItem::Show, item in ECX
+    MenuListDraw       = 0x4e6550, // zCMenuItemList::DrawFront, list in ECX
+    MenuTextEvent      = 0x4e3340, // zCMenuItemText::HandleEvent, ECX is 4 bytes into the item, key on stack
+    StatusScreenShow   = 0x47ed60, // oCStatusScreen::Show
+    StatusBarsShow     = 0x6c2d90, // oCGame::SetShowPlayerStatus, flag on stack
     OpenDeadNpc        = 0x762996, // oCNpc::OpenDeadNpc, body in EAX
     };
 
@@ -74,6 +84,17 @@ namespace Archolos {
     {"BREAKLOCKPICKCHANCE_HOOK",    PickLockBreak2},
     {"OCNPC__CHANGEATTRIBUTE_HOOK", ChangeAttribute},
     {"OCNPC__OPENDEADNPC_HOOK",     OpenDeadNpc},
+    {"OCMENU_LOG__SCREENINIT",         LogScreenInit},
+    {"OCMENU_LOG__SHOW_HOOK",          LogShow},
+    {"OCMENU_LOG__SETLOGTOPICS_HOOK",  LogSetTopics},
+    {"OCMENU_LOG__CLOSE_HOOK",         LogClose},
+    {"MENUITEM_HIDE_HOOK",             MenuItemHide},
+    {"MENUITEM_SHOW_HOOK",             MenuItemShow},
+    {"ZCMENUITEMLIST__DRAWFRONT_HOOK", MenuListDraw},
+    {"ZCMENUITEMTEXT__HANDLEEVENT_HOOK", MenuTextEvent},
+    {"STATUSSCREENSHOW_HOOK",          StatusScreenShow},
+    {"STATUSBAROVERLAY_SETSHOW",       StatusBarsShow},
+    {"STATUSBAROVERLAY_UPDATE",        CutsceneStatus},
     {"HANDLERESULTSTRING_GODMODE_REPLACEHOOK",    GodMode},
     {"HANDLERESULTSTRING_MARVINMODE_REPLACEHOOK", MarvinMode},
     };
@@ -154,6 +175,21 @@ namespace Archolos {
     "INVTRANSPARENCYHACK_HOOK",
     "OCITEMCONTAINER__DRAW_HOOK",
     "OCITEM__RENDERITEM_HOOK",
+    // GameMenu draws the colors set by scripts.
+    "ZCMENUITEM__UPDATEFX_REPLACEFUNC",
+    // DirectMemory::drawUi draws script views above the native bars.
+    "STATUSBAROVERLAY_KEEPONTOP",
+    // The native save holds the script memory, the original one needs a file of its own.
+    "_BW_SAVEGAME",
+    "_BR_SETSELECTEDSLOT",
+    // DirectMemory::load compares the fingerprint of the scripts, SAVE_VERSION is part of it.
+    "PATCHSAVEGAMEVERSION_HOOK",
+    "PATCHSAVEGAMEVERSIONNAME_HOOK",
+    // MainWindow::loadGame picks the same random picture.
+    "UPDATELOADINGTEXTURE",
+    // GameScript::applySettings runs the parts that do not patch the original renderer.
+    "APPLYSOMESETTINGS_HOOK",
+    "APPLYSOMESETTINGSEND_HOOK",
     // The called TELEMETRY_* functions are empty in the released scripts.
     "TELEMETRY_ONTRADELEFTHOOK",
     "TELEMETRY_ONTRADERIGHTHOOK",

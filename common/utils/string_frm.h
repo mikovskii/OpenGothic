@@ -89,7 +89,7 @@ class alignas(64) string_frm {
       char* heap;
       };
 
-    void implFormat(char* out, size_t maxSz, size_t& at) {
+    void implFormat(char*, size_t, size_t& at) {
       at = 0;
       }
 

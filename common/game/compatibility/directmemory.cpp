@@ -198,6 +198,7 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
 
   setupInitFileFunctions();
   setupUiFunctions();
+  setupMenuFunctions();
   setupFontFunctions();
   setupNpcFunctions();
   setupWorldFunctions();
@@ -2645,6 +2646,10 @@ void DirectMemory::setupDirectFunctions() {
   vm.override_function("memint_stackpushinst",  [this](zenkit::DaedalusVm& vm) { return memint_stackpushinst(vm); });
   vm.override_function("memint_stackpushvar",   [this](zenkit::DaedalusVm& vm) { return memint_stackpushvar (vm); });
 
+  // The parameter stays on the stack for the following MEM_Call.
+  vm.override_function("MEM_PushIntParam",      [](zenkit::DaedalusVm& vm) { vm.push_int(vm.pop_int());          return zenkit::DaedalusNakedCall(); });
+  vm.override_function("MEM_PushStringParam",   [](zenkit::DaedalusVm& vm) { vm.push_string(std::string(vm.pop_string())); return zenkit::DaedalusNakedCall(); });
+
   vm.override_function("memint_popstring",      [this](zenkit::DaedalusVm& vm) { return memint_popstring(vm);     });
 
   vm.override_function("mem_popintresult",      [this](zenkit::DaedalusVm& vm) { return mem_popintresult(vm);     });
@@ -2893,6 +2898,31 @@ void DirectMemory::setupStringsFunctions() {
     for(auto& c:s)
       c = char(std::toupper(c));
     return s;
+    });
+
+  // The scripts build the parts through the zString of a local variable, which has no memory here.
+  static const auto split = [](std::string_view str, std::string_view sep) {
+    std::vector<std::string_view> ret;
+    if(sep.size()!=1) {
+      Log::e("STR_Split: Seperator must be a single character");
+      return ret;
+      }
+    for(size_t at=0;;) {
+      const auto end = str.find(sep,at);
+      ret.push_back(str.substr(at,end==std::string_view::npos ? end : end-at));
+      if(end==std::string_view::npos)
+        return ret;
+      at = end+1;
+      }
+    };
+  vm.override_function("STR_SplitCount", [](std::string_view str, std::string_view sep) { return int(split(str,sep).size()); });
+  vm.override_function("STR_Split", [](std::string_view str, std::string_view sep, int offset) -> std::string {
+    const auto parts = split(str,sep);
+    if(offset<0 || size_t(offset)>=parts.size()) {
+      Log::e("STR_Split: The string does not contain so many parts: ",offset);
+      return "";
+      }
+    return std::string(parts[size_t(offset)]);
     });
 
   // LeGo immplementation requires 'rw' access to 'callback memory'
@@ -3268,6 +3298,200 @@ bool DirectMemory::isMenuEnabled(bool& canSave) {
   canSave = mem32.readInt(save)!=0 && regs[0].value!=0;
   mem32.free(save);
   return regs[0].value!=0;
+  }
+
+bool DirectMemory::isStatusVisible() {
+  // The check is part of oCGame::UpdatePlayerStatus, its hook also updates the overlays of the bars.
+  const bool show = !isCutsceneMode(Archolos::CutsceneStatus);
+  if(show!=statusShown) {
+    statusShown = show;
+    memGame.SHOWPLAYERSTATUS = show ? 1 : 0;
+    const auto stack = mem32.alloc(8,"hooked call stack"); // return address, flag
+    mem32.writeInt(stack+4,show ? 1 : 0);
+    ScriptHooks::Register regs[] = {{"ESP",int32_t(stack)}};
+    hooks.call(vm,Archolos::StatusBarsShow,regs);
+    mem32.free(stack);
+    }
+  return show;
+  }
+
+void DirectMemory::setHealthBar(const Tempest::Rect& fill) {
+  auto* bar   = mem32.deref<const oCViewStatusBar>(memGame.HPBAR);
+  auto* range = bar!=nullptr && bar->RANGE_BAR!=0 ? mem32.deref<zCView>(bar->RANGE_BAR) : nullptr;
+  if(range==nullptr)
+    return;
+  range->PPOSX  = fill.x;
+  range->PPOSY  = fill.y;
+  range->PSIZEX = fill.w;
+  range->PSIZEY = fill.h;
+  }
+
+void DirectMemory::applySettings() {
+  // The inventory reads its options itself. The other parts of the hook patch the original renderer.
+  for(auto name : {"UNREADDOCUMENTS_APPLYSOMESETTINGS","SUMMONUI_APPLYSOMESETTINGS","VOMIT_APPLYSOMESETTINGS","FOODBONUS_APPLYSOMESETTINGS"})
+    if(auto* sym = vm.find_symbol_by_name(name))
+      vm.call_function(sym);
+  }
+
+void DirectMemory::setupMenuFunctions() {
+  // KmLib and Ikarus reach the items through the engine list, here they change menuState.
+  if(vm.find_symbol_by_name("MENUITEM_HIDE_HOOK")==nullptr)
+    return;
+  vm.override_function("MEM_GetMenuItemByString", [this](std::string_view name) { return int32_t(menuItemAddress(name)); });
+  vm.override_function("Update_Menu_Item", [this](std::string_view name, std::string_view text) {
+    menuState[std::string(name)].text = std::string(text);
+    });
+  vm.override_function("zCMenuItemText_SetText", [this](std::string_view name, std::string_view text) {
+    menuState[std::string(name)].text = std::string(text);
+    });
+  vm.override_function("zCMenuItemText_SetTopLine", [this](std::string_view name, int /*line*/) {
+    menuState[std::string(name)].scrollTop = true; // the scripts only use the first line
+    });
+  vm.override_function("zCMenuItem_SetFontColor", [this](std::string_view name, int color) {
+    menuState[std::string(name)].color = uint32_t(color);
+    });
+  vm.override_function("zCMenuItem_InsertBack", [this](std::string_view name, std::string_view img) {
+    menuState[std::string(name)].image = std::string(img);
+    });
+  vm.override_function("zCMenuItem__Hide",     [this](std::string_view name) { eventMenuShow(name,false); return 0; });
+  vm.override_function("zCMenuItem__Show",     [this](std::string_view name) { eventMenuShow(name,true);  return 0; });
+  vm.override_function("zCMenuItemList__Hide", [this](std::string_view name) {
+    menuState[std::string(name)].visible = false;
+    return 0;
+    });
+  vm.override_function("zCMenuItemList__DeleteContent", [this](std::string_view name) {
+    auto& list = menuState[std::string(name)];
+    list.isList = true;
+    list.topics.clear();
+    });
+  vm.override_function("zCMenuItemList__InsertEnd",
+                       [this](std::string_view title, std::string_view /*content*/, std::string_view name, std::string_view viewer) {
+    auto& list = menuState[std::string(name)];
+    list.isList = true;
+    list.viewer = std::string(viewer);
+    list.topics.emplace_back(title);
+    });
+  vm.override_function("zCMenuItemList__JumpTo", [this](std::string_view name, int id) { eventMenuSelect(name,id); });
+  vm.override_function("zCMenuItemList__JumpToNextEntry", [this](std::string_view name) {
+    eventMenuSelect(name,menuState[std::string(name)].current+1);
+    });
+  vm.override_function("zCMenuItemList__JumpToPrevEntry", [this](std::string_view name) {
+    eventMenuSelect(name,menuState[std::string(name)].current-1);
+    });
+  // The scripts press Home to scroll a shown text to the top, it already starts there.
+  vm.override_function("MEM_InsertKeyEvent", [](int /*key*/) {});
+  }
+
+DirectMemory::ptr32_t DirectMemory::menuItemAddress(std::string_view name) {
+  auto it = menuState.find(std::string(name));
+  return it!=menuState.end() ? it->second.address : 0;
+  }
+
+bool DirectMemory::eventMenuOpen(std::string_view menu, const std::vector<std::pair<std::string,uint32_t>>& items, float scale) {
+  eventMenuClose();
+  if(menu=="MENU_LOG" && vm.find_symbol_by_name("OCMENU_LOG__SHOW_HOOK")!=nullptr) {
+    auto* text  = vm.find_symbol_by_name("ZCMENUITEMTEXT");
+    auto* list  = vm.find_symbol_by_name("ZCMENUITEMLIST");
+    auto* id    = vm.find_symbol_by_name("ZCMENUITEM.ID");
+    auto* flags = vm.find_symbol_by_name("ZCMENUITEM.M_PARITEMFLAGS");
+    if(text==nullptr || list==nullptr || id==nullptr || flags==nullptr || items.empty())
+      return false;
+    openedMenu = menu;
+    const uint32_t size = std::max(text->class_size(),list->class_size());
+    for(auto& [name,flg] : items) {
+      const auto at = mem32.alloc(size,"zCMenuItem");
+      memAssignString(*mem32.deref<zString>(at+id->offset_as_member()),name);
+      mem32.writeInt(at+flags->offset_as_member(),int32_t(flg));
+      menuState[name].address = at;
+      }
+    hooks.call(vm,Archolos::LogScreenInit,{});
+    hooks.call(vm,Archolos::LogShow,{});
+    hooks.call(vm,Archolos::LogSetTopics,{});
+    eventMenuShow(items.front().first,false); // the first hidden item hides everything the mod has added
+    menuState[items.front().first].visible.reset();
+    return true;
+    }
+  if(menu=="MENU_STATUS" && vm.find_symbol_by_name("STATUSSCREENSHOW_HOOK")!=nullptr) {
+    openedMenu = menu;
+    ScriptHooks::Register regs[] = {{"ECX",0}};
+    hooks.call(vm,Archolos::StatusScreenShow,regs);
+    // The hook creates the bar with a delay, but the game is paused.
+    if(auto* bar = vm.find_symbol_by_name("STATUSSCREEN_CREATEEXPBAR")) {
+      vm.call_function("FF_REMOVE",int32_t(bar->index()));
+      const auto before = uiViewOrder;
+      // The script takes the scale of the health bar, but the menu has its own one.
+      const float hudScale = std::exchange(uiBarScale,scale);
+      setUiSize(uiWidth,uiHeight);
+      vm.call_function(bar);
+      uiBarScale = hudScale;
+      setUiSize(uiWidth,uiHeight);
+      for(auto v : uiViewOrder)
+        if(std::find(before.begin(),before.end(),v)==before.end())
+          menuViews.push_back(v);
+      }
+    return true;
+    }
+  return false;
+  }
+
+void DirectMemory::eventMenuClose() {
+  if(openedMenu=="MENU_LOG")
+    hooks.call(vm,Archolos::LogClose,{});
+  if(openedMenu=="MENU_STATUS")
+    vm.call_function("STATUSSCREENCLOSE_HOOK");
+  auto* id = vm.find_symbol_by_name("ZCMENUITEM.ID");
+  for(auto& [name,item] : menuState)
+    if(item.address!=0) {
+      mem32.free(mem32.deref<const zString>(item.address+id->offset_as_member())->ptr);
+      mem32.free(item.address);
+      }
+  menuState.clear();
+  menuViews.clear();
+  openedMenu.clear();
+  }
+
+void DirectMemory::eventMenuSelect(std::string_view name, int32_t topic) {
+  auto& list = menuState[std::string(name)];
+  list.current = std::clamp(topic,0,std::max(int32_t(list.topics.size())-1,0));
+  auto* cur = vm.find_symbol_by_name("ZCMENUITEMLIST.M_CUR_ELEMENT");
+  if(list.address==0 || cur==nullptr)
+    return;
+  mem32.writeInt(list.address+cur->offset_as_member(),list.current);
+  ScriptHooks::Register regs[] = {{"ECX",int32_t(list.address)}};
+  hooks.call(vm,Archolos::MenuListDraw,regs);
+  }
+
+void DirectMemory::eventMenuShow(std::string_view name, bool show) {
+  auto& item = menuState[std::string(name)];
+  item.visible = show;
+  if(item.address==0)
+    return;
+  ScriptHooks::Register regs[] = {{"ECX",int32_t(item.address)}};
+  hooks.call(vm,show ? Archolos::MenuItemShow : Archolos::MenuItemHide,regs);
+  }
+
+void DirectMemory::eventMenuKey(std::string_view name, std::string_view option) {
+  const auto item = menuItemAddress(name);
+  if(item==0)
+    return;
+  const auto stack = mem32.alloc(8,"hooked call stack"); // return address, key
+  mem32.writeInt(stack+4,vm.call_function<int>("MEM_GETKEY",option));
+  ScriptHooks::Register regs[] = {{"ECX",int32_t(item+4)},{"ESP",int32_t(stack)}};
+  hooks.call(vm,Archolos::MenuTextEvent,regs);
+  mem32.free(stack);
+  }
+
+Archolos::MenuState& DirectMemory::menuItems() {
+  auto* flags = vm.find_symbol_by_name("ZCMENUITEM.M_PARITEMFLAGS");
+  for(auto& [name,item] : menuState)
+    if(item.address!=0 && flags!=nullptr)
+      item.disabled = (mem32.readInt(item.address+flags->offset_as_member()) & int32_t(zenkit::MenuItemFlag::DISABLED))!=0;
+  return menuState;
+  }
+
+void DirectMemory::drawMenuUi(Tempest::Painter& p, Tempest::Point offset) {
+  for(auto v : menuViews)
+    drawUiView(p,v,offset);
   }
 
 bool DirectMemory::isFinalBoards() {
@@ -3980,6 +4204,40 @@ int DirectMemory::focusBarY(int height) {
   return bar->VPOSY==0 ? 10 : int((int64_t(bar->VPOSY)*height)/8192);
   }
 
+void DirectMemory::drawUiView(Tempest::Painter& p, ptr32_t ptr, Tempest::Point offset) {
+  constexpr int virtualSize = 8192;
+  const auto toPixel = [](int value, int size) {
+    return int((int64_t(value)*size)/virtualSize);
+    };
+  const auto  state = uiViews.find(ptr);
+  const auto* view  = state!=uiViews.end() ? mem32.deref<const zCView>(ptr) : nullptr;
+  if(view==nullptr || state->second.texture.empty())
+    return;
+  const auto& name = state->second.texture;
+  const auto* texture = Resources::loadTexture(name);
+  const int x = toPixel(view->VPOSX,uiWidth)+offset.x, y = toPixel(view->VPOSY,uiHeight)+offset.y;
+  const int w = toPixel(view->VSIZEX,uiWidth), h = toPixel(view->VSIZEY,uiHeight);
+  if(texture!=nullptr && w>0 && h>0) {
+    // zCView::Blit multiplies the texture by the view color and takes opacity from ALPHA.
+    // Screen fades rely on it: they draw DEFAULT.TGA, a purple checkerboard, in black.
+    const auto rgb = uint32_t(view->COLOR);
+    const Tempest::Color color(float((rgb>>16)&0xFF)/255.f,float((rgb>>8)&0xFF)/255.f,float(rgb&0xFF)/255.f,
+                               std::clamp(float(view->ALPHA)/255.f,0.f,1.f));
+    p.setBrush(Tempest::Brush(*texture,color,Tempest::Painter::Alpha));
+    p.drawRect(x,y,w,h,0,0,texture->w(),texture->h());
+    if(std::getenv("OPENGOTHIC_BUFF_PROBE")!=nullptr && name=="ITPO_SPEED2.TGA") {
+      static uint8_t loggedAlpha = 0;
+      if((view->ALPHA==255 && !(loggedAlpha&1)) || (view->ALPHA<128 && !(loggedAlpha&2))) {
+        loggedAlpha |= view->ALPHA==255 ? 1 : 2;
+        Log::i("[BUFF_UI] draw texture=",name," alpha=",view->ALPHA,
+               " rect=",x,",",y,",",w,",",h);
+        }
+      }
+    if(std::getenv("OPENGOTHIC_BOSS_UI_PROBE")!=nullptr)
+      Log::i("[BOSS_UI] draw texture=",name," rect=",x,",",y,",",w,",",h);
+    }
+  }
+
 void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barScale) {
   const bool resized = uiWidth!=std::max(width,1) || uiHeight!=std::max(height,1) || uiBarScale!=barScale;
   uiBarScale = barScale;
@@ -3994,31 +4252,6 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
   constexpr int virtualSize = 8192;
   const auto toPixel = [](int value, int size) {
     return int((int64_t(value)*size)/virtualSize);
-    };
-
-  const auto drawView = [&](const zCView* view, const std::string& name) {
-    const auto* texture = Resources::loadTexture(name);
-    const int x = toPixel(view->VPOSX,uiWidth), y = toPixel(view->VPOSY,uiHeight);
-    const int w = toPixel(view->VSIZEX,uiWidth), h = toPixel(view->VSIZEY,uiHeight);
-    if(texture!=nullptr && w>0 && h>0) {
-      // zCView::Blit multiplies the texture by the view color and takes opacity from ALPHA.
-      // Screen fades rely on it: they draw DEFAULT.TGA, a purple checkerboard, in black.
-      const auto rgb = uint32_t(view->COLOR);
-      const Tempest::Color color(float((rgb>>16)&0xFF)/255.f,float((rgb>>8)&0xFF)/255.f,float(rgb&0xFF)/255.f,
-                                 std::clamp(float(view->ALPHA)/255.f,0.f,1.f));
-      p.setBrush(Tempest::Brush(*texture,color,Tempest::Painter::Alpha));
-      p.drawRect(x,y,w,h,0,0,texture->w(),texture->h());
-      if(std::getenv("OPENGOTHIC_BUFF_PROBE")!=nullptr && name=="ITPO_SPEED2.TGA") {
-        static uint8_t loggedAlpha = 0;
-        if((view->ALPHA==255 && !(loggedAlpha&1)) || (view->ALPHA<128 && !(loggedAlpha&2))) {
-          loggedAlpha |= view->ALPHA==255 ? 1 : 2;
-          Log::i("[BUFF_UI] draw texture=",name," alpha=",view->ALPHA,
-                 " rect=",x,",",y,",",w,",",h);
-          }
-        }
-      if(std::getenv("OPENGOTHIC_BOSS_UI_PROBE")!=nullptr)
-        Log::i("[BOSS_UI] draw texture=",name," rect=",x,",",y,",",w,",",h);
-      }
     };
 
   // LeGo draws this list in oCGame::RenderX, below the views of the screen.
@@ -4036,9 +4269,8 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
     if(view==nullptr)
       continue;
     if(elt->ITMPTR==0) {
-      auto state = uiViews.find(elt->VIEW);
-      if(elt->VIEW_OPEN!=0 && state!=uiViews.end() && !state->second.texture.empty())
-        drawView(view,state->second.texture);
+      if(elt->VIEW_OPEN!=0)
+        drawUiView(p,elt->VIEW,Tempest::Point());
       continue;
       }
     // ITMPTR follows the global variable 'item', the instance is always right.
@@ -4060,9 +4292,8 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
       it = uiViewOrder.erase(it);
       continue;
       }
-    if(view->ISOPEN!=0 && view->ISCLOSED==0 && !state->second.texture.empty()) {
-      drawView(view,state->second.texture);
-      }
+    if(view->ISOPEN!=0 && view->ISCLOSED==0)
+      drawUiView(p,*it,Tempest::Point());
     ++it;
     }
 

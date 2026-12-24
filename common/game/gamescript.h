@@ -186,6 +186,9 @@ class GameScript final {
     bool isMenuEnabled(bool& canSave);
     bool isCutsceneLock();
     bool isStatusVisible();
+    void setHealthBar(const Tempest::Rect& fill);
+    void applySettings();
+    auto menuScripts() -> DirectMemory* { return dma.get(); }
     bool isHealthBarForced();
     bool canAutoEquip(Npc& npc);
     void onGodMode();

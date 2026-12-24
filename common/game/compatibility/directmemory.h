@@ -11,6 +11,7 @@
 #include "game/scriptitem.h"
 #include "game/gamescript.h"
 
+#include "archolos/menuitems.h"
 #include "adapter/worldbindings.h"
 #include "cpu32.h"
 #include "scripthooks.h"
@@ -80,6 +81,18 @@ class DirectMemory {
     void        countTradeGold(int32_t change);
     int32_t     pickLockLength(std::string_view code);
     bool        isMenuEnabled(bool& canSave);
+    bool        isStatusVisible();
+    void        setHealthBar(const Tempest::Rect& fill);
+    void        applySettings();
+
+    // The scripts work with the items of the open menu
+    bool        eventMenuOpen(std::string_view menu, const std::vector<std::pair<std::string,uint32_t>>& items, float scale);
+    void        eventMenuClose();
+    void        eventMenuSelect(std::string_view list, int32_t topic);
+    void        eventMenuShow(std::string_view item, bool show);
+    void        eventMenuKey(std::string_view item, std::string_view option);
+    auto        menuItems() -> Archolos::MenuState&;
+    void        drawMenuUi(Tempest::Painter& p, Tempest::Point offset);
     bool        isCutsceneMode(uint32_t check);
     bool        isHealthBarForced();
     bool        isFinalBoards();
@@ -306,6 +319,13 @@ class DirectMemory {
     void        setupInitFileFunctions();
     // gothic-ui
     void        setupUiFunctions();
+    void        setupMenuFunctions();
+    ptr32_t     menuItemAddress(std::string_view name);
+    void        drawUiView(Tempest::Painter& p, ptr32_t ptr, Tempest::Point offset);
+    Archolos::MenuState  menuState;
+    std::string          openedMenu;
+    std::vector<ptr32_t> menuViews;
+    bool                 statusShown = true;
     void        removeUiView(ptr32_t ptr);
     void        setupFontFunctions();
     void        tickUi(uint64_t dt);

@@ -11,13 +11,14 @@
 #include <memory>
 
 #include "game/savegameheader.h"
-#include "game/questlog.h"
+#include "journalselection.h"
 #include "utils/keycodec.h"
 
 class Gothic;
 class MenuRoot;
 class Npc;
 class GthFont;
+class DirectMemory;
 
 class GameMenu : public Tempest::Widget {
   public:
@@ -50,6 +51,7 @@ class GameMenu : public Tempest::Widget {
 
     struct ListContentDialog;
     struct ListViewDialog;
+    struct ScriptListDialog;
     struct KeyEditDialog;
     struct SavNameDialog;
     struct Item {
@@ -60,7 +62,14 @@ class GameMenu : public Tempest::Widget {
       Tempest::Pixmap                     savPriview;
       int32_t                             value   = 0;
       int32_t                             scroll  = 0;
+      JournalSelection                    selection;
       bool                                visible = true;
+      // set by game scripts
+      uint32_t                            color   = 0xFFFFFFFF;
+      bool                                isScriptList = false;
+      bool                                onTop        = false; // shown over the other items
+      std::vector<std::string>            topics;
+      std::string                         viewer;
       };
 
     MenuRoot&                             owner;
@@ -71,6 +80,8 @@ class GameMenu : public Tempest::Widget {
     const Tempest::Texture2d*             down = nullptr;
 
     std::shared_ptr<zenkit::IMenu>        menu={};
+    std::string                           section;
+    bool                                  scripted=false;
     const Tempest::Texture2d*             back=nullptr;
     const Tempest::Texture2d*             slider=nullptr;
     Tempest::Texture2d                    savThumb;
@@ -90,6 +101,12 @@ class GameMenu : public Tempest::Widget {
     void                                  drawSlider(Tempest::Painter& p, Item& it, int x, int y, int w, int h);
     void                                  drawQuestList(Tempest::Painter& p, Item& it, int x, int y, int w, int h,
                                                         const QuestLog& log, QuestStat st);
+
+    void                                  drawTopics(Tempest::Painter& p, Item& it, int x, int y, int w, int h);
+
+    static DirectMemory*                  menuScripts();
+    void                                  openScripts();
+    void                                  applyScripts();
 
     Item*                                 selectedItem();
     Tempest::Rect                         itemRect(const Item& item) const;

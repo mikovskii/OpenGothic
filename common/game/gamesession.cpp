@@ -537,6 +537,7 @@ void GameSession::callInit() {
   string_frm init("init_",name);
   if(vm->hasSymbolName(init))
     vm->getVm().call_function(init);
+  vm->applySettings();
   }
 
 void GameSession::initScriptsAfterLoad() {

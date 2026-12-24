@@ -1385,7 +1385,17 @@ bool GameScript::isCutsceneLock() {
   }
 
 bool GameScript::isStatusVisible() {
-  return dma==nullptr || !dma->isCutsceneMode(Archolos::CutsceneStatus);
+  return dma==nullptr || dma->isStatusVisible();
+  }
+
+void GameScript::setHealthBar(const Tempest::Rect& fill) {
+  if(dma!=nullptr)
+    dma->setHealthBar(fill);
+  }
+
+void GameScript::applySettings() {
+  if(dma!=nullptr)
+    dma->applySettings();
   }
 
 bool GameScript::canAutoEquip(Npc& npc) {

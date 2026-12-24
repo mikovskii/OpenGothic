@@ -1,6 +1,9 @@
 #include "game/compatibility/mem32instances.h"
 #include "game/compatibility/archolos/items.h"
 #include "game/questlog.h"
+#include "game/serialize.h"
+#include <Tempest/MemReader>
+#include <Tempest/MemWriter>
 #include "game/compatibility/scriptoptions.h"
 #include "world/musiczone.h"
 #include <zenkit/DaedalusVm.hh>
@@ -14,13 +17,12 @@ static void itemFlags(DaedalusVm& vm) {
   vm.override_function("NPC_CHANGEFACE",[](std::shared_ptr<INpc>,int) {});
   vm.override_function("B_UNFUCKITEMFLAGS",[](std::shared_ptr<INpc>) {});
   vm.override_function("ENABLEMUSICZONE",[](std::string_view,int) {});
-  vm.override_function("LOG_MOVETOTOP",[](std::string_view) {});
   auto cls = vm.find_symbol_by_name("ZCLISTSORT");
   auto node = std::make_shared<DaedalusOpaqueInstance>(*cls,vm.find_class_members(*cls));
   vm.allocate_instance(node,"UNFUCKITEMFLAGS_HOOK.L");
   vm.find_symbol_by_name("ZCLISTSORT.DATA")->set_int(2,0,node.get());
   auto item = vm.allocate_instance<IItem>("ITMI_OLDCOIN");
-  vm.override_function("_^",[&](int addr) -> std::shared_ptr<DaedalusInstance> {
+  vm.override_function("_^",[node,item](int addr) -> std::shared_ptr<DaedalusInstance> {
     if(addr==1)
       return node;
     assert(addr==2);
@@ -37,6 +39,57 @@ static void itemFlags(DaedalusVm& vm) {
       assert(item->flags==expected);
       }
   std::cout << "30 inventory cases matched Daedalus\n";
+  }
+
+static void journal(DaedalusVm& vm) {
+  auto log = std::make_shared<QuestLog>();
+  log->add("a",QuestLog::Note);
+  log->addEntry("a","first");
+  log->add("b",QuestLog::Mission);
+  log->addEntry("b","middle");
+  log->add("c",QuestLog::Mission);
+  log->addEntry("c","last");
+  auto notifications = std::make_shared<std::vector<std::string>>();
+  vm.override_function("PRINTS_EXT",[notifications](std::string_view message, int) {
+    notifications->emplace_back(message);
+    });
+  vm.register_external("SND_PLAY",[notifications](std::string_view sound) {
+    notifications->emplace_back(sound);
+    });
+  vm.register_external("CONCATSTRINGS",[](std::string_view a, std::string_view b) {
+    return std::string(a)+std::string(b);
+    });
+  vm.register_external("LOG_ADDENTRY",[log](std::string_view topic, std::string_view entry) {
+    log->addEntry(topic,entry);
+    });
+  vm.override_function("LOG_MOVETOTOP",[log](std::string_view topic) { log->moveToTop(topic); });
+  vm.call_function("B_LOGENTRY",std::string_view("a"),std::string_view("second"));
+  vm.call_function("B_LOGENTRY",std::string_view("absent"),std::string_view("ignored"));
+  assert(log->questCount()==3);
+  assert(log->quest(0).name=="b" && log->quest(0).entry==std::vector<std::string>{"middle"});
+  assert(log->quest(1).name=="c" && log->quest(1).entry==std::vector<std::string>{"last"});
+  assert(log->quest(2).name=="a" && log->quest(2).section==QuestLog::Note);
+  assert((log->quest(2).entry==std::vector<std::string>{"first","second"}));
+  log->moveToTop("a");
+  std::vector<uint8_t> bytes;
+  Tempest::MemWriter writer(bytes);
+  {
+    Serialize out(writer);
+    out.setEntry("game/quests");
+    log->save(out);
+    }
+  Tempest::MemReader reader(bytes);
+  Serialize in(reader);
+  assert(in.setEntry("game/quests"));
+  QuestLog restored;
+  restored.load(in);
+  assert(restored.questCount()==log->questCount());
+  for(size_t i=0;i<log->questCount();++i) {
+    const auto& a=log->quest(i);
+    const auto& b=restored.quest(i);
+    assert(a.name==b.name && a.section==b.section && a.status==b.status && a.entry==b.entry);
+    }
+  std::cout << "B_LOGENTRY ordering and journal serialization passed\n";
   }
 
 static void talkLoop(DaedalusVm& vm) {
@@ -98,6 +151,7 @@ int main(int argc, char** argv) {
   script.register_as_opaque("ZCLISTSORT");
   DaedalusVm vm(std::move(script));
   itemFlags(vm);
+  journal(vm);
   auto manager = vm.find_symbol_by_name("MEMINT_OCINFORMATIONMANAGER_ADDRESS");
   auto partner = vm.find_symbol_by_name("OCINFORMATIONMANAGER.NPC");
   assert(manager && partner && manager->get_int()+partner->offset_as_member()==0xaac478);
@@ -119,16 +173,6 @@ int main(int argc, char** argv) {
     });
   assert(writes==1 && !options.get("GAME","x") && options.get("game","OTHER")=="2");
   std::cout << "Dialogue address and script option tests passed\n";
-  QuestLog log;
-  log.add("a",QuestLog::Note);
-  log.addEntry("a","first");
-  log.add("b",QuestLog::Mission);
-  log.add("c",QuestLog::Mission);
-  log.moveToTop("a");
-  log.moveToTop("a");
-  log.moveToTop("absent");
-  assert(log.questCount()==3 && log.quest(0).name=="b" && log.quest(1).name=="c");
-  assert(log.quest(2).section==QuestLog::Note && log.quest(2).entry.at(0)=="first");
   struct Zone {
     std::string name;
     int priority;

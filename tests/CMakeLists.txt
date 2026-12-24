@@ -24,6 +24,7 @@ archolos_test(model_tags zenkit "${data}/KM_Anims.mod" "${data}/Anims.vdf" "${da
 archolos_test(subtitles zenkit "${data}/KM_Videos.mod" "${scripts}")
 archolos_test(media zenkit "${data}/KM_Music.mod")
 archolos_test(runtime archolos_shared "${scripts}")
+target_link_libraries(archolos_runtime PRIVATE OpenGothic)
 archolos_test(ai_sound archolos_shared "${scripts}")
 target_link_libraries(archolos_ai_sound PRIVATE OpenGothic)
 archolos_test(assets zenkit "${data}")

@@ -26,6 +26,15 @@ std::string musicFile(std::string file, Exists exists) {
   return file;
   }
 
+// SETLOADTEXNAME: one of the numbered pictures when a save is loaded.
+template<class Exists>
+std::string loadingPicture(uint32_t random, Exists exists) {
+  constexpr uint32_t count = 55; // LOADINGTEXCOUNT
+  const auto n    = random%count+1;
+  auto       name = std::string(n<10 ? "LOA_0" : "LOA_")+std::to_string(n);
+  return exists(name+"-C.TEX") ? name+".TGA" : std::string();
+  }
+
 // KmLib InitializeMenu uses track 02 with an overlapping loop.
 inline constexpr uint64_t menuLoopOverlapMs = 7651;
 

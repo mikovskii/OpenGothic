@@ -1,4 +1,5 @@
 #include "menuroot.h"
+#include "game/compatibility/archolos/menu.h"
 #include "game/compatibility/archolos/media.h"
 
 #include <Tempest/Log>
@@ -48,10 +49,11 @@ void MenuRoot::initSettings() {
 
 void MenuRoot::setMainMenu() {
   setMenu(Gothic::inst().menuMain());
-  showVersion(true);
+  showVersion(!Gothic::inst().isInGame());
   }
 
 void MenuRoot::setMenu(std::string_view menuEv, KeyCodec::Action key) {
+  menuEv = Archolos::menuForSession(*vm,menuEv,Gothic::inst().isInGame());
   if(vm->find_symbol_by_name(menuEv) == nullptr){
     Log::e("invalid menu-id: ",menuEv);
     return;
@@ -61,8 +63,12 @@ void MenuRoot::setMenu(std::string_view menuEv, KeyCodec::Action key) {
 
 void MenuRoot::setMenu(GameMenu *w) {
   removeAllWidgets();
-  if(w)
+  if(w) {
     addWidget(w);
+    // A key pressed before the first tick would leave the empty widget with a stuck update.
+    if(!size().isEmpty())
+      w->onTick();
+    }
   current=w;
   }
 

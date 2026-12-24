@@ -1,4 +1,5 @@
 #include "game/compatibility/archolos/hardcore.h"
+#include "game/compatibility/archolos/media.h"
 #include "mainwindow.h"
 #include "world/triggers/cscamera.h"
 #include "world/objects/item.h"
@@ -263,8 +264,10 @@ void MainWindow::paintEvent(PaintEvent& event) {
           bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (pl->weaponState()==WeaponState::Mage || inventory.isActive()));
           bool showSwimBar   = (opt.showSwimBar==2) || (opt.showSwimBar==1 && pl->isDive());
 
+          Rect healthBar;
           if(showHealthBar)
-            drawBar(p,barHp, std::max(10,margins().left), h()-std::max(10,margins().bottom), hp, AlignLeft | AlignBottom);
+            healthBar = drawBar(p,barHp, std::max(10,margins().left), h()-std::max(10,margins().bottom), hp, AlignLeft | AlignBottom);
+          world->script().setHealthBar(healthBar);
           if(showManaBar)
             drawBar(p,barMana, w()-std::max(10,margins().right), h()-std::max(10,margins().bottom), mp, AlignRight | AlignBottom);
           if(showSwimBar) {
@@ -456,6 +459,8 @@ void MainWindow::onSettings() {
   if(zMaxFps>0)
     maxFpsInv = 1000u/uint64_t(zMaxFps); else
     maxFpsInv = 0;
+  if(auto w = Gothic::inst().world())
+    w->script().applySettings();
   }
 
 void MainWindow::mouseWheelEvent(MouseEvent &event) {
@@ -629,7 +634,7 @@ void MainWindow::keyUpEvent(KeyEvent &event) {
 
   if(!menuEv.empty()) {
     rootMenu.setMenu(menuEv,act);
-    rootMenu.showVersion(act==KeyCodec::Escape);
+    rootMenu.showVersion(act==KeyCodec::Escape && !Gothic::inst().isInGame());
     if(auto pl = Gothic::inst().player())
       rootMenu.setPlayer(*pl);
     clearInput();
@@ -771,9 +776,9 @@ float MainWindow::statusBarScale() const {
   return fit*std::min(Gothic::options().interfaceScale,1.f);
   }
 
-void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y, float v, AlignFlag flg) {
+Rect MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y, float v, AlignFlag flg) {
   if(barBack==nullptr || bar==nullptr)
-    return;
+    return Rect();
   const float destW   = 200.f*statusBarScale();
   const float k       = float(destW)/float(std::max(barBack->w(),1));
   const float destH   = float(barBack->h())*k;
@@ -803,6 +808,7 @@ void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y
   p.setBrush(*bar);
   p.drawRect(x+int(pd),y+dy,int(float(destW-pd*2)*v),int(destHin),
              0,0,bar->w(),bar->h());
+  return Rect(x+int(pd),y+dy,int(destW-pd*2),int(destHin));
   }
 
 void MainWindow::drawMsg(Tempest::Painter& p) {
@@ -1184,7 +1190,8 @@ void MainWindow::loadGame(std::string_view slot) {
     }
 
   Gothic::inst().setBenchmarkMode(Benchmark::None);
-  Gothic::inst().startLoad(Archolos::loadingScreen(),[slot=std::string(slot)](std::unique_ptr<GameSession>&& game){
+  const auto picture = Archolos::loadingPicture(uint32_t(Application::tickCount()),Resources::hasFile);
+  Gothic::inst().startLoad(picture.empty() ? Archolos::loadingScreen() : std::string_view(picture),[slot=std::string(slot)](std::unique_ptr<GameSession>&& game){
     game = nullptr; // clear world-memory now
     Tempest::RFile file(slot);
     Serialize      s(file);

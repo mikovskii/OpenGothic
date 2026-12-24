@@ -1,5 +1,7 @@
 #include "game/compatibility/archolos/hardcore.h"
 #include "gamemenu.h"
+#include "game/compatibility/archolos/menu.h"
+#include "game/compatibility/directmemory.h"
 #include "safearea.h"
 
 #include <Tempest/Painter>
@@ -10,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
@@ -59,6 +62,10 @@ struct GameMenu::ListContentDialog : Dialog {
     if(e.key==Event::K_S || e.key==Event::K_Down) {
       onMove(+1);
       }
+    if(onTurn && (e.key==Event::K_A || e.key==Event::K_Left))
+      onTurn("keyLeft");
+    if(onTurn && (e.key==Event::K_D || e.key==Event::K_Right))
+      onTurn("keyRight");
     }
 
   void onMove(int dy) {
@@ -78,6 +85,7 @@ struct GameMenu::ListContentDialog : Dialog {
   void paintShadow(PaintEvent&) override {}
 
   Item& textView;
+  std::function<void(std::string_view option)> onTurn; // to the next or previous topic
   };
 
 struct GameMenu::ListViewDialog : Dialog {
@@ -161,43 +169,92 @@ struct GameMenu::ListViewDialog : Dialog {
     }
 
   void onMove(int dy) {
-    if(dy<0) {
-      if(list.value>0)
-        list.value--;
-      }
-    if(dy>0) {
-      const size_t num = numQuests();
-      if(list.value+1<int(num))
-        list.value++;
-      }
-    update();
+    if(dy!=0)
+      selectedQuest(dy);
+    owner.update();
     }
 
   void paintEvent (PaintEvent&) override {}
   void paintShadow(PaintEvent&) override {}
 
-  size_t numQuests() const {
-    return size_t(GameMenu::numQuests(Gothic::inst().questLog(),status));
-    }
-
-  const QuestLog::Quest* selectedQuest() const {
-    int32_t num = 0;
-    if(auto ql=Gothic::inst().questLog()) {
-      for(size_t i=0; i<ql->questCount(); ++i) {
-        auto& quest = ql->quest(ql->questCount()-i-1);
-        if(!isCompatible(quest,status))
-          continue;
-        if(num==list.value)
-          return &quest;
-        ++num;
-        }
-      }
-    return nullptr;
+  const QuestLog::Quest* selectedQuest(int direction = 0) const {
+    auto* log = Gothic::inst().questLog();
+    if(log==nullptr)
+      return nullptr;
+    return list.selection.resolve(*log,[this](const auto& q){ return isCompatible(q,status); },direction);
     }
 
   GameMenu& owner;
   Item&     list;
   QuestStat status = QuestStat::Log;
+  };
+
+// List filled by game scripts, they also show the selected topic.
+struct GameMenu::ScriptListDialog : Dialog {
+  ScriptListDialog(GameMenu& owner, Item& list):owner(owner),list(list) {
+    setFocusPolicy(ClickFocus);
+    setCursorShape(CursorShape::Hidden);
+    setFocus(true);
+    }
+
+  void mouseDownEvent(MouseEvent& e) override {
+    if(e.button==Event::ButtonLeft)
+      showTopic();
+    if(e.button==Event::ButtonRight)
+      close();
+    }
+
+  void mouseWheelEvent(Tempest::MouseEvent& event) override {
+    onMove(-event.delta);
+    }
+
+  void keyDownEvent  (KeyEvent& e) override { e.accept(); }
+  void keyRepeatEvent(KeyEvent& e) override { keyUpEvent(e); }
+  void keyUpEvent    (KeyEvent& e) override {
+    if(e.key==Event::K_Return)
+      showTopic();
+    else if(e.key==Event::K_ESCAPE)
+      close();
+    else if(e.key==Event::K_W || e.key==Event::K_Up)
+      onMove(-1);
+    else if(e.key==Event::K_S || e.key==Event::K_Down)
+      onMove(+1);
+    }
+
+  void onMove(int dy) {
+    auto* scripts = menuScripts();
+    if(scripts==nullptr || dy==0)
+      return;
+    scripts->eventMenuSelect(list.name,list.selection.row+(dy<0 ? -1 : +1));
+    owner.applyScripts();
+    }
+
+  void showTopic() {
+    auto* scripts = menuScripts();
+    auto* view    = std::find_if(std::begin(owner.hItems),std::end(owner.hItems),
+                                 [this](const Item& i){ return !i.name.empty() && i.name==list.viewer; });
+    if(scripts==nullptr || view==std::end(owner.hItems))
+      return;
+    scripts->eventMenuShow(view->name,true);
+    owner.applyScripts();
+
+    ListContentDialog dlg(*view);
+    dlg.onTurn = [&](std::string_view option) {
+      scripts->eventMenuKey(view->name,option);
+      owner.applyScripts();
+      };
+    dlg.resize(owner.owner.size());
+    dlg.exec();
+
+    scripts->eventMenuShow(view->name,false);
+    owner.applyScripts();
+    }
+
+  void paintEvent (PaintEvent&) override {}
+  void paintShadow(PaintEvent&) override {}
+
+  GameMenu& owner;
+  Item&     list;
   };
 
 struct GameMenu::KeyEditDialog : Dialog {
@@ -276,7 +333,7 @@ struct GameMenu::SavNameDialog : Dialog {
   };
 
 GameMenu::GameMenu(MenuRoot &owner, KeyCodec& keyCodec, zenkit::DaedalusVm& vm, std::string_view menuSection, KeyCodec::Action kClose)
-  :owner(owner), keyCodec(keyCodec), vm(&vm), kClose(kClose) {
+  :owner(owner), keyCodec(keyCodec), vm(&vm), section(menuSection), kClose(kClose) {
   setCursorShape(CursorShape::Hidden);
   timer.timeout.bind(this,&GameMenu::onTick);
   timer.start(100);
@@ -329,6 +386,8 @@ GameMenu::GameMenu(MenuRoot &owner, KeyCodec& keyCodec, zenkit::DaedalusVm& vm, 
   }
 
 GameMenu::~GameMenu() {
+  if(auto* scripts = scripted ? menuScripts() : nullptr)
+    scripts->eventMenuClose();
   Gothic::flushSettings();
   Gothic::inst().popPause();
   Resources::device().waitIdle(); // safe-delete savethumb
@@ -390,9 +449,8 @@ void GameMenu::initItems() {
 
     hItems[i].img = Resources::loadTexture(hItems[i].handle->backpic);
 
-    if(hItems[i].handle->type==zenkit::MenuItemType::LISTBOX) {
-      hItems[i].visible = false;
-      }
+    hItems[i].visible = hItems[i].handle->type!=zenkit::MenuItemType::LISTBOX &&
+                        !Archolos::journalOverlay(hItems[i].name);
     updateItem(hItems[i]);
     }
   }
@@ -411,7 +469,13 @@ void GameMenu::paintEvent(PaintEvent &e) {
     }
 
   for(auto& hItem:hItems)
-    drawItem(p,hItem);
+    if(!hItem.onTop)
+      drawItem(p,hItem);
+  for(auto& hItem:hItems)
+    if(hItem.onTop)
+      drawItem(p,hItem);
+  if(auto* scripts = scripted ? menuScripts() : nullptr)
+    scripts->drawMenuUi(p,Point(-x(),-y()));
 
   if(menu->flags & zenkit::MenuFlag::SHOW_INFO) {
     if(auto sel=selectedItem()) {
@@ -455,6 +519,9 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
     }
 
   auto fnt = getTextFont(hItem);
+  if(hItem.color!=0xFFFFFFFF && isEnabled(item))
+    fnt.setColor(Color(float((hItem.color>>16)&0xFF)/255.f,float((hItem.color>>8)&0xFF)/255.f,
+                       float(hItem.color&0xFF)/255.f,float(hItem.color>>24)/255.f));
   int  tw  = szX;
   int  th  = szY;
 
@@ -466,13 +533,19 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
   //p.setBrush(Color(1,1,1,1));
   //p.drawRect(x,y,szX,szY);
   {
-  int padd = 0;
+  int padd  = 0;
+  int paddY = 0;
   if((flags & zenkit::MenuItemFlag::MULTILINE) &&
      std::min(tw,th)>100*2+fnt.pixelSize()) {
     padd = 100; // TODO: find out exact padding formula
     }
-  auto tRect   = Rect(x+padd,y+fnt.pixelSize()+padd,
-                      tw-2*padd, th-2*padd);
+  paddY = padd;
+  if(hItem.onTop && (flags & zenkit::MenuItemFlag::MULTILINE)) {
+    padd  = int(float(tw*item->frame_sizex)/scriptDiv);
+    paddY = int(float(th*item->frame_sizey)/scriptDiv);
+    }
+  auto tRect   = Rect(x+padd,y+fnt.pixelSize()+paddY,
+                      tw-2*padd, th-2*paddY);
 
   if(flags & zenkit::MenuItemFlag::MULTILINE) {
     int lineCnt     = fnt.lineCount(tRect.w,textBuf.data());
@@ -485,12 +558,12 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
 
     if(lineCnt>linesInView+hItem.scroll) {
       p.setBrush(*down);
-      p.drawRect(x+(tw-down->w())/2, y+th-padd,
+      p.drawRect(x+(tw-down->w())/2, y+th-paddY-(hItem.onTop ? down->h() : 0),
                  down->w(), down->h());
       }
     if(hItem.scroll>0) {
       p.setBrush(*up);
-      p.drawRect(x+(tw-up->w())/2, y+padd-up->h(),
+      p.drawRect(x+(tw-up->w())/2, y+paddY-up->h(),
                  up->w(), up->h());
       }
     } else {
@@ -505,7 +578,12 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
     drawSlider(p,hItem,x,y,szX,szY);
     }
   else if(item->type==zenkit::MenuItemType::LISTBOX) {
-    if(auto ql = Gothic::inst().questLog()) {
+    if(hItem.isScriptList) {
+      const int px = int(float(w()*item->frame_sizex)/scriptDiv);
+      const int py = int(float(h()*item->frame_sizey)/scriptDiv);
+      drawTopics(p, hItem, x+px,y+py, szX-2*px,szY-2*py);
+      }
+    else if(auto ql = Gothic::inst().questLog()) {
       const int px = int(float(w()*item->frame_sizex)/scriptDiv);
       const int py = int(float(h()*item->frame_sizey)/scriptDiv);
 
@@ -560,6 +638,13 @@ void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
   int     itY       = y;
   int32_t listId    = -1;
   int32_t listLen   = numQuests(&log,st);
+  if(listLen==0) {
+    it.selection = {};
+    it.scroll = 0;
+    return;
+    }
+  it.selection.resolve(log,[st](const auto& q){ return isCompatible(q,st); });
+  it.scroll = std::min(it.scroll,it.selection.row);
   int32_t listBegin = it.scroll;
   int32_t listEnd   = listLen;
 
@@ -573,7 +658,7 @@ void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
       continue;
 
     auto ft = Resources::FontType::Normal;
-    if(listId==it.value && selectedItem()==&it)
+    if(listId==it.selection.row && selectedItem()==&it)
       ft = Resources::FontType::Hi;
 
     auto& fnt = Resources::font(it.handle->fontname,ft,scale);
@@ -587,12 +672,8 @@ void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
     itY+=sz.h;
     }
 
-  if(listBegin>it.value) {
-    it.scroll = std::max(it.scroll-1,0);
-    update();
-    }
-  if(listEnd<=it.value) {
-    it.scroll = std::min(it.scroll+1,listLen);
+  if(listEnd<=it.selection.row && listBegin<it.selection.row) {
+    it.scroll += 1;
     update();
     }
 
@@ -606,6 +687,109 @@ void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
     p.drawRect(x+w-up->w(),y,
                up->w(),up->h());
     }
+  }
+
+void GameMenu::drawTopics(Painter& p, Item& it, int x, int y, int w, int h) {
+  const float   scale = Gothic::interfaceScale(this);
+  const int32_t count = int32_t(it.topics.size());
+  const auto    font  = [&](int32_t id) -> const GthFont& {
+    const bool sel = id==it.selection.row && selectedItem()==&it;
+    return Resources::font(it.handle->fontname,sel ? Resources::FontType::Hi : Resources::FontType::Normal,scale);
+    };
+
+  // Keep the selected topic in view.
+  it.scroll = std::clamp(it.scroll,0,std::max(it.selection.row,0));
+  int used = 0;
+  for(int32_t i=it.selection.row; i>=it.scroll && i<count; --i) {
+    used += font(i).textSize(w,it.topics[size_t(i)]).h;
+    if(used>h && i<it.selection.row) {
+      it.scroll = i+1;
+      break;
+      }
+    }
+
+  int     itY = y;
+  int32_t id  = it.scroll;
+  for(; id<count; ++id) {
+    auto&      fnt = font(id);
+    const auto sz  = fnt.textSize(w,it.topics[size_t(id)]);
+    if(itY+sz.h>y+h && id>it.scroll)
+      break;
+    fnt.drawText(p,x,itY+int(fnt.pixelSize()),w,sz.h,it.topics[size_t(id)],Tempest::AlignLeft);
+    itY += sz.h;
+    }
+
+  if(id<count && down!=nullptr) {
+    p.setBrush(*down);
+    p.drawRect(x+w-down->w(),y+h-down->h(),down->w(),down->h());
+    }
+  if(it.scroll>0 && up!=nullptr) {
+    p.setBrush(*up);
+    p.drawRect(x+w-up->w(),y,up->w(),up->h());
+    }
+  }
+
+DirectMemory* GameMenu::menuScripts() {
+  auto* world = Gothic::inst().world();
+  return world!=nullptr ? world->script().menuScripts() : nullptr;
+  }
+
+void GameMenu::openScripts() {
+  auto* scripts = menuScripts();
+  if(scripts==nullptr)
+    return;
+  std::vector<std::pair<std::string,uint32_t>> items;
+  for(auto& i:hItems)
+    if(!i.name.empty() && i.handle!=nullptr)
+      items.emplace_back(i.name,uint32_t(i.handle->flags));
+  scripted = scripts->eventMenuOpen(section,items,Gothic::interfaceScale(this));
+  if(!scripted)
+    return;
+  // From now on the scripts hide the overlays.
+  for(auto& i:hItems)
+    if(Archolos::journalOverlay(i.name))
+      i.visible = true;
+  applyScripts();
+  }
+
+void GameMenu::applyScripts() {
+  auto* scripts = menuScripts();
+  if(scripts==nullptr)
+    return;
+  auto& state = scripts->menuItems();
+  for(auto& i:hItems) {
+    auto at = i.name.empty() || i.handle==nullptr ? state.end() : state.find(i.name);
+    if(at==state.end())
+      continue;
+    auto& s = at->second;
+    if(s.text)
+      i.handle->text[0] = *s.text;
+    if(s.image)
+      i.img = Resources::loadTexture(*s.image);
+    if(s.visible)
+      i.visible = i.onTop = *s.visible;
+    if(s.disabled) {
+      const auto flags = uint32_t(i.handle->flags) & ~uint32_t(zenkit::MenuItemFlag::DISABLED);
+      i.handle->flags = zenkit::MenuItemFlag(flags | (*s.disabled ? uint32_t(zenkit::MenuItemFlag::DISABLED) : 0u));
+      }
+    if(s.scrollTop)
+      i.scroll = 0;
+    i.color        = s.color;
+    i.isScriptList = s.isList;
+    if(s.isList) {
+      i.topics        = s.topics;
+      i.viewer        = s.viewer;
+      i.selection.row = s.current;
+      }
+    // The menu may show or hide the item later.
+    s.text.reset();
+    s.image.reset();
+    s.visible.reset();
+    s.scrollTop = false;
+    }
+  // Paint skips an empty widget, and its pending update would then block all later ones.
+  if(w()>0 && h()>0)
+    update();
   }
 
 void GameMenu::resizeEvent(SizeEvent &) {
@@ -803,7 +987,7 @@ GameMenu::Item* GameMenu::selectedContentItem(Item *it) {
   }
 
 void GameMenu::setSelection(int desired, int seek) {
-  uint32_t cur=uint32_t(desired);
+  uint32_t cur = desired<0 && seek>0 ? 0u : uint32_t(desired);
   for(int i=0; i<zenkit::IMenu::item_count; ++i,cur+=uint32_t(seek)) {
     cur%=zenkit::IMenu::item_count;
 
@@ -858,6 +1042,8 @@ bool GameMenu::isHorSelectable(const std::shared_ptr<zenkit::IMenuItem>& item) {
 
 bool GameMenu::isEnabled(const std::shared_ptr<zenkit::IMenuItem>& item) {
   if(item==nullptr)
+    return false;
+  if(item->flags & zenkit::MenuItemFlag::DISABLED)
     return false;
   if((item->flags & zenkit::MenuItemFlag::ONLY_INGAME) && !Gothic::inst().isInGameAndAlive())
     return false;
@@ -1072,11 +1258,26 @@ void GameMenu::execCommands(std::string str, bool isClick, KeyCodec::Action hint
       auto& i = hItems[id];
       if(i.handle != nullptr && i.handle->type==zenkit::MenuItemType::LISTBOX) {
         i.visible = (i.name==arg0);
+        if(auto* scripts = i.visible && scripted ? menuScripts() : nullptr) {
+          scripts->eventMenuSelect(i.name,i.isScriptList ? i.selection.row : 0);
+          applyScripts();
+          }
+        if(i.visible && i.isScriptList) {
+          if(isClick && !i.topics.empty()) {
+            const uint32_t prev = curItem;
+            curItem = id;
+            ScriptListDialog dlg(*this,i);
+            dlg.resize(owner.size());
+            dlg.exec();
+            curItem = prev;
+            }
+          continue;
+          }
         if(i.visible && isClick) {
           const uint32_t prev = curItem;
           curItem = id;
           ListViewDialog dlg(*this,i);
-          if(dlg.numQuests()==0) {
+          if(dlg.selectedQuest()==nullptr) {
             curItem = prev;
             return;
             }
@@ -1387,4 +1588,5 @@ void GameMenu::setPlayer(const Npc &pl) {
     set(string_frm("MENU_ITEM_TALENT_",i,"_SKILL"), strEnum(talV->get_string(i),sk,textBuf));
     set(string_frm("MENU_ITEM_TALENT_",i),          string_frm(val,"%"));
     }
+  openScripts();
   }
