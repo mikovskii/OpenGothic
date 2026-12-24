@@ -269,6 +269,16 @@ void Pose::stopAllAnim() {
   lay.clear();
   }
 
+void Pose::shiftTime(int64_t dt, uint64_t now) {
+  // The start of the layers and the time of the last update move together, no event is lost or repeated.
+  auto shift = [&](uint64_t& t) {
+    t = uint64_t(std::clamp<int64_t>(int64_t(t)+dt, 0, int64_t(now)));
+    };
+  for(auto& i:lay)
+    shift(i.sAnim);
+  shift(lastUpdate);
+  }
+
 void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
   if(hasTransitions==0)
     return;

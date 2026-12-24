@@ -434,6 +434,9 @@ class Npc final {
 
     void      startEffect(Npc& to, const VisualFx& vfx);
     void      stopEffect (const VisualFx& vfx);
+
+    float     timeScale() const { return aniTimeScale; }
+    void      setTurnScale(float s) { turnScale = s; }
     void      runEffect  (Effect&& e);
 
   private:
@@ -518,6 +521,8 @@ class Npc final {
     bool      implAiTick (uint64_t dt);
     void      implAiWait (uint64_t dt);
     void      implAniWait(uint64_t dt);
+    void      tickTimeScale(uint64_t dt);
+    uint64_t  scaledAniTime(float time) const { return uint64_t(time/aniTimeScale); }
     void      implFaiWait(uint64_t dt);
     void      implSetFightMode(const Animation::EvCount& ev);
     bool      implAiFlee(uint64_t dt);
@@ -652,6 +657,11 @@ class Npc final {
     MoveAlgo                       mvAlgo;
     FightAlgo                      fghAlgo;
     uint64_t                       lastEventTime=0;
+
+    float                          aniTimeScale      = 1.f;
+    float                          aniTimeRem        = 0.f;
+    uint64_t                       aniTimeScaleUntil = uint64_t(-1);
+    float                          turnScale         = 1.f;
 
     float                          angleY   = 0.f;
     float                          runAng   = 0.f;

@@ -292,6 +292,12 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     vm.register_member("OCITEM.MAGIC",&zenkit::IItem::magic);
   if(vm.find_symbol_by_name("OCNPC.ATTRIBUTE"))
     vm.register_member("OCNPC.ATTRIBUTE",&zenkit::INpc::attribute);
+  if(vm.find_symbol_by_name("OCNPC.BITFIELD"))
+    vm.register_member("OCNPC.BITFIELD",&zenkit::INpc::bitfield);
+  if(vm.find_symbol_by_name("OCNPC.BODY_VISUALNAME"))
+    vm.register_member("OCNPC.BODY_VISUALNAME",&zenkit::INpc::body_visual);
+  if(vm.find_symbol_by_name("OCNPC.HEAD_VISUALNAME"))
+    vm.register_member("OCNPC.HEAD_VISUALNAME",&zenkit::INpc::head_visual);
   if(vm.find_symbol_by_name("OCNPC.PROTECTION"))
     vm.register_member("OCNPC.PROTECTION",&zenkit::INpc::protection);
   if(vm.find_symbol_by_name("OCNPC.HITCHANCE"))
@@ -1536,6 +1542,10 @@ void DirectMemory::eventPlayAni(std::string_view ani) {
 
   if(tok.size()>0 && std::isdigit(tok[0])) {
     auto fncID = toInt(args[0]);
+    // Dialogue gestures only play while this npc is standing.
+    if(auto* gesture = vm.find_symbol_by_name("DIALOGGESTURENPC"))
+      if(auto npc = std::dynamic_pointer_cast<zenkit::INpc>(gesture->get_instance()); bindings.live(npc))
+        npc->bitfield[4] = int32_t(static_cast<Npc*>(npc->user_ptr)->bodyState());
     if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
       vm.call_function(sym);
       }
@@ -4106,9 +4116,25 @@ void DirectMemory::setupNpcFunctions() {
       }
     return 1;
     });
+  replace("NPC_STARTANIMATION", [this](std::shared_ptr<zenkit::INpc> npc, std::string_view name) -> int {
+    // zCModel::StartAnimation: no ai queue and no change of the body state.
+    std::string upper(name);
+    for(auto& c:upper)
+      c = char(std::toupper(uint8_t(c)));
+    return bindings.live(npc) && static_cast<Npc*>(npc->user_ptr)->playAnimByName(upper,BS_NONE)!=nullptr ? 1 : 0;
+    });
   replace("MORPHMESH_STARTANIMATION", [this](std::string_view vob, std::string_view anim) {
     if(!bindings.startAnimation(vob,anim))
       Log::e("MORPHMESH_STARTANIMATION: unable to play ",anim," on ",vob);
+    });
+  replace("CASTFROMINTF", [](int bits) { return std::bit_cast<float>(bits); });
+  // Both read zCModel and oCNpc memory. The speed of turns is given relative to the guild value.
+  replace("OCNPC_GETTIMESCALE", [this](std::shared_ptr<zenkit::INpc> npc) -> int {
+    return std::bit_cast<int32_t>(bindings.live(npc) ? static_cast<Npc*>(npc->user_ptr)->timeScale() : 1.f);
+    });
+  replace("NPC_SETTURNSPEEDMODIFIER", [this](std::shared_ptr<zenkit::INpc> npc, int modifier) {
+    if(bindings.live(npc))
+      static_cast<Npc*>(npc->user_ptr)->setTurnScale(std::bit_cast<float>(modifier));
     });
   replace("HLP_IS_OCITEM", [this](int ptr) -> int {
     return std::dynamic_pointer_cast<zenkit::IItem>(mem_ptrtoinst(ptr32_t(ptr)))!=nullptr ? 1 : 0;

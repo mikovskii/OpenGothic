@@ -887,7 +887,7 @@ void Npc::dropTorch(bool burnout) {
   }
 
 Tempest::Vec3 Npc::animMoveSpeed(uint64_t dt) const {
-  return visual.pose().animMoveSpeed(owner.tickCount(),dt);
+  return visual.pose().animMoveSpeed(owner.tickCount(),dt)*aniTimeScale;
   }
 
 void Npc::setVisual(const Skeleton* v) {
@@ -906,6 +906,13 @@ void Npc::setVisualBody(int32_t headTexNr, int32_t teethTexNr, int32_t bodyTexNr
   vTeeth  = teethTexNr;
   vColor  = bodyTexNr;
   bdColor = bodyTexColor;
+
+  // oCNpc keeps the texture variants packed in its bit fields.
+  hnpc->body_visual = body;
+  hnpc->head_visual = head;
+  hnpc->bitfield[0] = int32_t(uint32_t(vColor & 0xFFFF) << 14);
+  hnpc->bitfield[1] = int32_t(uint32_t(bdColor & 0xFFFF) | (uint32_t(vHead & 0xFFFF) << 16));
+  hnpc->bitfield[2] = vTeeth & 0xFFFF;
 
   auto  vhead = head.empty() ? MeshObjects::Mesh() : owner.addView(FileExt::addExt(head,".MMB"),vHead,vTeeth,bdColor);
   auto  vbody = body.empty() ? MeshObjects::Mesh() : owner.addView(FileExt::addExt(body,".ASC"),vColor,0,bdColor);
@@ -1048,7 +1055,7 @@ bool Npc::setAnimItem(std::string_view scheme, int state) {
     return false;
     }
   if(auto sq = visual.startAnimItem(*this,scheme,state)) {
-    implAniWait(uint64_t(sq->totalTime()));
+    implAniWait(scaledAniTime(sq->totalTime()));
     return true;
     }
   return false;
@@ -1754,7 +1761,7 @@ bool Npc::implAttack(uint64_t dt) {
       const bool atk     = doAttack(atkType, BS_HIT);
 
       if(atk || mvAlgo.isSwim() || mvAlgo.isDive()) {
-        uint64_t aniTime = visual.pose().atkTotalTime()+1;
+        uint64_t aniTime = scaledAniTime(float(visual.pose().atkTotalTime()))+1;
         implFaiWait(aniTime);
         if(bs==BS_RUN)
           implAniWait(aniTime);
@@ -2431,6 +2438,23 @@ void Npc::tickRegen(int32_t& v, const int32_t max, const int32_t chg, const uint
     v = nextV;
   }
 
+void Npc::tickTimeScale(uint64_t dt) {
+  if(aniTimeScaleUntil<owner.tickCount()) {
+    aniTimeScale      = 1.f;
+    aniTimeScaleUntil = uint64_t(-1);
+    }
+  if(aniTimeScale==1.f)
+    return;
+  // Animations are bound to the world time: move their start instead.
+  aniTimeRem += float(dt)*(1.f-aniTimeScale);
+  const auto shift = int64_t(aniTimeRem);
+  aniTimeRem -= float(shift);
+
+  const auto now = owner.tickCount();
+  visual.shiftTime(shift,now);
+  lastEventTime = uint64_t(std::clamp<int64_t>(int64_t(lastEventTime)+shift, 0, int64_t(now)));
+  }
+
 void Npc::tickAnimationTags() {
   Animation::EvCount ev;
   const bool hasEvents = visual.processEvents(owner,lastEventTime,ev);
@@ -2466,6 +2490,7 @@ void Npc::tick(uint64_t dt) {
   // npc could be killed by script e.g. swampdrone explosion
   checkHealth(false,HS_NoSound);
 
+  tickTimeScale(dt);
   tickAnimationTags();
 
   if(!visual.pose().hasAnim())
@@ -2661,8 +2686,8 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         Log::i("[CAPTAIN_PROBE] animation npc=",displayName()," ani=",act.s0," exists=",visual.hasAnim(act.s0));
       owner.script().eventPlayAni(*this, act.s0);
       if(auto sq = playAnimByName(act.s0,BS_NONE)) {
-        implAniWait(uint64_t(sq->totalTime()));
-        implFaiWait(uint64_t(sq->totalTime()));
+        implAniWait(scaledAniTime(sq->totalTime()));
+        implFaiWait(scaledAniTime(sq->totalTime()));
         } else {
         if(visual.hasAnim(act.s0))
           queue.pushFront(std::move(act));
@@ -2672,8 +2697,8 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
     case AI_PlayAnimBs:{
       BodyState bs = BodyState(act.i0);
       if(auto sq = playAnimByName(act.s0,bs)) {
-        implAniWait(uint64_t(sq->totalTime()));
-        implFaiWait(uint64_t(sq->totalTime()));
+        implAniWait(scaledAniTime(sq->totalTime()));
+        implFaiWait(scaledAniTime(sq->totalTime()));
         } else {
         if(visual.hasAnim(act.s0)) {
           queue.pushFront(std::move(act));
@@ -2851,7 +2876,7 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
     case AI_Dodge:
       if(auto sq = setAnimAngGet(Anim::MoveBack)) {
         visual.setAnimRotate(*this,0);
-        implAniWait(uint64_t(sq->totalTime()));
+        implAniWait(scaledAniTime(sq->totalTime()));
         } else {
         queue.pushFront(std::move(act));
         }
@@ -3284,9 +3309,21 @@ void Npc::startEffect(Npc& to, const VisualFx& vfx) {
   e.setActive(true);
   e.setTarget(&to);
   visual.startEffect(owner, std::move(e), 0, true);
+
+  if(vfx.visName_S=="time.slw") {
+    // The first number is the speed of the world, the second one is the speed of this npc.
+    const float wrld = float(std::atof(vfx.userString[0].c_str()));
+    const float self = float(std::atof(vfx.userString[1].c_str()));
+    aniTimeScale      = (wrld>0.f && self>0.f) ? self/wrld : 1.f;
+    aniTimeScaleUntil = vfx.emFXLifeSpan>0 ? owner.tickCount()+vfx.emFXLifeSpan : uint64_t(-1);
+    }
   }
 
 void Npc::stopEffect(const VisualFx& vfx) {
+  if(vfx.visName_S=="time.slw") {
+    aniTimeScale      = 1.f;
+    aniTimeScaleUntil = uint64_t(-1);
+    }
   visual.stopEffect(vfx);
   }
 
@@ -3602,7 +3639,7 @@ Item* Npc::takeItem(Item& item) {
     owner.sendPassivePerc(*this,*this,*it,PERC_ASSESSTHEFT);
     }
 
-  implAniWait(uint64_t(sq->totalTime()));
+  implAniWait(scaledAniTime(sq->totalTime()));
   return it;
   }
 
@@ -3740,7 +3777,7 @@ bool Npc::turnTo(float dx, float dz, bool noAnim, uint64_t dt) {
 
 bool Npc::rotateTo(float dx, float dz, float step, AnimationSolver::TurnType anim, uint64_t dt) {
   //step *= (float(dt)/1000.f)*60.f/100.f;
-  step *= (float(dt)/1000.f);
+  step *= (float(dt)/1000.f)*turnScale;
 
   if(dx==0.f && dz==0.f) {
     setAnimRotate(0);

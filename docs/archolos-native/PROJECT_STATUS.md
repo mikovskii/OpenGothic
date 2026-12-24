@@ -8,6 +8,23 @@
 
 Отдельный профиль Hardcore, сложность 2, запуск `zsh work/logs/stage6/smoke.sh main`. С контрольным `fixed` совпали 175/175 строк по `python3 work/logs/integration-main/compare.py main` и полный отчёт `python3 tools/check_session.py work/logs/stage6/main/run.log`. HERO = PC_HERO, версия 102, разговор с NPC 86192 завершён. Пользовательские сохранения и переходы между мирами не проверяли. Следующий этап — 7.
 
+<a id="npc-fields"></a>
+## Броня, жесты и личная скорость NPC
+
+24 декабря 2026 года, поверх `90df5060` с незакоммиченными правками меню. Из журнала новой игры ушли все ошибки «illegal access of unbound member OCNPC.*».
+
+| Что | Как теперь | Проверено в новой игре Hardcore |
+|---|---|---|
+| NPC_CHANGEARMOR, часть B_REFRESHATINSERT | В zenkit::INpc добавлены BITFIELD, BODY_VISUALNAME и HEAD_VISUALNAME, их заполняет Npc::setVisualBody | NPC на палубе сменил броню, видно на снимках, номер брони записан в aivar 48 (`fields-tmp2`) |
+| DIALOGGESTURE_ANIM_* | Перед вызовом функции движок записывает текущее состояние тела DIALOGGESTURENPC | У сидящего анимация не запускается, у стоящего запускается (`fields-tmp1`, `fields-tmp3`) |
+| NPC_STARTANIMATION | Запускает анимацию модели напрямую, без очереди ИИ | Через жест. Остальные из 121 вызова не проверены |
+| Эффекты time.slw | Второе число эффекта меняет скорость анимаций, движения и ударов одного NPC, как zCModel.timeScale в оригинале (0x48d092). Раньше действовало только первое, скорость мира | SLOW_TIME_SPELL: бег 179 → 87, удар около 600 → 1150 мс. FASTER_TIME_1_2: удар около 600 → 480 мс. Урон наносится один раз за удар (`fields-tmp1`…`fields-tmp3`) |
+| NPC_SETTURNSPEEDMODIFIER | Меняет скорость поворота NPC | Поворот замедляется в 2 раза и ускоряется в 1,2 раза |
+
+Скорость NPC не хранится в сохранении, её заново назначают скрипты (B_REFRESHENEMYONLOAD). Поля добавлены в `patches/zenkit-archolos-fork.patch`, три патча ZenKit накладываются на чистую копию и дают текущее состояние подмодуля.
+
+Проверяла временная проба, из кода она убрана. `smoke.sh fields-final` — код возврата 0, те же 53 записи HookEngineI. Сцена с капитаном на прежнем сохранении (`captain-fields-final`) — код возврата 0. `./tools/check_native.command` — 13/13. SHA-256 Gothic2Notr — `c2a39db98a842c63f0a92512a2c487d72fca674985184d1c81e6dc3f8a83b335`.
+
 <a id="morph-vobs"></a>
 ## Падающие мосты и восстановление здоровья
 

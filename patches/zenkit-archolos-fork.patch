@@ -2,11 +2,14 @@ diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
 index 0773c39..052cdc3 100644
 --- a/include/zenkit/addon/daedalus.hh
 +++ b/include/zenkit/addon/daedalus.hh
-@@ -214,6 +214,7 @@ namespace zenkit {
+@@ -214,6 +214,10 @@ namespace zenkit {
  		var int32_t lp;
  		var int32_t bodystate_interruptable_override;
  		var int32_t no_focus;
 +		var int32_t focus_vob = 0;
++		var int32_t bitfield[5] = {};
++		var string body_visual;
++		var string head_visual;
  
  		ZKAPI static void register_(DaedalusScript& s);
  	};

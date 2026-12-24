@@ -536,6 +536,10 @@ void MdlVisual::processLayers(World& world) {
   pose.processLayers(solver,tickCount);
   }
 
+void MdlVisual::shiftTime(int64_t dt, uint64_t now) {
+  skInst->shiftTime(dt,now);
+  }
+
 bool MdlVisual::processEvents(World& world, uint64_t &barrier, Animation::EvCount &ev) {
   Pose&    pose      = *skInst;
   uint64_t tickCount = world.tickCount();
