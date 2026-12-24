@@ -1283,6 +1283,11 @@ void DirectMemory::tick(uint64_t dt) {
       }
     }
 
+  // Archolos drives all of its quest events from this function. No script calls it:
+  // the original is an engine patch at 0x6c8a71, right before the frame functions.
+  if(auto* sym = vm.find_symbol_by_name("KM_PERFRAME"))
+    vm.call_function(sym);
+
   //TODO: propper hook-engine
   if(auto* sym = vm.find_symbol_by_name("_FF_Hook")) {
     vm.call_function(sym);
@@ -1686,6 +1691,11 @@ void DirectMemory::setupEngineMemory() {
 
   const ptr32_t GAME_HOLDTIME_ADDRESS = 11208840;
   mem32.alloc(GAME_HOLDTIME_ADDRESS, 4, "GAME_HOLDTIME_ADDRESS"); // need to investigate how exactly it affects game
+
+  // Current instance of zCParser and the address of its data. Scripts save and
+  // restore them around calls; the VM keeps its own context, so storage is enough.
+  const ptr32_t ZCPARSER_USEINSTANCE = 11232304;
+  mem32.alloc(ZCPARSER_USEINSTANCE, 8, "zCParser use instance");
 
   if(auto p = mem32.deref<std::array<ptr32_t,6>>(OCNPCFOCUS__FOCUSLIST_G2)) {
     gameScript.focusMage();

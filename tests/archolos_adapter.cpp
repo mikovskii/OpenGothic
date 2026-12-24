@@ -99,6 +99,12 @@ int main() {
   assert(!mem.isInside(same+24,"list") && !mem.isInside(world,"list") && !mem.isInside(0,"list"));
   mem.free(same);
   assert(!mem.isInside(same,"list"));
+  // Own blocks must stay out of the Gothic2.exe image; fixed addresses inside it still work.
+  const auto large = mem.alloc(0x800000,"large");
+  assert(large>=0xb52000);
+  assert(mem.alloc(0xab6430,8,"fixed")==0xab6430);
+  mem.free(0xab6430);
+  mem.free(large);
   WorldBindings bindings(mem);
   auto enter = [&](const EngineAdapter::Actor& actor) {
     bindings.connect(std::make_unique<TestAdapter>(state,actor),world);

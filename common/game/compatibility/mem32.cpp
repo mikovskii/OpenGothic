@@ -444,20 +444,17 @@ Mem32::Region* Mem32::implAlloc(uint32_t size) {
     return nullptr;
   size = ((size+memAlign-1)/memAlign)*memAlign;
 
-  for(size_t i=0; i<region.size(); ++i) {
-    if(region[i].status!=S_Unused)
+  // Scripts address globals of Gothic2.exe directly. Keep our own blocks out of its
+  // image, otherwise such an access silently reads or damages unrelated data.
+  constexpr uint64_t imageBegin = 0x400000, imageEnd = 0xb52000;
+  for(const auto& r : region) {
+    if(r.status!=S_Unused)
       continue;
-    const uint32_t off = region[i].address % memAlign;
-    if(region[i].size<size+off)
-      continue;
-    if(size!=region[i].size) {
-      auto p2 = region[i];
-      p2.address+=size;
-      p2.size   -=size;
-      region.insert(region.begin()+ptrdiff_t(i+1),p2);
-      }
-    region[i].size = size;
-    return &region[i];
+    uint64_t at = (uint64_t(r.address)+memAlign-1)/memAlign*memAlign;
+    if(at<imageEnd && at+size>imageBegin)
+      at = imageEnd;
+    if(at+size<=uint64_t(r.address)+r.size)
+      return implAllocAt(ptr32_t(at),size);
     }
 
   return nullptr;

@@ -34,7 +34,7 @@ try:
             "-window", "-rt", "0", "-gi", "0", "-aa", "0", "-bl", "0"] + (["-nomenu"] if a.prepare else ["-save", "1"]),
             cwd=out, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=700)
     assert result.returncode == 0, f"Game exited {result.returncode}"
-    trace = (out / "terminal.log").read_text(errors="replace")
+    trace = (out / "terminal.log").read_bytes().decode("cp1251", "replace")  # Russian names
     if a.prepare:
         assert "[CAPTAIN_PROBE] fixture ready" in trace and "[CAPTAIN_PROBE] fixture finalized" in trace
         with zipfile.ZipFile(out / "save_slot_2.sav") as z:
@@ -48,8 +48,8 @@ try:
             "[CAPTAIN_PROBE] select DIA_JORN_Q101_WHATSUP_NO" in trace), "Missing Jorn captain choice"
     assert "Go bother someone else." not in trace, "Empty dialogue selected an unrelated subtitle"
     assert "_TRIA_Copy: Invalid NPC" not in trace, "Legacy speaker swapping still ran"
-    for message, speaker in (("TRIA_Jorn_Q101_JornTrialog_01_03", "Jorn"),
-                             ("TRIA_Timo_Q101_TimoTrialog_06_03", "Timo")):
+    for message, speaker in (("TRIA_Jorn_Q101_JornTrialog_01_03", "(Jorn|Йорн)"),
+                             ("TRIA_Timo_Q101_TimoTrialog_06_03", "(Timo|Тимо)")):
         assert re.search(r"output=" + re.escape(message) + r" actor=.*? label=" + speaker + r" running=", trace), message
     assert re.search(r"output=TRIA_Captain_Q101_TimoTrialog_08_04 actor=(.+?) label=\1 running=", trace)
     assert "[CAPTAIN_PROBE] complete" in trace, "Cutscene did not return control"
