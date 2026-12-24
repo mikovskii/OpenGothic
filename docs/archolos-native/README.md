@@ -25,6 +25,17 @@ cd ArcholosNative
 
 Сборка создаёт локальную копию игровых ресурсов в `work/native-ru/`, формирует INI и исправляет дату копии архива шрифтов. Затем лаунчер инициализирует закреплённые подмодули, применяет три патча к ZenKit и три к Tempest из `patches/` и собирает Release arm64 с Metal. Бинарник находится в `work/build/opengothic/Gothic2Notr`. После сборки `git status` показывает локальные изменения в `lib/ZenKit` и `lib/Tempest`. Проверить их можно через `git -C lib/ZenKit diff` и `git -C lib/Tempest diff`.
 
+## Приложение macOS
+
+`./tools/make_app.command` собирает движок и `outputs/Archolos.app` (около 32 МБ). С `--no-build` берёт готовую сборку. Приложение можно перенести в `/Applications`, от папки проекта оно не зависит.
+
+- Файлы игры внутрь не входят. При запуске приложение берёт их из папки Steam и держит копии в `~/Library/Application Support/Archolos/Game`. На APFS это клоны, места они почти не занимают. Изменённые в Steam архивы обновляются сами.
+- Сохранения, настройки и `log.txt` лежат там же, в `Profile Hardcore` или `Profile`. Профили лаунчера в `work/` отдельные.
+- С DLC включён Hardcore. Обычный режим: `defaults write org.archolos.native Hardcore -bool NO`.
+- Подпись локальная, без сертификата разработчика. На другом Mac система потребует подтвердить запуск. Нужна macOS не старее той, где собирали.
+
+Иконку рисует `packaging/macos/icon.swift`, картинки игры не используются. Запуск — `packaging/macos/launcher.mm`.
+
 ## Запуск и профили
 
 - `./Archolos.command --run` запускает готовый движок. При установленном DLC Hardcore используется `work/session-hardcore/`.

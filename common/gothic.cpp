@@ -318,6 +318,10 @@ Gothic& Gothic::inst() {
   return *instance;
   }
 
+std::string_view Gothic::modTitle() const {
+  return modFile!=nullptr ? modFile->getS("INFO","Title") : "";
+  }
+
 void Gothic::setupGlobalScripts() {
   fight      .reset(new FightAi());
   camDef     .reset(new CameraDefinitions());

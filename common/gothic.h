@@ -77,6 +77,7 @@ class Gothic final {
       };
 
     auto         version() const -> const VersionInfo&;
+    auto         modTitle() const -> std::string_view;
 
     bool         isInGame() const;
     bool         isInGameAndAlive() const;

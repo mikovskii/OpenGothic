@@ -57,7 +57,9 @@ MainWindow::MainWindow(Device& device)
   Gothic::inst().onSettingsChanged.bind(this,&MainWindow::onSettings);
   onSettings();
 
-  if(Gothic::inst().version().game==2)
+  if(const std::string title(Gothic::inst().modTitle()); !title.empty())
+    setWindowTitle(title.c_str());
+  else if(Gothic::inst().version().game==2)
     setWindowTitle("Gothic II"); else
     setWindowTitle("Gothic");
 
