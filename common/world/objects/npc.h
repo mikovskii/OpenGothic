@@ -169,6 +169,7 @@ class Npc final {
     void       setAmmoItem   (MeshObjects::Mesh&& itm, std::string_view slot);
     void       clearSlotItem (std::string_view slot);
     bool       putScriptSlot(MeshObjects::Mesh&& mesh, std::string_view slot, int id);
+    bool       hasSlot(std::string_view slot) const;
     bool       removeScriptSlot(std::string_view slot, int id);
     void       setPhysic     (DynamicWorld::NpcItem&& item);
     void       setFatness    (float f);

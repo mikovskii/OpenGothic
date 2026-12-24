@@ -312,6 +312,7 @@ Npc* WorldObjects::addNpc(size_t npcInstance, std::string_view at) {
     npc->updateTransform();
     owner.script().invokeRefreshAtInsert(*npc);
     npcArr.emplace_back(npc);
+    owner.script().onNpcInserted(*npc);
     } else {
     const auto* sym = owner.script().findSymbol(npcInstance);
     Log::e("addNpc: ", npcInstance, " (", (sym!=nullptr ? sym->name() : "nullptr" ), ") has invalid spawnpoint (", at, ")");
@@ -338,6 +339,7 @@ Npc* WorldObjects::addNpc(size_t npcInstance, const Vec3& pos) {
   owner.script().invokeRefreshAtInsert(*npc);
 
   npcArr.emplace_back(npc);
+  owner.script().onNpcInserted(*npc);
   return npc;
   }
 

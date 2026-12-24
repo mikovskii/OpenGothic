@@ -979,6 +979,11 @@ bool Npc::putScriptSlot(MeshObjects::Mesh&& mesh, std::string_view slot, int id)
   return true;
   }
 
+bool Npc::hasSlot(std::string_view slot) const {
+  auto sk = visual.visualSkeleton();
+  return sk!=nullptr && sk->findNode(slot)!=size_t(-1);
+  }
+
 bool Npc::removeScriptSlot(std::string_view slot, int id) {
   auto it = scriptSlots.find(slot);
   auto sk = visual.visualSkeleton();

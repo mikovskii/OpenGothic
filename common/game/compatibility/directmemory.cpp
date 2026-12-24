@@ -27,6 +27,7 @@
 #include "game/serialize.h"
 #include "resources.h"
 #include "utils/gthfont.h"
+#include "utils/keycodec.h"
 #undef zError // miniz's zlib alias conflicts with the Gothic structure
 
 using namespace Tempest;
@@ -202,6 +203,7 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
   setupWorldFunctions();
   setupMusicFunctions();
   setupKmLibFunctions();
+  allocWorldTimer(); // last: saves check the addresses of the memory pinned above
 
   // various
   vm.override_function("MEM_PrintStackTrace", [this](){ memPrintstacktraceImplementation(); });
@@ -277,8 +279,11 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
     vm.override_function(name, hook);
     };
   dummyfy("WRITENOP",    [](int,int){}); // hook-related mess
-  dummyfy("MEM_SETKEYS", [](std::string_view,int,int){});
-  dummyfy("INIT_QUIVERS_ALWAYS", [](){}); // requires sorted npc list
+  // The original also rebinds zCInput, which has no native counterpart.
+  dummyfy("MEM_SETKEYS", [this](std::string_view name, int primary, int secondary) {
+    auto code = [](int key) { return KeyCodec::toCode(((key & 0xff)<<8) | ((key>>8) & 0xff)); };
+    scriptOptions.set("KEYS",name,code(primary)+code(secondary));
+    });
   // Register only inside DMA compatibility and after fingerprinting the original
   // raw member offset. Ordinary mods and existing v1 snapshot identity stay intact.
   if(vm.find_symbol_by_name("OCNPC.FOCUS_VOB"))
@@ -1068,6 +1073,7 @@ void DirectMemory::load(Serialize& in) {
   // Older heaps pinned an uninitialized timer. LeGo 2.0 divides the next
   // frame-function delay by this factor, even while resuming a saved world.
   zTimer.restoreMotionFactor();
+  allocWorldTimer();
   // Focus bindings below require the live NPC list before bindWayNet rebuilds the guest tables.
   bindings.connect(makeOpenGothicAdapter(gameScript.world()),memGame._ZCSESSION_WORLD);
   focusNpc.clear();
@@ -1273,12 +1279,38 @@ void DirectMemory::probePersistence(bool finish) {
   Log::i("[PERSISTENCE_PROBE] phase=",finish ? "finish" : "start"," count=",count);
   }
 
+void DirectMemory::allocWorldTimer() {
+  // Saves made without the timer have a stale pointer here.
+  if(!mem32.isAllocation(memGame.WLDTIMER,sizeof(oCWorldTimer),worldTimerTag))
+    memGame.WLDTIMER = mem32.alloc(sizeof(oCWorldTimer),worldTimerTag);
+  publishedTime.reset();
+  }
+
+void DirectMemory::syncWorldTimer() {
+  auto* session = Gothic::inst().gameSession();
+  auto* timer   = mem32.deref<oCWorldTimer>(memGame.WLDTIMER);
+  if(session==nullptr || timer==nullptr)
+    return;
+  constexpr double ticksPerMs = 250000.0/(60*60*1000);
+  if(publishedTime && *publishedTime!=*timer) {
+    // STOPTIMEATHOURFF holds the clock by writing here.
+    gtime time(int64_t(timer->day),0,0);
+    time.addMilis(int64_t(double(timer->worldTime)/ticksPerMs));
+    session->setTime(time);
+    }
+  const auto time = session->time();
+  timer->worldTime = float(double(time.timeInDay().toInt())*ticksPerMs);
+  timer->day       = int32_t(time.day());
+  publishedTime    = *timer;
+  }
+
 void DirectMemory::tick(uint64_t dt) {
   if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle) {
     scriptOptions.drain([](auto& section, auto& key, auto& value) {
       Gothic::settingsSetS(section,key,value);
       });
     }
+  syncWorldTimer();
   frameDt = dt;
   memGame.TIMESTEP = floatBitsToInt(float(dt));
   if(restoreQuestCallbacks) {
@@ -1296,6 +1328,14 @@ void DirectMemory::tick(uint64_t dt) {
       if(vm.find_symbol_by_name("FF_APPLYONCEGT")!=nullptr)
         vm.call_function("FF_APPLYONCEGT",int32_t(anim->index()));
       }
+    }
+
+  if(restoreQuivers) {
+    // INIT_GLOBAL does this on every load in the original. Here it runs for a new world only,
+    // and saves do not keep the attached models.
+    restoreQuivers = false;
+    if(auto init = vm.find_symbol_by_name("INIT_QUIVERS_ALWAYS"))
+      vm.call_function(init);
     }
 
   // Archolos drives all of its quest events from this function. No script calls it:
@@ -1728,7 +1768,6 @@ void DirectMemory::setupEngineMemory() {
   // Built-in data without assumed address
   oGame_Pointer = mem32.pin(&memGame, sizeof(memGame), "oGame");
   memGame._ZCSESSION_WORLD = mem32.alloc(sizeof(oWorld));
-  memGame.WLDTIMER         = BAD_BUILTIN_PTR;
   memGame.TIMESTEP         = 1; // used as boolean in anim8
   memGame.SHOWPLAYERSTATUS = 1;
 
@@ -3042,6 +3081,7 @@ void DirectMemory::restoreHooks() {
   for(auto& h:Archolos::executedHooks)
     if(auto* sym = vm.find_symbol_by_name(h.function))
       hooks.add(h.address,sym->index());
+  restoreQuivers = true;
   }
 
 // mem_ptrtoinst resolves this address to the current instance of the variable
@@ -3106,6 +3146,35 @@ void DirectMemory::eventItemUsed(const std::shared_ptr<zenkit::IItem>& item) {
   ScopeItem scope(vm,item);
   ScriptHooks::Register regs[] = {{"ECX",scriptVariable(scope.sym)}};
   hooks.call(vm,Archolos::ItemStateEffect,regs);
+  }
+
+void DirectMemory::eventRangedWeapon(Npc& npc, const std::shared_ptr<zenkit::IItem>& item, bool equip) {
+  // An npc equips its weapon before it is added to the world, see eventNpcInserted.
+  const auto self = npcVob(npc);
+  if(self==0)
+    return;
+  ScopeItem scope(vm,item);
+  const auto stack = mem32.alloc(8,"hooked call stack"); // return address, item
+  mem32.writeInt(stack+4,scriptVariable(scope.sym));
+  ScriptHooks::Register regs[] = {{"ESP",int32_t(stack)},{"ECX",int32_t(self)}};
+  hooks.call(vm,equip ? Archolos::EquipItem : Archolos::UnequipItem,regs);
+  mem32.free(stack);
+  }
+
+void DirectMemory::eventNpcInserted(Npc& npc) {
+  // INIT_QUIVERS_ALWAYS handles everyone who is in the world when it is loaded.
+  if(Gothic::inst().checkLoading()!=Gothic::LoadState::Idle)
+    return;
+  if(auto* bow = npc.currentRangedWeapon())
+    eventRangedWeapon(npc,bow->handlePtr(),true);
+  }
+
+void DirectMemory::eventKey(int32_t code) {
+  auto* fn = vm.find_symbol_by_name("GAME_KEYEVENT");
+  // Options store the low byte of a DirectInput code first. Unset options read as zero.
+  const int32_t key = ((code>>8) & 0xff) | ((code & 0xff)<<8);
+  if(fn!=nullptr && key!=0)
+    vm.call_function<void>(fn,key);
   }
 
 void DirectMemory::eventShootArrow(Npc& npc) {
@@ -3976,9 +4045,19 @@ void DirectMemory::setupNpcFunctions() {
     }
 
   const ptr32_t OCNPC__GETSLOTITEM = 7544720;
-  cpu.register_thiscall(OCNPC__GETSLOTITEM, [](ptr32_t pHero, std::string slot) {
-    Log::e("LeGo: OCNPC__GETSLOTITEM(", slot, ")");
-    return 0x0;
+  cpu.register_thiscall(OCNPC__GETSLOTITEM, [this](ptr32_t pNpc, std::string slot) -> int32_t {
+    if(slot!="ZS_LEFTHAND") {
+      Log::e("LeGo: OCNPC__GETSLOTITEM(", slot, ")");
+      return 0;
+      }
+    // The burning torch is a part of the native visual, scripts only ask for its class.
+    auto* npc   = nativeNpc(pNpc);
+    auto* torch = vm.find_symbol_by_name("ITLSTORCHBURNING");
+    if(npc==nullptr || torch==nullptr || !npc->isUsingTorch())
+      return 0;
+    if(torch->get_instance()==nullptr)
+      vm.init_instance<zenkit::IItem>(torch);
+    return scriptVariable(*torch);
     });
 
   const ptr32_t OCNPC__EQUIPWEAPON = 7577648;
@@ -3995,6 +4074,18 @@ void DirectMemory::setupNpcFunctions() {
     if(vm.find_symbol_by_name(name)!=nullptr)
       vm.override_function(name,fn);
     };
+  replace("TORCH_EQUIP", [this]() {
+    // CreateInvItem and oCNpc::UseItem turn every burning torch that gets into the inventory
+    // into a regular one. The callers rely on it and remove the extra ones.
+    auto*        npc   = gameScript.world().player();
+    const size_t torch = gameScript.findSymbolIndex("ITLSTORCH");
+    if(npc==nullptr || torch==size_t(-1))
+      return;
+    const bool take = !npc->isUsingTorch();
+    npc->stopAnim("S_RUNL");
+    npc->setTorch(take);
+    npc->addItem(torch,take ? 1 : 2);
+    });
   // Npc::onNoHealth keeps the weapon equipped and an unlootable body can't be opened.
   replace("NPC_REMOVEWEAPONSFROMSLOTSANDEQUIPTHEM", [](std::shared_ptr<zenkit::INpc>) {});
   replace("B_FUCKITEMFLAGS", [](std::shared_ptr<zenkit::INpc>) {});
@@ -4108,6 +4199,11 @@ void DirectMemory::setupWorldFunctions() {
       };
     auto attach = [this](std::shared_ptr<zenkit::INpc> actor,std::string_view slot,
                          int32_t id,int32_t slotId) -> int32_t {
+      if(auto npc = nativeNpc(npcVob(actor)); npc!=nullptr && !npc->hasSlot(slot)) {
+        // Quivers are requested for frogmen and skeletons too.
+        Log::d("[ScriptVob] npc=",actor->symbol_index()," has no slot ",slot);
+        return 0;
+        }
       if(!bindings.attach(bindings.reference(ptr32_t(id)),actor,slot,slotId)) {
         Log::e("[ScriptVob] failed attachment ptr=",id," slot=",slot);
         return 0;

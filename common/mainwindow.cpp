@@ -529,6 +529,8 @@ void MainWindow::keyDownEvent(KeyEvent &event) {
 
   auto act     = keycodec.tr(event);
   auto mapping = keycodec.mapping(event);
+  if(auto* world=Gothic::inst().world())
+    world->script().onKeyDown(KeyCodec::keyToCode(event.key));
   player.onKeyPressed(act,event.key,mapping);
 
   if(event.key==Event::K_F11) {

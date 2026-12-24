@@ -1,0 +1,28 @@
+diff --git a/Engine/ui/event.h b/Engine/ui/event.h
+--- a/Engine/ui/event.h
++++ b/Engine/ui/event.h
+@@ -154,6 +154,10 @@
+       K_8,
+       K_9,
+ 
++      K_Grave,
++      K_Backslash,
++      K_Comma,
++
+       K_Last
+       };
+ 
+diff --git a/Engine/system/api/macosapi.mm b/Engine/system/api/macosapi.mm
+--- a/Engine/system/api/macosapi.mm
++++ b/Engine/system/api/macosapi.mm
+@@ -383,6 +383,10 @@
+     { kVK_Return,        Event::K_Return   },
+     { kVK_Space,         Event::K_Space    },
+     { kVK_CapsLock,      Event::K_CapsLock },
++
++    { kVK_ANSI_Grave,     Event::K_Grave     },
++    { kVK_ANSI_Backslash, Event::K_Backslash },
++    { kVK_ANSI_Comma,     Event::K_Comma     },
+ 
+     { kVK_F1,            Event::K_F1       },
+     { kVK_ANSI_0,        Event::K_0        },

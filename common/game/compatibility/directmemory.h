@@ -3,6 +3,7 @@
 #include <Tempest/Event>
 #include <zenkit/DaedalusScript.hh>
 #include <map>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -66,6 +67,9 @@ class DirectMemory {
     void        eventItemTaken(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemPicked(Npc& npc, const std::shared_ptr<zenkit::IItem>& item);
     void        eventItemUsed(const std::shared_ptr<zenkit::IItem>& item);
+    void        eventRangedWeapon(Npc& npc, const std::shared_ptr<zenkit::IItem>& item, bool equip);
+    void        eventNpcInserted(Npc& npc);
+    void        eventKey(int32_t code);
     void        eventShootArrow(Npc& npc);
     bool        canArrowHit(Npc& shooter, Npc& target);
     bool        dropsWeapon(Npc& npc, bool death);
@@ -129,6 +133,7 @@ class DirectMemory {
     uint64_t            frameDt = 0;
 
     bool        restoreQuestCallbacks = false;
+    bool        restoreQuivers = false;
     ptr32_t     persistenceProbeRoot = 0;
     ptr32_t     worldProbeReference  = 0;
     ptr32_t     worldProbeItems[2]   = {};
@@ -143,6 +148,8 @@ class DirectMemory {
     uint32_t    versionHint     = 504628679; // G2
     //int32_t     invMaxItems     = 9;
     zCTimer     zTimer          = {};
+    static constexpr char worldTimerTag[] = "oCWorldTimer";
+    std::optional<Compatibility::oCWorldTimer> publishedTime;
     oGame       memGame         = {};
     char        menuName[17]    = {};   // 16 bytes for script + null-charater, invisible to the script
     float       spawnRange      = 1000; // 10 meters, for now
@@ -162,6 +169,8 @@ class DirectMemory {
     std::multimap<std::pair<std::shared_ptr<zenkit::DaedalusInstance>,uint32_t>,ptr32_t> scriptReferences;
     auto        nativeReference(zenkit::DaedalusSymbol* ref, std::shared_ptr<zenkit::DaedalusInstance> context) -> ptr32_t;
     void        bindReference(zenkit::DaedalusSymbol* ref, std::shared_ptr<zenkit::DaedalusInstance> context, Mem32::Type type);
+    void        allocWorldTimer();
+    void        syncWorldTimer();
     bool        isLiveNpc(const std::shared_ptr<zenkit::INpc>& npc) const;
     auto        npcVob(Npc& npc) -> ptr32_t;
     Npc*        nativeNpc(ptr32_t address);

@@ -57,10 +57,11 @@ if [[ "${1:-}" != --run ]]; then
       git -C lib/ZenKit apply "$patchFile"
     fi
   done
-  patchFile="$root/patches/tempest-profile.patch"
-  if ! git -C lib/Tempest apply --reverse --check "$patchFile" 2>/dev/null; then
-    git -C lib/Tempest apply "$patchFile"
-  fi
+  for patchFile in "$root"/patches/tempest-{profile,keys}.patch; do
+    if ! git -C lib/Tempest apply --reverse --check "$patchFile" 2>/dev/null; then
+      git -C lib/Tempest apply "$patchFile"
+    fi
+  done
   git log -5 --oneline
   git submodule status --recursive
   if ! command -v cmake >/dev/null; then brew install cmake; fi

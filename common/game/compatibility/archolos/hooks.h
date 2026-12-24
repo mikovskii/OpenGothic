@@ -14,6 +14,8 @@ namespace Archolos {
     ItemStateEffect    = 0x712b8d, // oCItem::GetStateEffectFunc, item in ECX
     DropUnconscious    = 0x735fab, // DropAllInHand in oCNpc::DropUnconscious, npc in ESI
     DoDie              = 0x736898, // DropAllInHand in oCNpc::DoDie, npc in ESI
+    EquipItem          = 0x7323c0, // oCNpc::EquipItem, npc in ECX, item on stack
+    UnequipItem        = 0x7326c0, // oCNpc::UnequipItem, same registers
     ShootArrow         = 0x7446b0, // oCNpc::DoShootArrow, npc in ECX
     TakeVob            = 0x75355c, // oCNpc::EV_TakeVob, npc in EBX, item in the focus
     DialogUpdate       = 0x660bb0, // oCInformationManager::Update, reads the manager from memory
@@ -47,6 +49,8 @@ namespace Archolos {
     {"OCNPC__DROPUNCONSCIOUS_HOOK",      DropUnconscious},
     {"OCNPC__DODIE_HOOK",                DoDie},
     {"DOSHOOTARROW_HOOK",                ShootArrow},
+    {"_EVT_QUIVER_EQUIP",                EquipItem},
+    {"_EVT_QUIVER_UNEQUIP",              UnequipItem},
     {"OCNPC__EV_TAKEVOB_HOOK",           TakeVob},
     {"OCINFORMATIONMANAGER__UPDATE_HOOK",        DialogUpdate},
     {"TICKTACTOE_INFOMANAGER_UPDATE_HOOK",       DialogUpdate},
@@ -105,6 +109,8 @@ namespace Archolos {
     "PLAYERSTATUSCONDITIONEND_HOOK",
     // Native npc's continue combos without the flag set by this hook.
     "_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC",
+    // Npc::save keeps the burning torch.
+    "TORCHLOADFIX_CHECKTORCH",
     // The called TELEMETRY_* functions are empty in the released scripts.
     "TELEMETRY_ONTRADELEFTHOOK",
     "TELEMETRY_ONTRADERIGHTHOOK",

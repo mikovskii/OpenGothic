@@ -168,6 +168,12 @@ struct oGame {
   int32_t VISUALLIST_NUMINARRAY;
   };
 
+struct oCWorldTimer {
+  float   worldTime; // 250000 per hour, since midnight
+  int32_t day;
+  bool operator==(const oCWorldTimer&) const = default;
+  };
+
 struct oWorld {
   int32_t _VTBL;
   int32_t _ZCOBJECT_REFCTR;

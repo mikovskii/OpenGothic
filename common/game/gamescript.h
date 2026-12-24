@@ -166,6 +166,9 @@ class GameScript final {
     bool canOpenDeadNpc(Npc& npc);
     void onItemPicked(Npc& npc, const Item& item);
     void onItemUsed(const Item& item);
+    void onRangedWeapon(Npc& npc, const Item& item, bool equip);
+    void onNpcInserted(Npc& npc);
+    void onKeyDown(int32_t code); // see KeyCodec::keyToCode
     void onShootArrow(Npc& npc);
     bool canArrowHit(Npc& shooter, Npc& target);
     bool dropsWeapon(Npc& npc, bool death);

@@ -1280,6 +1280,21 @@ void GameScript::onItemUsed(const Item& item) {
     dma->eventItemUsed(item.handlePtr());
   }
 
+void GameScript::onRangedWeapon(Npc& npc, const Item& item, bool equip) {
+  if(dma!=nullptr)
+    dma->eventRangedWeapon(npc,item.handlePtr(),equip);
+  }
+
+void GameScript::onNpcInserted(Npc& npc) {
+  if(dma!=nullptr)
+    dma->eventNpcInserted(npc);
+  }
+
+void GameScript::onKeyDown(int32_t code) {
+  if(dma!=nullptr)
+    dma->eventKey(code);
+  }
+
 void GameScript::onShootArrow(Npc& npc) {
   if(dma!=nullptr)
     dma->eventShootArrow(npc);

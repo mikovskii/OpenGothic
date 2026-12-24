@@ -42,6 +42,10 @@ std::initializer_list<KeyCodec::K_Key> KeyCodec::keys = {
   {Tempest::Event::K_8,        0x7f00},
   {Tempest::Event::K_9,        0x8000},
 
+  {Tempest::Event::K_Grave,    0x2900},
+  {Tempest::Event::K_Backslash,0x2b00},
+  {Tempest::Event::K_Comma,    0x3300},
+
   {Tempest::Event::K_Insert,   0xd200},
   {Tempest::Event::K_Delete,   0xd300},
   {Tempest::Event::K_Home,     0xc700},
@@ -355,6 +359,15 @@ string_frm<64> KeyCodec::keyToStr(Tempest::Event::KeyType k) {
     return string_frm<64>(c);
     }
 
+  if(k==Tempest::Event::K_Grave) {
+    return "GRAVE";
+    }
+  if(k==Tempest::Event::K_Backslash) {
+    return "BACKSLASH";
+    }
+  if(k==Tempest::Event::K_Comma) {
+    return "COMMA";
+    }
   if(k==Tempest::Event::K_Insert) {
     return "INSERT";
     }

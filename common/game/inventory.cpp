@@ -442,6 +442,7 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
       }
     else if(mainFlag & ITM_CAT_FF){
       owner.setRangedWeapon(MeshObjects::Mesh());
+      vm.onRangedWeapon(owner,*previous,false);
       }
     vm.invokeItem(&owner,*previous,uint32_t(itData.on_unequip));
     }
@@ -463,6 +464,8 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
     updateRuneView  (owner);
     applyWeaponStats(owner,*slot,1);
     }
+  if(ItmFlags(itData.main_flag) & ITM_CAT_FF)
+    vm.onRangedWeapon(owner,*next,true);
   vm.invokeItem(&owner,*next,uint32_t(itData.on_equip));
   return true;
   }
