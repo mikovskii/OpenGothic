@@ -561,6 +561,8 @@ void MdlVisual::shiftTime(int64_t dt, uint64_t now) {
   for(auto& i:randAnim)
     if(i.next!=0)
       i.next = uint64_t(std::max<int64_t>(int64_t(i.next)+dt,1));
+  if(nextBlink!=0)
+    nextBlink = uint64_t(std::max<int64_t>(int64_t(nextBlink)+dt,1));
   }
 
 static std::string upperName(std::string_view name) {
@@ -612,6 +614,34 @@ void MdlVisual::processRandomAnim(Npc& npc) {
     skInst->startRandomAnim(solver,solver.solveFrm(name),i.base,now);
     i.next = now + uint64_t(i.freq*(500.f + float(script.rand(1001))));
     }
+  }
+
+void MdlVisual::processBlink(Npc& npc) {
+  if(npc.processPolicy()>NpcProcessPolicy::AiNormal || npc.isDown() || npc.isLie()) {
+    nextBlink = 0;
+    return;
+    }
+
+  const uint64_t now    = npc.world().tickCount();
+  auto&          script = npc.world().script();
+  if(nextBlink==0) {
+    // Gothic 2 starts with the same delay for everyone; spread it, to not blink all at once
+    nextBlink = now + 1 + script.rand(3800);
+    return;
+    }
+  if(now<nextBlink)
+    return;
+
+  // Same numbers as in oCNpc and zCMorphMesh::AdvanceAnis: every 2.8-4.8 seconds, every fifth time again after 0.05-0.25
+  if(script.rand(100)<20)
+    nextBlink = now +   50 + script.rand(201); else
+    nextBlink = now + 2800 + script.rand(2001);
+
+  auto* freeze = script.findSymbol("ZS_MAGICFREEZE");
+  if(freeze!=nullptr && npc.isInState(ScriptFn(freeze->index())))
+    return;
+  // eyes start to open, as soon as they are closed
+  startFaceAnim(npc,"R_EYESBLINK",0.6f+0.4f*float(script.rand(1001))/1000.f,40);
   }
 
 bool MdlVisual::processEvents(World& world, uint64_t &barrier, Animation::EvCount &ev) {

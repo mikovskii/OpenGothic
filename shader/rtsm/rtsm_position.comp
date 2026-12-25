@@ -157,7 +157,8 @@ MorphDesc pullMorphDesc(uint i) {
   return ret;
   }
 
-vec3 pullMorphOffset(const uint meshletId, const uint bucketId, const uint laneId, const uint animPtr) {
+// Layers are sorted: the higher one covers the lower one by its weight
+vec3 pullMorphOffset(const vec3 base, const uint meshletId, const uint bucketId, const uint laneId, const uint animPtr) {
   nonuniformEXT uint bId = bucketId;
   uint vboOffset = meshletId * MaxVert + laneId;
 
@@ -166,19 +167,19 @@ vec3 pullMorphOffset(const uint meshletId, const uint bucketId, const uint laneI
   float     alpha     = ai.x;
   float     intensity = ai.y;
   if(intensity<=0)
-    return vec3(0);
+    return base;
 
   uint  vId   = vboOffset + md.indexOffset;
   int   index = morphId[bId].index[vId];
   if(index<0)
-    return vec3(0);
+    return base;
 
   uint  f0 = md.sample0;
   uint  f1 = md.sample1;
   vec3  a  = morph[bId].samples[f0 + index].xyz;
   vec3  b  = morph[bId].samples[f1 + index].xyz;
 
-  return mix(a,b,alpha) * intensity;
+  return mix(base, mix(a,b,alpha), intensity);
   }
 
 uvec2 pullMeshlet(const uint meshletId, const uint bucketId) {
@@ -340,8 +341,10 @@ Vertex processVertexM(const Cluster cluster, const uint meshletId, const uint bu
   VertexS  v   = pullVertexS(meshletId, bucketId, laneId);
   Instance obj = pullInstance(cluster.instanceId);
 
+  vec3 morphAt = vec3(0);
   for(int i=0; i<MAX_MORPH_LAYERS; ++i)
-    v.pos += pullMorphOffset(meshletId, bucketId, laneId, obj.animPtr+i);
+    morphAt = pullMorphOffset(morphAt, meshletId, bucketId, laneId, obj.animPtr+i);
+  v.pos += morphAt;
 
   vec3 dpos = v.normal*obj.fatness;
   v.pos = obj.mat*vec4(v.pos,1.0) + dpos;

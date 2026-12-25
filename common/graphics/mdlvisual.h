@@ -106,6 +106,7 @@ class MdlVisual final {
     void                           addRandomAnim    (std::string_view base, std::string_view anim);
     void                           setRandomAnimFreq(std::string_view base, float seconds);
     void                           processRandomAnim(Npc& npc);
+    void                           processBlink(Npc& npc);
     void                           stopAnim       (Npc& npc, std::string_view anim);
     bool                           stopItemStateAnim(Npc &npc);
     void                           stopWalkAnim   (Npc &npc);
@@ -155,6 +156,7 @@ class MdlVisual final {
       };
 
     std::vector<RandomAnim>        randAnim;
+    uint64_t                       nextBlink  = 0; // 0 while the npc does not blink
     bool                           quickSteps = false;
 
     void implSetBody(Npc* npc, WorldView& world, MeshObjects::Mesh&& body, const int32_t version);

@@ -2,6 +2,7 @@
 
 #include <Tempest/Log>
 #include <algorithm>
+#include <tuple>
 #include <cstring>
 #include <cassert>
 
@@ -574,45 +575,57 @@ void VisualObjects::preFrameUpdateWind() {
     }
   }
 
+static float morphWeight(uint64_t timeStart, uint64_t timeUntil, float intensity, float blendIn, float blendOut, uint64_t now) {
+  const uint64_t playTime = std::min(now,timeUntil)-std::min(timeStart,timeUntil);
+  float          weight   = intensity;
+  if(blendIn>0)
+    weight = std::min(weight,float(playTime)*blendIn);
+  if(now>timeUntil)
+    weight = blendOut>0 ? weight-float(now-timeUntil)*blendOut : 0.f;
+  return std::clamp(weight,0.f,1.f);
+  }
+
+static float smoothWeight(float w) {
+  // Gothic 2 applies the curve twice
+  for(int i=0; i<2; ++i)
+    w = 0.5f - 0.5f*std::cos(w*float(M_PI));
+  return std::clamp(w,0.f,1.f);
+  }
+
 void VisualObjects::preFrameUpdateMorph() {
   for(auto it=objectsMorph.begin(); it!=objectsMorph.end(); ) {
     auto& obj = objects[*it];
 
-    bool reschedule = false;
-    MorphData data = {};
+    bool      reschedule = false;
+    MorphData data       = {};
+    auto&     anims      = *obj.bucketId->staticMesh->morph.anim;
+
+    // same order as in zCMorphMesh: by layer, a newer anim is above the older one
+    const MorphAnim* order[Resources::MAX_MORPH_LAYERS] = {};
+    for(size_t i=0; i<Resources::MAX_MORPH_LAYERS; ++i)
+      order[i] = &obj.morphAnim[i];
+    std::stable_sort(std::begin(order),std::end(order),[&](const MorphAnim* l, const MorphAnim* r) {
+      return std::tie(anims[l->id].layer,l->timeStart) < std::tie(anims[r->id].layer,r->timeStart);
+      });
+
     for(size_t i=0; i<Resources::MAX_MORPH_LAYERS; ++i) {
-      auto&    ani  = obj.morphAnim[i];
-      auto&    bk   = *obj.bucketId;
-      auto&    anim = (*bk.staticMesh->morph.anim)[ani.id];
-      uint64_t time = (scene.tickCount-ani.timeStart);
+      auto&       ani    = *order[i];
+      auto&       anim   = anims[ani.id];
+      const float weight = morphWeight(ani.timeStart,ani.timeUntil,ani.intensity,anim.blendIn,anim.blendOut,scene.tickCount);
 
-      float    alpha     = float(time%anim.tickPerFrame)/float(anim.tickPerFrame);
-      float    intensity = ani.intensity;
-
-      const uint64_t playTime = std::min(scene.tickCount,ani.timeUntil)-std::min(ani.timeStart,ani.timeUntil);
-      const bool     fadeIn   = float(playTime)*anim.blendIn<1.f && anim.blendIn>0;
-      if(fadeIn)
-        intensity *= float(playTime)*anim.blendIn;
-
-      if(scene.tickCount>ani.timeUntil) {
-        const float out = anim.blendOut>0 ? 1.f-float(scene.tickCount-ani.timeUntil)*anim.blendOut : 0.f;
-        if(out<=0 || ani.intensity<=0) {
-          data.morph[i].intensity = 0;
-          continue;
-          }
-        intensity *= out;
+      if(scene.tickCount<=ani.timeUntil ? (anim.numFrames>1 || weight<ani.intensity || ani.timeUntil!=uint64_t(-1)) : weight>0)
         reschedule = true;
-        }
+      if(weight<=0)
+        continue;
 
-      if(anim.numFrames>1 || fadeIn || ani.timeUntil!=uint64_t(-1))
-        reschedule = true;
-
+      const uint64_t time            = (scene.tickCount-ani.timeStart);
+      const float    alpha           = float(time%anim.tickPerFrame)/float(anim.tickPerFrame);
       const uint32_t samplesPerFrame = uint32_t(anim.samplesPerFrame);
       data.morph[i].indexOffset = uint32_t(anim.index);
       data.morph[i].sample0     = uint32_t((time/anim.tickPerFrame+0)%anim.numFrames)*samplesPerFrame;
       data.morph[i].sample1     = uint32_t((time/anim.tickPerFrame+1)%anim.numFrames)*samplesPerFrame;
       data.morph[i].alpha       = uint16_t(alpha*uint16_t(-1));
-      data.morph[i].intensity   = uint16_t(std::clamp(intensity,0.f,1.f)*uint16_t(-1));
+      data.morph[i].intensity   = uint16_t(smoothWeight(weight)*uint16_t(-1));
       }
 
     obj.objMorphAnim.set(&data, 0, sizeof(data));

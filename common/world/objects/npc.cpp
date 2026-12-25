@@ -2472,6 +2472,7 @@ void Npc::tickAnimationTags() {
   const bool hasEvents = visual.processEvents(owner,lastEventTime,ev);
   visual.processLayers(owner);
   visual.processRandomAnim(*this);
+  visual.processBlink(*this);
   visual.setNpcEffect(owner,*this,hnpc->effect,hnpc->flags);
   if(!hasEvents)
     return;

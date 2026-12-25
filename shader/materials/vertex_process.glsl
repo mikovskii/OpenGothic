@@ -61,7 +61,8 @@ Vertex pullVertex(uint bucketId, uint id) {
   }
 
 #if (MESH_TYPE==T_MORPH)
-vec3 morphOffset(uint bucketId, uint animPtr, uint vertexIndex) {
+// Layers are sorted: the higher one covers the lower one by its weight
+vec3 morphOffset(vec3 base, uint bucketId, uint animPtr, uint vertexIndex) {
 #if defined(BINDLESS)
   nonuniformEXT uint i = bucketId;
 #else
@@ -72,19 +73,19 @@ vec3 morphOffset(uint bucketId, uint animPtr, uint vertexIndex) {
   float     alpha     = ai.x;
   float     intensity = ai.y;
   if(intensity<=0)
-    return vec3(0);
+    return base;
 
   uint  vId   = vertexIndex + md.indexOffset;
   int   index = morphId[i].index[vId];
   if(index<0)
-    return vec3(0);
+    return base;
 
   uint  f0 = md.sample0;
   uint  f1 = md.sample1;
   vec3  a  = morph[i].samples[f0 + index].xyz;
   vec3  b  = morph[i].samples[f1 + index].xyz;
 
-  return mix(a,b,alpha) * intensity;
+  return mix(base, mix(a,b,alpha), intensity);
   }
 #endif
 
@@ -110,8 +111,10 @@ vec3 processVertexCommon(out Varyings shOut, in Vertex v, uint bucketId, uint in
 
   // Position offsets
 #if (MESH_TYPE==T_MORPH)
+  vec3 morphAt = vec3(0);
   for(int i=0; i<MAX_MORPH_LAYERS; ++i)
-    v.pos += morphOffset(bucketId, obj.animPtr+i, vboOffset);
+    morphAt = morphOffset(morphAt, bucketId, obj.animPtr+i, vboOffset);
+  v.pos += morphAt;
 #endif
 
   // Normals
