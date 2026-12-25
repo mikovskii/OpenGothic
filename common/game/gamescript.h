@@ -23,6 +23,7 @@ class Interactive;
 #include "game/aistate.h"
 #include "game/questlog.h"
 #include "game/asyncspeech.h"
+#include "world/objects/sound.h"
 
 class GameSession;
 class World;
@@ -110,6 +111,7 @@ class GameScript final {
     void         setInstanceItem(Npc& holder, size_t itemId);
 
     AiOuputPipe* openAiOuput();
+    bool         skipSceneSpeech();
     AiOuputPipe* openDlgOuput(Npc &player, Npc &npc);
 
     auto*            goldId() const { return itMi_Gold; }
@@ -262,9 +264,9 @@ class GameScript final {
     struct GlobalOutput : AiOuputPipe {
       explicit GlobalOutput(GameScript& owner):owner(owner){}
 
-      bool output   (Npc &npc, std::string_view text, Npc* speaker) override;
-      bool outputSvm(Npc& npc, std::string_view text) override;
-      bool outputOv (Npc& npc, std::string_view text) override;
+      bool output   (Npc &npc, Npc& target, std::string_view text, Npc* speaker) override;
+      bool outputSvm(Npc& npc, Npc& target, std::string_view text) override;
+      bool outputOv (Npc& npc, Npc& target, std::string_view text) override;
       bool printScr (Npc& npc, int time, std::string_view msg, int x,int y, std::string_view font) override;
       bool isFinished() override;
 
@@ -296,8 +298,8 @@ class GameScript final {
 
     void storeItem(Item* it);
 
-    bool aiOutput   (Npc &from, std::string_view name, bool overlay);
-    bool aiOutputSvm(Npc &from, std::string_view name, bool overlay);
+    bool aiOutput   (Npc &from, Npc& target, std::string_view name, bool overlay);
+    bool aiOutputSvm(Npc &from, Npc& target, std::string_view name, bool overlay);
 
     bool searchScheme(std::string_view sc, std::string_view listName);
 
@@ -543,6 +545,9 @@ class GameScript final {
     std::unique_ptr<SpellDefinitions>                           spells;
     std::unique_ptr<SvmDefinitions>                             svm;
     uint64_t                                                    svmBarrier=0;
+    Sound                                                       speechSnd; // last line of a camera scene
+    Npc*                                                        speechNpc[2] = {}; // only compared, never dereferenced
+    uint64_t                                                    speechEnd=0;
 
     std::set<std::pair<size_t,size_t>>                          dlgKnownInfos;
     std::vector<std::shared_ptr<zenkit::IInfo>>                 dialogsInfo;

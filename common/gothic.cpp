@@ -205,6 +205,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("GAME", "animatedWindows",     1);
   defaults->set("GAME", "subTitles",           1);
   defaults->set("GAME", "subTitlesPlayer",     1);
+  defaults->set("GAME", "subTitlesNoise",      1); // lines outside of dialogs
 
   // switch related language options
   defaults->set("GAME", "language", -1);

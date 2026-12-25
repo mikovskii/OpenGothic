@@ -52,18 +52,21 @@ struct ScopeCtx final {
   };
 
 
-bool GameScript::GlobalOutput::output(Npc& npc, std::string_view text, Npc* speaker) {
+bool GameScript::GlobalOutput::output(Npc& npc, Npc& target, std::string_view text, Npc* speaker) {
   if(speaker!=nullptr)
     npc.setAiOutputBarrier(owner.messageTime(text),false);
-  return owner.aiOutput(speaker!=nullptr ? *speaker : npc,text,false);
+  const bool ret = owner.aiOutput(speaker!=nullptr ? *speaker : npc,target,text,false);
+  if(speaker!=nullptr && owner.speechNpc[0]==speaker)
+    owner.speechNpc[1] = &npc;
+  return ret;
   }
 
-bool GameScript::GlobalOutput::outputSvm(Npc &npc, std::string_view text) {
-  return owner.aiOutputSvm(npc,text,false);
+bool GameScript::GlobalOutput::outputSvm(Npc &npc, Npc& target, std::string_view text) {
+  return owner.aiOutputSvm(npc,target,text,false);
   }
 
-bool GameScript::GlobalOutput::outputOv(Npc &npc, std::string_view text) {
-  return owner.aiOutputSvm(npc,text,true);
+bool GameScript::GlobalOutput::outputOv(Npc &npc, Npc& target, std::string_view text) {
+  return owner.aiOutputSvm(npc,target,text,true);
   }
 
 bool GameScript::GlobalOutput::printScr(Npc& npc, int time, std::string_view msg, int x, int y, std::string_view font) {
@@ -1609,19 +1612,53 @@ std::string_view GameScript::spellCastAnim(Npc&, Item &it) {
   return spellFxAniLetters->get_string(uint16_t(it.spellId()));
   }
 
-bool GameScript::aiOutput(Npc &npc, std::string_view outputname, bool overlay) {
-  auto sound = messageSound(outputname,true);
+bool GameScript::aiOutput(Npc &npc, Npc& target, std::string_view outputname, bool overlay) {
+  auto  sound = messageSound(outputname,true);
+  ::Sound snd;
   if(sound!=nullptr && sound->timeLength()>0)
-    world().addDlgSound(*sound,npc.mapHeadBone(),WorldSound::talkRange);
+    snd = world().addDlgSound(*sound,npc.mapHeadBone(),WorldSound::talkRange);
   npc.setAiOutputBarrier(messageTime(outputname),overlay);
-  // Voice of the final boards: there is no dialog window to show the text.
-  if(!overlay && npc.isPlayer() && dma!=nullptr && dma->isFinalBoards())
-    Gothic::inst().onNarration(messageByName(outputname),int(messageTime(outputname)));
 
+  const int time = int(messageTime(outputname));
+  // Voice of the final boards: there is no dialog window to show the text.
+  if(!overlay && npc.isPlayer() && dma!=nullptr && dma->isFinalBoards()) {
+    Gothic::inst().onNarration(messageByName(outputname),"",SpeechPlace::Boards,time);
+    return true;
+    }
+
+  // Same as the original: outside of a dialog only the lines from the hero or to the hero have a text.
+  if(!npc.isPlayer() && !target.isPlayer())
+    return true;
+
+  auto* camera = Gothic::inst().camera();
+  if(camera!=nullptr && camera->isCutscene()) {
+    speechSnd    = std::move(snd);
+    speechNpc[0] = &npc;
+    speechNpc[1] = nullptr;
+    speechEnd    = tickCount()+uint64_t(time);
+    Gothic::inst().onNarration(messageByName(outputname),npc.displayName(),SpeechPlace::Scene,time);
+    }
+  else if(world().isInSfxRange(npc.position())) {
+    Gothic::inst().onNarration(messageByName(outputname),npc.displayName(),SpeechPlace::World,time);
+    }
   return true;
   }
 
-bool GameScript::aiOutputSvm(Npc &npc, std::string_view outputname, bool overlay) {
+bool GameScript::skipSceneSpeech() {
+  if(speechEnd<=tickCount())
+    return false;
+  for(uint32_t i=0; i<world().npcCount(); ++i) {
+    auto* npc = world().npcById(i);
+    if(npc!=nullptr && (npc==speechNpc[0] || npc==speechNpc[1]))
+      npc->setAiOutputBarrier(0,false);
+    }
+  speechSnd.setVolume(0);
+  speechSnd = ::Sound();
+  speechEnd = 0;
+  return true;
+  }
+
+bool GameScript::aiOutputSvm(Npc &npc, Npc& target, std::string_view outputname, bool overlay) {
   if(overlay) {
     if(tickCount()<svmBarrier)
       return true;
@@ -1629,7 +1666,7 @@ bool GameScript::aiOutputSvm(Npc &npc, std::string_view outputname, bool overlay
     }
 
   if(!outputname.empty())
-    return aiOutput(npc,outputname,overlay);
+    return aiOutput(npc,target,outputname,overlay);
   return true;
   }
 

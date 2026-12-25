@@ -154,6 +154,8 @@ Context MainWindow::gamepadContext() const {
     return Context::Loot;
   if(dialogs.isActive())
     return Context::Dialog;
+  if(dialogs.canSkipScene())
+    return Context::Skip;
 
   auto pl = Gothic::inst().player();
   if(pl==nullptr)

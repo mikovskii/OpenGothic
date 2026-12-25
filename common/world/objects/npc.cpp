@@ -436,12 +436,12 @@ bool Npc::performOutput(const AiQueue::AiAction &act) {
     return false;
   if(aiOutputBarrier>owner.tickCount() && act.target==this && !isPlayer())
     return false;
-  if(act.act==AI_Output           && outputPipe->output   (*this,act.s0,act.victim))
+  if(act.act==AI_Output           && outputPipe->output   (*this,*act.target,act.s0,act.victim))
     return true;
   auto svm = owner.script().messageFromSvm(act.s0,hnpc->voice);
-  if(act.act==AI_OutputSvm        && outputPipe->outputSvm(*this,svm))
+  if(act.act==AI_OutputSvm        && outputPipe->outputSvm(*this,*act.target,svm))
     return true;
-  if(act.act==AI_OutputSvmOverlay && outputPipe->outputOv(*this,svm))
+  if(act.act==AI_OutputSvmOverlay && outputPipe->outputOv (*this,*act.target,svm))
     return true;
   return false;
   }

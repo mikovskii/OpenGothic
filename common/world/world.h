@@ -188,7 +188,7 @@ class World final {
     bool                 canSeeSoundSource(const Tempest::Vec3& pos) const;
     bool                 isInPfxRange(const Tempest::Vec3& pos) const;
 
-    void                 addDlgSound(const Tempest::Sound& snd, const Tempest::Vec3& pos, float range);
+    Sound                addDlgSound(const Tempest::Sound& snd, const Tempest::Vec3& pos, float range);
     bool                 enableMusicZone(std::string_view name, bool enabled);
 
     void                 addWeaponHitEffect(Npc& src, const Bullet* srcArrow, Npc& reciver);

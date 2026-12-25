@@ -17,15 +17,15 @@
 
 using namespace Tempest;
 
-bool DialogMenu::Pipe::output(Npc &npc, std::string_view text, Npc* speaker) {
+bool DialogMenu::Pipe::output(Npc &npc, Npc&, std::string_view text, Npc* speaker) {
   return owner.aiOutput(npc,text,speaker);
   }
 
-bool DialogMenu::Pipe::outputSvm(Npc &npc, std::string_view text) {
+bool DialogMenu::Pipe::outputSvm(Npc &npc, Npc&, std::string_view text) {
   return owner.aiOutput(npc,text);
   }
 
-bool DialogMenu::Pipe::outputOv(Npc &npc, std::string_view text) {
+bool DialogMenu::Pipe::outputOv(Npc &npc, Npc&, std::string_view text) {
   return owner.aiOutput(npc,text);
   }
 
@@ -61,6 +61,7 @@ void DialogMenu::setupSettings() {
   dlgAnimation        = Gothic::settingsGetI("GAME","animatedWindows");
   showSubtitles       = Gothic::settingsGetI("GAME","subTitles");
   showSubtitlesPlayer = Gothic::settingsGetI("GAME","subTitlesPlayer");
+  showSubtitlesNoise  = Gothic::settingsGetI("GAME","subTitlesNoise");
 
   const float volume = Gothic::settingsSoundVolume();
   soundDevice.setGlobalVolume(volume);
@@ -238,30 +239,29 @@ void DialogMenu::tick(uint64_t dt) {
   // update();
   }
 
-void DialogMenu::drawTextMultiline(Painter &p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName) {
-  auto sz = processTextMultiline(nullptr,0,0,w,h,txt,isPl,showName);
+void DialogMenu::drawTextMultiline(Painter &p, int x, int y, int w, int h, std::string_view txt, const GthFont& font, std::string_view speaker) {
+  auto sz = processTextMultiline(nullptr,0,0,w,h,txt,font,speaker);
   y+=std::max(0, (h-sz.h)/2);
-  processTextMultiline(&p,x,y,w,h,txt,isPl,showName);
+  processTextMultiline(&p,x,y,w,h,txt,font,speaker);
   }
 
-Size DialogMenu::processTextMultiline(Painter* p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName) {
+Size DialogMenu::processTextMultiline(Painter* p, int x, int y, int w, int h, std::string_view txt, const GthFont& font, std::string_view speaker) {
   const float scale = Gothic::interfaceScale(this);
   const int   pdd   = int(10*scale);
 
   auto fnt = Resources::font(scale);
   Size ret = {0,0};
-  if(!isPl && showName && other!=nullptr) {
+  if(!speaker.empty()) {
     y += fnt.pixelSize();
-    auto& txt = current.speaker;
-    auto sz   = fnt.textSize(w,txt.data());
+    auto sz = fnt.textSize(w,speaker);
     if(p!=nullptr)
-      fnt.drawText(*p,x+(w-sz.w)/2,y,txt.data());
+      fnt.drawText(*p,x+(w-sz.w)/2,y,speaker);
     h     -= int(sz.h);
     ret.w  = std::max(ret.w,sz.w);
     ret.h += sz.h;
     }
 
-  fnt = Resources::font(isPl ? Resources::FontType::Normal : Resources::FontType::Yellow, scale);
+  fnt = font;
 
   y     += fnt.pixelSize();
   ret.h += fnt.pixelSize();
@@ -280,6 +280,7 @@ void DialogMenu::clear() {
   for(auto& i:printMsg)
     i=PScreen();
   pscreen.clear();
+  narration = Entry();
   }
 
 void DialogMenu::onWorldChanged() {
@@ -321,6 +322,7 @@ void DialogMenu::openPipe(Npc &player, Npc &npc, AiOuputPipe *&out) {
   pl     = &player;
   other  = &npc;
   state  = State::PreStart;
+  narration.time = 0;
   }
 
 bool DialogMenu::isNpcInDialog(const Npc* npc) const {
@@ -404,6 +406,18 @@ bool DialogMenu::isActive() const {
   return (state!=State::Idle) || current.time>0;
   }
 
+bool DialogMenu::canSkipScene() const {
+  return !isActive() && narration.time>0 && narrationPlace==SpeechPlace::Scene;
+  }
+
+bool DialogMenu::skipScene() {
+  if(!canSkipScene() || Gothic::inst().world()==nullptr || !Gothic::inst().world()->script().skipSceneSpeech())
+    return false;
+  narration.time = 0;
+  update();
+  return true;
+  }
+
 bool DialogMenu::hasContent() const {
   return (current.time>0 || choice.size()>0);
   }
@@ -426,10 +440,12 @@ bool DialogMenu::onStart(Npc &p, Npc &ot) {
   return true;
   }
 
-void DialogMenu::printNarration(std::string_view msg, int time) {
+void DialogMenu::printNarration(std::string_view msg, std::string_view speaker, SpeechPlace place, int time) {
   narration.txt     = msg;
+  narration.speaker = speaker;
   narration.msgTime = uint64_t(std::max(time,0));
   narration.time    = narration.msgTime;
+  narrationPlace    = place;
   update();
   }
 
@@ -622,15 +638,24 @@ void DialogMenu::paintEvent(Tempest::PaintEvent &e) {
       }
 
     if(current.time>da && current.time<current.msgTime+da)
-      drawTextMultiline(p,dx,dy,dw,dh,current.txt,curentIsPl,true);
+      drawTextMultiline(p,dx,dy,dw,dh,current.txt,
+                        Resources::font(curentIsPl ? Resources::FontType::Normal : Resources::FontType::Yellow, scale),
+                        !curentIsPl && other!=nullptr ? std::string_view(current.speaker) : "");
     }
 
-  else if(narration.time>0 && haveToShowSubtitles(true)) {
+  else if(narration.time>0 && showSubtitles && (narrationPlace==SpeechPlace::Boards ? showSubtitlesPlayer : showSubtitlesNoise)) {
+    auto fnt = Resources::font(Resources::FontType::Yellow, scale);
+    int  y   = dy;
+    if(narrationPlace==SpeechPlace::World) {
+      fnt = Resources::font(scale);
+      fnt.setColor(Color(1.f,63.f/255.f,0.f,1.f)); // color of the original
+      y   = h()-dh-std::max(h()/20,margins().bottom);
+      }
     if(ambient!=nullptr) {
       p.setBrush(*ambient);
-      p.drawRect(dx,dy,dw,dh, 0,0,ambient->w(),ambient->h());
+      p.drawRect(dx,y,dw,dh, 0,0,ambient->w(),ambient->h());
       }
-    drawTextMultiline(p,dx,dy,dw,dh,narration.txt,false,false);
+    drawTextMultiline(p,dx,y,dw,dh,narration.txt,fnt,narration.speaker);
     }
 
   paintChoice(e);
@@ -726,6 +751,9 @@ void DialogMenu::onSelect() {
   }
 
 void DialogMenu::mouseDownEvent(MouseEvent &event) {
+  if(event.button==MouseEvent::ButtonRight && skipScene())
+    return;
+
   if(state==State::Idle || trade.isOpen()!=InventoryMenu::State::Closed){
     event.ignore();
     return;
@@ -758,6 +786,9 @@ void DialogMenu::mouseWheelEvent(MouseEvent &e) {
   }
 
 void DialogMenu::keyDownEvent(KeyEvent &e) {
+  if(e.key==Event::K_ESCAPE && skipScene())
+    return;
+
   if(state==State::Idle || trade.isOpen()!=InventoryMenu::State::Closed){
     e.ignore();
     return;

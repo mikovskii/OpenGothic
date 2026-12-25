@@ -525,7 +525,7 @@ void MainWindow::keyDownEvent(KeyEvent &event) {
       }
     }
 
-  if(dialogs.isActive()){
+  if(dialogs.isActive() || dialogs.canSkipScene()){
     event.accept();
     dialogs.keyDownEvent(event);
     if(event.isAccepted()){

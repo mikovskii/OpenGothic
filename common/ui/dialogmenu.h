@@ -34,9 +34,10 @@ class DialogMenu : public Tempest::Widget {
 
     bool isActive() const;
     bool hasContent() const;
+    bool canSkipScene() const;
 
     void print      (std::string_view msg);
-    void printNarration(std::string_view msg, int time);
+    void printNarration(std::string_view msg, std::string_view speaker, SpeechPlace place, int time);
     void printScreen(std::string_view msg, int x, int y, int time, const GthFont &font);
     void drawMsg    (Tempest::Painter& p, int offsetY);
 
@@ -63,9 +64,9 @@ class DialogMenu : public Tempest::Widget {
     struct Pipe : AiOuputPipe {
       Pipe(DialogMenu& owner):owner(owner){}
 
-      bool output   (Npc& npc, std::string_view text, Npc* speaker) override;
-      bool outputSvm(Npc& npc, std::string_view text) override;
-      bool outputOv (Npc& npc, std::string_view text) override;
+      bool output   (Npc& npc, Npc& target, std::string_view text, Npc* speaker) override;
+      bool outputSvm(Npc& npc, Npc& target, std::string_view text) override;
+      bool outputOv (Npc& npc, Npc& target, std::string_view text) override;
       bool printScr (Npc& npc, int time, std::string_view msg, int x, int y, std::string_view font) override;
 
       bool close() override;
@@ -117,11 +118,12 @@ class DialogMenu : public Tempest::Widget {
     bool hasPrintMsg() const;
     bool haveToShowSubtitles(bool isPl) const;
 
-    void drawTextMultiline(Tempest::Painter& p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName);
-    Tempest::Size processTextMultiline(Tempest::Painter* p, int x, int y, int w, int h, std::string_view txt, bool isPl, bool showName);
+    void drawTextMultiline(Tempest::Painter& p, int x, int y, int w, int h, std::string_view txt, const GthFont& font, std::string_view speaker);
+    Tempest::Size processTextMultiline(Tempest::Painter* p, int x, int y, int w, int h, std::string_view txt, const GthFont& font, std::string_view speaker);
 
     void startTrade();
     void skipPhrase();
+    bool skipScene();
 
     InventoryMenu&                      trade;
     Pipe                                pipe;
@@ -141,6 +143,7 @@ class DialogMenu : public Tempest::Widget {
     Entry                               narration;
     Tempest::SoundEffect                currentSnd;
     bool                                curentIsPl=false;
+    SpeechPlace                         narrationPlace=SpeechPlace::Boards;
     bool                                dlgTrade=false;
     int32_t                             mobsiState=-1;
 
@@ -151,5 +154,6 @@ class DialogMenu : public Tempest::Widget {
     bool                                dlgAnimation        = true;
     bool                                showSubtitles       = true;
     bool                                showSubtitlesPlayer = true;
+    bool                                showSubtitlesNoise  = true;
     uint64_t                            choiceAnimTime      = 0;
   };
