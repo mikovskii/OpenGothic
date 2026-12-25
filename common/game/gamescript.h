@@ -225,6 +225,7 @@ class GameScript final {
 
     bool isUnconscious(const Npc &pl);
     bool isTalk       (const Npc &pl);
+    bool isDialogInvite(ScriptFn state);
     bool isAttack     (const Npc &pl) const;
 
     std::string_view spellCastAnim(Npc& npc, Item&  fn);
@@ -232,6 +233,7 @@ class GameScript final {
     std::string_view messageByName (std::string_view id) const;
     auto             messageSound  (std::string_view id, bool sync = false) const -> std::shared_ptr<const Tempest::Sound>;
     Npc&             dialogSpeaker(Npc& npc);
+    Npc*             dialogBody(Npc* npc);
     uint32_t         messageTime   (std::string_view id) const;
 
     void     printNothingToGet();
@@ -576,6 +578,7 @@ class GameScript final {
     size_t                                                      ZS_Dead=0;
     size_t                                                      ZS_Unconscious=0;
     size_t                                                      ZS_Talk=0;
+    size_t                                                      ZS_Tria=0; // LeGo trialogue, 0 if absent
     size_t                                                      ZS_Attack=0;
     size_t                                                      ZS_MM_Attack=0;
 

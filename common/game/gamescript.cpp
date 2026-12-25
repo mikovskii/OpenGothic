@@ -353,6 +353,8 @@ void GameScript::initCommon() {
   ZS_Dead              = aiState(findSymbolIndex("ZS_Dead")).funcIni;
   ZS_Unconscious       = aiState(findSymbolIndex("ZS_Unconscious")).funcIni;
   ZS_Talk              = aiState(findSymbolIndex("ZS_Talk")).funcIni;
+  if(vm.find_symbol_by_name("ZS_TRIA")!=nullptr)
+    ZS_Tria            = aiState(findSymbolIndex("ZS_TRIA")).funcIni;
   ZS_Attack            = aiState(findSymbolIndex("ZS_Attack")).funcIni;
   ZS_MM_Attack         = aiState(findSymbolIndex("ZS_MM_Attack")).funcIni;
 
@@ -1437,8 +1439,10 @@ bool GameScript::onDialogChoicesTick(std::vector<DlgChoice>& choice, size_t sele
   }
 
 void GameScript::onDialogChoicesClose() {
-  if(dma!=nullptr)
-    dma->closeDialogView();
+  if(dma==nullptr)
+    return;
+  dma->closeDialogView();
+  dma->resetDialogSpeaker();
   }
 
 bool GameScript::onDialogChoicesKey(Tempest::Event::KeyType key, uint32_t code) {
@@ -1695,6 +1699,10 @@ bool GameScript::isTalk(const Npc &pl) {
   return pl.isInState(ZS_Talk);
   }
 
+bool GameScript::isDialogInvite(ScriptFn state) {
+  return ZS_Tria!=0 && state==ZS_Tria;
+  }
+
 bool GameScript::isAttack(const Npc& pl) const {
   return pl.isInState(ZS_Attack) || pl.isInState(ZS_MM_Attack);
   }
@@ -1709,6 +1717,10 @@ std::string_view GameScript::messageByName(std::string_view id) const {
 
 Npc& GameScript::dialogSpeaker(Npc& npc) {
   return dma!=nullptr ? dma->dialogSpeaker(npc) : npc;
+  }
+
+Npc* GameScript::dialogBody(Npc* npc) {
+  return npc!=nullptr && dma!=nullptr ? &dma->dialogBody(*npc) : npc;
   }
 
 uint32_t GameScript::messageTime(std::string_view id) const {
@@ -3341,27 +3353,27 @@ void GameScript::ai_continueroutine(std::shared_ptr<zenkit::INpc> selfRef) {
 void GameScript::ai_stoplookat(std::shared_ptr<zenkit::INpc> selfRef) {
   auto self = findNpc(selfRef);
   if(self!=nullptr)
-    self->aiPush(AiQueue::aiStopLookAt());
+    self->aiPushDialog(AiQueue::aiStopLookAt());
   }
 
 void GameScript::ai_lookat(std::shared_ptr<zenkit::INpc> selfRef, std::string_view waypoint) {
   auto self = findNpc(selfRef);
   auto to  = world().findPoint(waypoint);
   if(self!=nullptr)
-    self->aiPush(AiQueue::aiLookAt(to));
+    self->aiPushDialog(AiQueue::aiLookAt(to));
   }
 
 void GameScript::ai_lookatnpc(std::shared_ptr<zenkit::INpc> selfRef, std::shared_ptr<zenkit::INpc> npcRef) {
-  auto npc  = findNpc(npcRef);
+  auto npc  = dialogBody(findNpc(npcRef));
   auto self = findNpc(selfRef);
   if(self!=nullptr)
-    self->aiPush(AiQueue::aiLookAtNpc(npc));
+    self->aiPushDialog(AiQueue::aiLookAtNpc(npc));
   }
 
 void GameScript::ai_removeweapon(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiRemoveWeapon());
+    npc->aiPushDialog(AiQueue::aiRemoveWeapon());
   }
 
 void GameScript::ai_unreadyspell(std::shared_ptr<zenkit::INpc> npcRef) {
@@ -3371,24 +3383,24 @@ void GameScript::ai_unreadyspell(std::shared_ptr<zenkit::INpc> npcRef) {
   }
 
 void GameScript::ai_turnaway(std::shared_ptr<zenkit::INpc> selfRef, std::shared_ptr<zenkit::INpc> npcRef) {
-  auto npc  = findNpc(npcRef);
+  auto npc  = dialogBody(findNpc(npcRef));
   auto self = findNpc(selfRef);
   if(self!=nullptr)
-    self->aiPush(AiQueue::aiTurnAway(npc));
+    self->aiPushDialog(AiQueue::aiTurnAway(npc));
   }
 
 void GameScript::ai_turntonpc(std::shared_ptr<zenkit::INpc> selfRef, std::shared_ptr<zenkit::INpc> npcRef) {
-  auto npc  = findNpc(npcRef);
+  auto npc  = dialogBody(findNpc(npcRef));
   auto self = findNpc(selfRef);
   if(self!=nullptr)
-    self->aiPush(AiQueue::aiTurnToNpc(npc));
+    self->aiPushDialog(AiQueue::aiTurnToNpc(npc));
   }
 
 void GameScript::ai_whirlaround(std::shared_ptr<zenkit::INpc> selfRef, std::shared_ptr<zenkit::INpc> npcRef) {
-  auto npc  = findNpc(npcRef);
+  auto npc  = dialogBody(findNpc(npcRef));
   auto self = findNpc(selfRef);
   if(self!=nullptr)
-    self->aiPush(AiQueue::aiWhirlToNpc(npc));
+    self->aiPushDialog(AiQueue::aiWhirlToNpc(npc));
   }
 
 void GameScript::ai_outputsvm(std::shared_ptr<zenkit::INpc> selfRef, std::shared_ptr<zenkit::INpc> targetRef, std::string_view name) {
@@ -3429,8 +3441,11 @@ void GameScript::ai_startstate(std::shared_ptr<zenkit::INpc> selfRef, int func, 
 
 void GameScript::ai_playani(std::shared_ptr<zenkit::INpc> npcRef, std::string_view name) {
   auto npc = findNpc(npcRef);
-  if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiPlayAnim(name));
+  if(npc==nullptr)
+    return;
+  if(name.find("CALL ")==0)
+    npc->aiPush(AiQueue::aiPlayAnim(name)); else // AI_Function of LeGo
+    npc->aiPushDialog(AiQueue::aiPlayAnim(name));
   }
 
 void GameScript::ai_setwalkmode(std::shared_ptr<zenkit::INpc> npcRef, int modeBits) {
@@ -3439,7 +3454,7 @@ void GameScript::ai_setwalkmode(std::shared_ptr<zenkit::INpc> npcRef, int modeBi
 
   int32_t mode = modeBits & (~weaponBit);
   if(npc!=nullptr && mode>=0 && mode<=3){ //TODO: weapon flags
-    npc->aiPush(AiQueue::aiSetWalkMode(WalkBit(mode)));
+    npc->aiPushDialog(AiQueue::aiSetWalkMode(WalkBit(mode)));
     }
   }
 
@@ -3473,32 +3488,32 @@ void GameScript::ai_gotowp(std::shared_ptr<zenkit::INpc> npcRef, std::string_vie
   if(npc==nullptr)
     return;
 
-  auto to = world().findWayPoint(npc->position(), waypoint);
+  auto to = world().findWayPoint(dialogBody(npc)->position(), waypoint);
   if(to!=nullptr) {
-    npc->aiPush(AiQueue::aiGoToPoint(*to));
+    npc->aiPushDialog(AiQueue::aiGoToPoint(*to));
     return;
     }
 
   // in vanilla 'ai_gotowp' sometimes is used incorrectly, so we need to check all other points
   to = world().findPoint(waypoint, false);
   if(to!=nullptr)
-    npc->aiPush(AiQueue::aiGoToPoint(*to));
+    npc->aiPushDialog(AiQueue::aiGoToPoint(*to));
   }
 
 void GameScript::ai_gotofp(std::shared_ptr<zenkit::INpc> npcRef, std::string_view waypoint) {
   auto npc = findNpc(npcRef);
 
   if(npc) {
-    auto to = world().findFreePoint(*npc,waypoint);
+    auto to = world().findFreePoint(*dialogBody(npc),waypoint);
     if(to!=nullptr)
-      npc->aiPush(AiQueue::aiGoToPoint(*to));
+      npc->aiPushDialog(AiQueue::aiGoToPoint(*to));
     }
   }
 
 void GameScript::ai_playanibs(std::shared_ptr<zenkit::INpc> npcRef, std::string_view ani, int bs) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiPlayAnimBs(ani,BodyState(bs)));
+    npc->aiPushDialog(AiQueue::aiPlayAnimBs(ani,BodyState(bs)));
   }
 
 void GameScript::ai_equiparmor(std::shared_ptr<zenkit::INpc> npcRef, int id) {
@@ -3538,31 +3553,31 @@ void GameScript::ai_teleport(std::shared_ptr<zenkit::INpc> npcRef, std::string_v
   auto npc = findNpc(npcRef);
   auto pt  = world().findPoint(tg);
   if(npc!=nullptr && pt!=nullptr)
-    npc->aiPush(AiQueue::aiTeleport(*pt));
+    npc->aiPushDialog(AiQueue::aiTeleport(*pt));
   }
 
 void GameScript::ai_stoppointat(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiStopPointAt());
+    npc->aiPushDialog(AiQueue::aiStopPointAt());
   }
 
 void GameScript::ai_drawweapon(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiDrawWeapon());
+    npc->aiPushDialog(AiQueue::aiDrawWeapon());
   }
 
 void GameScript::ai_readymeleeweapon(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiReadyMeleeWeapon());
+    npc->aiPushDialog(AiQueue::aiReadyMeleeWeapon());
   }
 
 void GameScript::ai_readyrangedweapon(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiReadyRangedWeapon());
+    npc->aiPushDialog(AiQueue::aiReadyRangedWeapon());
   }
 
 void GameScript::ai_readyspell(std::shared_ptr<zenkit::INpc> npcRef, int spell, int mana) {
@@ -3602,10 +3617,10 @@ void GameScript::ai_unequiparmor(std::shared_ptr<zenkit::INpc> npcRef) {
   }
 
 void GameScript::ai_gotonpc(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> toRef) {
-  auto to  = findNpc(toRef);
+  auto to  = dialogBody(findNpc(toRef));
   auto npc = findNpc(npcRef);
   if(npc!=nullptr)
-    npc->aiPush(AiQueue::aiGoToNpc(to));
+    npc->aiPushDialog(AiQueue::aiGoToNpc(to));
   }
 
 void GameScript::ai_gotonextfp(std::shared_ptr<zenkit::INpc> npcRef, std::string_view to) {
@@ -3628,8 +3643,12 @@ void GameScript::ai_useitem(std::shared_ptr<zenkit::INpc> npcRef, int item) {
 
 void GameScript::ai_useitemtostate(std::shared_ptr<zenkit::INpc> npcRef, int item, int state) {
   auto npc = findNpc(npcRef);
-  if(npc)
-    npc->aiPush(AiQueue::aiUseItemToState(item,state));
+  if(npc==nullptr)
+    return;
+  auto* body = dialogBody(npc);
+  if(body!=npc && item>0 && body->itemCount(size_t(item))==0 && npc->itemCount(size_t(item))>0)
+    body->addItem(size_t(item),*npc,1);
+  npc->aiPushDialog(AiQueue::aiUseItemToState(item,state));
   }
 
 void GameScript::ai_setnpcstostate(std::shared_ptr<zenkit::INpc> npcRef, int state, int radius) {
@@ -3663,14 +3682,14 @@ void GameScript::ai_pointat(std::shared_ptr<zenkit::INpc> npcRef, std::string_vi
   auto npc = findNpc(npcRef);
   auto to  = world().findPoint(waypoint);
   if(npc!=nullptr && to!=nullptr)
-    npc->aiPush(AiQueue::aiPointAt(*to));
+    npc->aiPushDialog(AiQueue::aiPointAt(*to));
   }
 
 void GameScript::ai_pointatnpc(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> otherRef) {
-  auto other = findNpc(otherRef);
+  auto other = dialogBody(findNpc(otherRef));
   auto npc   = findNpc(npcRef);
   if(npc!=nullptr && other!=nullptr)
-    npc->aiPush(AiQueue::aiPointAtNpc(*other));
+    npc->aiPushDialog(AiQueue::aiPointAtNpc(*other));
   }
 
 int GameScript::ai_printscreen(std::string_view msg, int posx, int posy, std::string_view font, int timesec) {

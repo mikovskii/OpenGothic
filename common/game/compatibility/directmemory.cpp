@@ -238,8 +238,11 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm)
 
   safeOverrideFunction("TELEPORTNPCTOWP", [this](int npcId, std::string_view wpName) {
     auto sym = this->vm.find_symbol_by_index(uint32_t(npcId));
-    if(!sym || sym->type()!=zenkit::DaedalusDataType::INSTANCE ||
-       !bindings.teleport(std::dynamic_pointer_cast<zenkit::INpc>(sym->get_instance()),wpName))
+    auto npc = sym && sym->type()==zenkit::DaedalusDataType::INSTANCE ?
+               std::dynamic_pointer_cast<zenkit::INpc>(sym->get_instance()) : nullptr;
+    if(bindings.live(npc))
+      npc = dialogBody(*static_cast<Npc*>(npc->user_ptr)).handlePtr();
+    if(!bindings.teleport(npc,wpName))
       Log::e("TeleportNpcToWP: invalid NPC or waypoint: ",npcId," ",wpName);
     });
 
@@ -1519,6 +1522,12 @@ void DirectMemory::eventPlayAni(std::string_view ani) {
     }
   return;
 #endif
+
+  struct Depth {
+    explicit Depth(int& v):v(v) { ++v; }
+    ~Depth() { --v; }
+    int& v;
+    } depth(aiFunctionDepth);
 
   auto toInt = [](std::string_view ss) {
     int32_t i  = 0;
@@ -4344,8 +4353,19 @@ void DirectMemory::setupNpcFunctions() {
      invited!=nullptr && count!=nullptr && vm.find_symbol_by_name("_TRIA_COPY")!=nullptr) {
     // LeGo swaps oCNpc memory to impersonate speakers. Keep native NPCs intact
     // and capture the intended speaker when each output is queued instead.
-    // ponytail: this covers subtitle identity; visual swaps and wait timing remain unsupported.
-    vm.override_function("_TRIA_COPY", [](int, int) {});
+    // Gestures, turns and moves are redirected to the speaker by Npc::aiPushDialog.
+    // Face expressions stay with the npc from the script.
+    vm.override_function("_TRIA_COPY", [this](int self, int other) {
+      // Second call with the same pair swaps npc's back.
+      auto npc = mem_ptrtoinst(ptr32_t(other));
+      if(triaSwapOther.lock()==npc) {
+        triaSwapSelf.reset();
+        triaSwapOther.reset();
+        } else {
+        triaSwapSelf  = mem_ptrtoinst(ptr32_t(self));
+        triaSwapOther = npc;
+        }
+      });
     vm.override_function("TRIA_STARTEXT", [this,start,running](int turn) {
       // call_function intentionally executes the script body, bypassing this override.
       const bool alreadyRunning = running->get_int()!=0;
@@ -4353,6 +4373,8 @@ void DirectMemory::setupNpcFunctions() {
       if(!alreadyRunning && running->get_int()!=0) {
         triaSelf = vm.global_self()->get_instance();
         triaSpeaker = triaSelf;
+        triaSwapSelf.reset();
+        triaSwapOther.reset();
         }
       });
     vm.override_function("TRIA_NEXT", [this,next,running,invited,count](std::shared_ptr<zenkit::INpc> npc) {
@@ -4534,6 +4556,27 @@ Npc& DirectMemory::dialogSpeaker(Npc& npc) {
   if(!bindings.live(speaker))
     return npc;
   return *static_cast<Npc*>(speaker->user_ptr);
+  }
+
+void DirectMemory::resetDialogSpeaker() {
+  // A dialog can be interrupted before TRIA_FINISH.
+  triaSelf.reset();
+  triaSpeaker.reset();
+  }
+
+Npc& DirectMemory::dialogBody(Npc& npc) {
+  // LeGo swaps look, name and place of two npc's: each of them acts as the other one.
+  // Queued functions run later than a dialog queues them, so they have a state of their own.
+  const bool run     = aiFunctionDepth>0;
+  auto       self    = std::dynamic_pointer_cast<zenkit::INpc>((run ? triaSwapSelf  : triaSelf   ).lock());
+  auto       other   = std::dynamic_pointer_cast<zenkit::INpc>((run ? triaSwapOther : triaSpeaker).lock());
+  if(!bindings.live(self) || !bindings.live(other))
+    return npc;
+  auto& own     = *static_cast<Npc*>(self->user_ptr);
+  auto& speaker = *static_cast<Npc*>(other->user_ptr);
+  if(&npc==&own)
+    return speaker;
+  return &npc==&speaker ? own : npc;
   }
 
 void DirectMemory::setupWorldFunctions() {

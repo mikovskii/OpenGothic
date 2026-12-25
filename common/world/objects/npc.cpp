@@ -2685,14 +2685,22 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
           }
         }
       break;
-    case AI_StartState:
+    case AI_StartState: {
+      // Talk of three: the script invites npc by a state and queues its turns and looks right after that.
+      AiQueue talk;
+      const bool invite = owner.script().isDialogInvite(act.func);
+      if(invite)
+        std::swap(talk,aiQueue);
       // NOTE: a new state can be started within a daily routine, such as TA_Sleep, with: ZS_GotoBed -> ZS_Sleep.
       // In such cases it's important to preserve aiState.eTime.
       if(startState(act.func,act.s0,aiState.eTime,act.i0==0)) {
         setOther(act.target);
         setVictim(act.victim);
         }
+      if(invite)
+        std::swap(talk,aiQueue);
       break;
+      }
     case AI_PlayAnim:{
       if(std::getenv("OPENGOTHIC_PROFILE")!=nullptr && std::getenv("OPENGOTHIC_CAPTAIN_PROBE")!=nullptr &&
          act.s0.find("CUTSCENEJUMP")!=std::string::npos)
@@ -2905,8 +2913,10 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
     case AI_OutputSvmOverlay:{
       if(performOutput(act)) {
         if(act.act!=AI_OutputSvmOverlay) {
-          visual.startAnimDialog(*this);
-          visual.setAnimRotate(*this,0);
+          // victim: the one who speaks instead of this npc in a talk of three
+          auto& speaker = act.victim!=nullptr ? *act.victim : *this;
+          speaker.visual.startAnimDialog(speaker);
+          speaker.visual.setAnimRotate(speaker,0);
           }
         } else {
         queue.pushFront(std::move(act));
@@ -4814,6 +4824,18 @@ bool Npc::isAiBusy() const {
 bool Npc::isAiNavigationActive() const {
   return aiQueue.size()==0 && go2.flag!=GT_No && waitTime<owner.tickCount() &&
          aniWaitTime<owner.tickCount() && outWaitTime<=owner.tickCount();
+  }
+
+void Npc::aiPushDialog(AiQueue::AiAction&& a) {
+  auto& body = *owner.script().dialogBody(this);
+  if(&body==this) {
+    aiPush(std::move(a));
+    return;
+    }
+  // Talk of three: another npc performs the action, keep the order of both queues.
+  body.aiPush(AiQueue::aiWaitTillEnd(*this,aiWaitTicket()));
+  body.aiPush(std::move(a));
+  aiPush(AiQueue::aiWaitTillEnd(body,body.aiWaitTicket()));
   }
 
 uint64_t Npc::aiWaitTicket() const {

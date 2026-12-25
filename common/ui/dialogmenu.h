@@ -124,6 +124,7 @@ class DialogMenu : public Tempest::Widget {
     void startTrade();
     void skipPhrase();
     bool skipScene();
+    Npc* speaker() const;
 
     InventoryMenu&                      trade;
     Pipe                                pipe;
@@ -134,6 +135,7 @@ class DialogMenu : public Tempest::Widget {
     GameScript::DlgChoice               selected;
     Npc*                                pl   =nullptr;
     Npc*                                other=nullptr;
+    Npc*                                lastSpeaker=nullptr;
     size_t                              dlgSel=0;
     uint32_t                            depth=0;
     std::vector<uint32_t>               except;

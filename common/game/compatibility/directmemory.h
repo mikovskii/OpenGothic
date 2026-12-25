@@ -47,6 +47,8 @@ class DirectMemory {
     int         focusBarY(int height);
     void        eventPlayAni(std::string_view ani);
     Npc&        dialogSpeaker(Npc& npc);
+    Npc&        dialogBody(Npc& npc);
+    void        resetDialogSpeaker();
     bool        setMusicZone(std::string_view zone, uint8_t tags);
     void        setNpcFocus(Npc& npc, Interactive* focus, int pickLockProgress);
     void        setNpcFocus(Npc& npc, Npc* focus);
@@ -162,7 +164,9 @@ class DirectMemory {
     uint32_t    worldProbeRecurringDispatches = 0;
     uint32_t    worldProbeRecurringLastElapsed = 0;
     uint64_t    worldProbeInventory  = 0;
-    std::weak_ptr<zenkit::DaedalusInstance> triaSelf, triaSpeaker;
+    std::weak_ptr<zenkit::DaedalusInstance> triaSelf, triaSpeaker;       // while a dialog function queues actions
+    std::weak_ptr<zenkit::DaedalusInstance> triaSwapSelf, triaSwapOther; // while queued AI_Function calls run
+    int                                     aiFunctionDepth = 0;
 
     uint32_t    versionHint     = 504628679; // G2
     uint32_t    zerrEnabled     = 1;

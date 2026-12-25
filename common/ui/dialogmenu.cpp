@@ -292,10 +292,16 @@ bool DialogMenu::isMobsiDialog() const {
   return pl!=nullptr && other==pl && pl->interactive()!=nullptr;
   }
 
+Npc* DialogMenu::speaker() const {
+  // In a talk of three the lines of 'other' can belong to an invited npc.
+  return lastSpeaker!=nullptr ? lastSpeaker : other;
+  }
+
 void DialogMenu::dialogCamera(Camera& camera) {
   if(pl && other){
-    auto p0 = pl   ->cameraBone();
-    auto p1 = other->cameraBone();
+    auto* npc = speaker();
+    auto  p0  = pl ->cameraBone();
+    auto  p1  = npc->cameraBone();
     camera.setTarget((p0+p1)*0.5f + Vec3(0,50,0));
     p0 -= p1;
 
@@ -306,7 +312,7 @@ void DialogMenu::dialogCamera(Camera& camera) {
       float l = p0.length();
       float a = 0;
       if(curentIsPl) {
-        a = other->rotation()-45;
+        a = npc->rotation()-45;
         } else {
         a = pl->rotation()+45;
         }
@@ -321,6 +327,7 @@ void DialogMenu::openPipe(Npc &player, Npc &npc, AiOuputPipe *&out) {
   out    = &pipe;
   pl     = &player;
   other  = &npc;
+  lastSpeaker = nullptr;
   state  = State::PreStart;
   narration.time = 0;
   }
@@ -359,10 +366,11 @@ bool DialogMenu::aiOutput(Npc &npc, std::string_view msg, Npc* speaker) {
   if(msgSound==nullptr)
     return false;
 
-  if(pl==&npc) {
-    if(other!=nullptr)
-      other->stopDlgAnim();
-    } else {
+  auto& who = speaker!=nullptr ? *speaker : npc;
+  if(auto* prev = this->speaker(); prev!=nullptr && prev!=pl && prev!=&who)
+    prev->stopDlgAnim();
+  if(pl!=&npc) {
+    lastSpeaker = &who;
     if(pl!=nullptr)
       pl->stopDlgAnim();
     }
@@ -375,7 +383,7 @@ bool DialogMenu::aiOutput(Npc &npc, std::string_view msg, Npc* speaker) {
 
   currentSnd.play();
   npc.setAiOutputBarrier(current.msgTime, false);
-  npc.startFaceAnim("VISEME", 1, current.msgTime);
+  who.startFaceAnim("VISEME", 1, current.msgTime);
   update();
   return true;
   }
@@ -536,9 +544,11 @@ void DialogMenu::onDoneText() {
 void DialogMenu::close() {
   auto prevPl  = pl;
   auto prevNpc = other;
+  auto prevSpk = speaker();
 
   pl=nullptr;
   other=nullptr;
+  lastSpeaker=nullptr;
   depth=0;
   dlgTrade=false;
   current.time=0;
@@ -559,6 +569,9 @@ void DialogMenu::close() {
     }
   if(prevNpc && prevNpc!=prevPl){
     prevNpc->stopDlgAnim();
+    }
+  if(prevSpk && prevSpk!=prevNpc){
+    prevSpk->stopDlgAnim();
     }
   }
 
