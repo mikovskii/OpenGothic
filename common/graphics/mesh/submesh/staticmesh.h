@@ -35,6 +35,8 @@ class StaticMesh {
       int32_t                layer           = 0;
       uint64_t               tickPerFrame    = 50;
       uint64_t               duration        = 0;
+      float                  blendIn         = 0; // weight per millisecond, 0 for no blending
+      float                  blendOut        = 0;
 
       size_t                 index           = 0;
       };

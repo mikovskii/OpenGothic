@@ -404,8 +404,8 @@ uint32_t VisualObjects::clusterId(const DrawBuckets::Bucket& bucket, size_t firs
   return uint32_t(ret);
   }
 
-void VisualObjects::startMMAnim(size_t i, std::string_view animName, float intensity, uint64_t timeUntil) {
-  auto& obj        = objects[i];
+void VisualObjects::startMMAnim(size_t objId, std::string_view animName, float intensity, uint64_t timeUntil) {
+  auto& obj        = objects[objId];
   auto  staticMesh = obj.bucketId->staticMesh;
   if(staticMesh==nullptr || staticMesh->morph.anim==nullptr)
     return;
@@ -421,47 +421,41 @@ void VisualObjects::startMMAnim(size_t i, std::string_view animName, float inten
   if(id==size_t(-1))
     return;
 
-  objectsMorph.insert(i);
-
-  auto& m = anim[id];
+  const uint64_t now = scene.tickCount;
+  auto&          m   = anim[id];
   if(timeUntil==uint64_t(-1) && m.duration>0)
-    timeUntil = scene.tickCount + m.duration;
+    timeUntil = now + m.duration;
 
-  // extend time of anim
+  // extend or stop active anim
   for(auto& i:obj.morphAnim) {
-    if(i.id!=id || i.timeUntil<scene.tickCount)
+    if(i.id!=id || i.timeUntil<=now)
       continue;
-    i.timeUntil = timeUntil;
+    i.timeUntil = std::max(timeUntil,now);
     i.intensity = intensity;
+    objectsMorph.insert(objId);
     return;
     }
 
-  // find same layer
-  for(auto& i:obj.morphAnim) {
-    if(i.timeUntil<scene.tickCount)
-      continue;
-    if(anim[i.id].layer!=m.layer)
-      continue;
-    if(i.id!=id)
-      i.timeStart = scene.tickCount;
-    i.id        = id;
-    i.timeUntil = timeUntil;
-    i.intensity = intensity;
+  if(timeUntil<=now)
     return;
+
+  // anim of the same layer fades out, while the new one fades in
+  for(auto& i:obj.morphAnim) {
+    if(i.timeUntil>now && anim[i.id].layer==m.layer)
+      i.timeUntil = now;
     }
 
-  size_t nId = 0;
-  for(size_t i=0; i<Resources::MAX_MORPH_LAYERS; ++i) {
-    if(obj.morphAnim[nId].timeStart<=obj.morphAnim[i].timeStart)
-      continue;
-    nId = i;
-    }
+  // take the slot that ended first: long anims, such as face expressions, have to stay
+  auto* ani = &obj.morphAnim[0];
+  for(auto& i:obj.morphAnim)
+    if(i.timeUntil<ani->timeUntil)
+      ani = &i;
 
-  auto& ani = obj.morphAnim[nId];
-  ani.id        = id;
-  ani.timeStart = scene.tickCount;
-  ani.timeUntil = timeUntil;
-  ani.intensity = intensity;
+  ani->id        = id;
+  ani->timeStart = now;
+  ani->timeUntil = timeUntil;
+  ani->intensity = intensity;
+  objectsMorph.insert(objId);
   }
 
 void VisualObjects::setAsGhost(size_t id, bool g) {
@@ -595,12 +589,22 @@ void VisualObjects::preFrameUpdateMorph() {
       float    alpha     = float(time%anim.tickPerFrame)/float(anim.tickPerFrame);
       float    intensity = ani.intensity;
 
+      const uint64_t playTime = std::min(scene.tickCount,ani.timeUntil)-std::min(ani.timeStart,ani.timeUntil);
+      const bool     fadeIn   = float(playTime)*anim.blendIn<1.f && anim.blendIn>0;
+      if(fadeIn)
+        intensity *= float(playTime)*anim.blendIn;
+
       if(scene.tickCount>ani.timeUntil) {
-        data.morph[i].intensity = 0;
-        continue;
+        const float out = anim.blendOut>0 ? 1.f-float(scene.tickCount-ani.timeUntil)*anim.blendOut : 0.f;
+        if(out<=0 || ani.intensity<=0) {
+          data.morph[i].intensity = 0;
+          continue;
+          }
+        intensity *= out;
+        reschedule = true;
         }
 
-      if(anim.numFrames>1)
+      if(anim.numFrames>1 || fadeIn || ani.timeUntil!=uint64_t(-1))
         reschedule = true;
 
       const uint32_t samplesPerFrame = uint32_t(anim.samplesPerFrame);
@@ -608,7 +612,7 @@ void VisualObjects::preFrameUpdateMorph() {
       data.morph[i].sample0     = uint32_t((time/anim.tickPerFrame+0)%anim.numFrames)*samplesPerFrame;
       data.morph[i].sample1     = uint32_t((time/anim.tickPerFrame+1)%anim.numFrames)*samplesPerFrame;
       data.morph[i].alpha       = uint16_t(alpha*uint16_t(-1));
-      data.morph[i].intensity   = uint16_t(intensity*uint16_t(-1));
+      data.morph[i].intensity   = uint16_t(std::clamp(intensity,0.f,1.f)*uint16_t(-1));
       }
 
     obj.objMorphAnim.set(&data, 0, sizeof(data));

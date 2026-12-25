@@ -1601,9 +1601,15 @@ void DirectMemory::eventPlayAni(std::string_view ani) {
     auto npcS  = vm.find_symbol_by_index(uint32_t(npcID));
     auto inst  = (npcS!=nullptr && npcS->type()==zenkit::DaedalusDataType::INSTANCE) ? npcS->get_instance() : nullptr;
     if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
-      (void)sym;
       //NOTE: need support in ZenKit, to use call_function for externals
-      // vm.call_function(sym, inst, args[1], float(toInt(args[2])), float(toInt(args[3])));
+      auto npc = std::dynamic_pointer_cast<zenkit::INpc>(inst);
+      if(sym->name()!="MDL_STARTFACEANI")
+        Log::d("Ikarus: skip ai-call: ", ani);
+      else if(bindings.live(npc)) {
+        const int hold = toInt(args[3]);
+        dialogBody(*static_cast<Npc*>(npc->user_ptr)).startFaceAnim(
+          Archolos::decodeAiText(args[1]),float(toInt(args[2])),hold<0 ? uint64_t(-1) : uint64_t(hold)*1000);
+        }
       }
     return;
     }
@@ -4354,7 +4360,6 @@ void DirectMemory::setupNpcFunctions() {
     // LeGo swaps oCNpc memory to impersonate speakers. Keep native NPCs intact
     // and capture the intended speaker when each output is queued instead.
     // Gestures, turns and moves are redirected to the speaker by Npc::aiPushDialog.
-    // Face expressions stay with the npc from the script.
     vm.override_function("_TRIA_COPY", [this](int self, int other) {
       // Second call with the same pair swaps npc's back.
       auto npc = mem_ptrtoinst(ptr32_t(other));
