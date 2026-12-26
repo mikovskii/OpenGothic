@@ -4745,6 +4745,11 @@ void DirectMemory::setupWorldFunctions() {
       };
     ScriptVob::bind(vm,insert,release,attach,remove);
     }
+  // The script checks HH:00-HH:59 and returns 0 during the last minute of any hour, B_PASSTIME then jumps to the night.
+  if(vm.find_symbol_by_name("WLD_GETTIMEHOUR"))
+    vm.override_function("WLD_GETTIMEHOUR", [this]() -> int {
+      return int(gameScript.world().time().hour());
+      });
   // The script adds extra time through an unsupported 32-bit world timer.
   if(vm.find_symbol_by_name("SCALETIME"))
     vm.override_function("SCALETIME", [this](int percent) {

@@ -516,16 +516,8 @@ uint64_t World::tickCount() const {
   }
 
 void World::setDayTime(int32_t h, int32_t min) {
-  gtime now     = game.time();
-  auto  day     = now.day();
-  gtime dayTime = now.timeInDay();
-  gtime next    = gtime(h,min);
-
-  if(dayTime<=next){
-    game.setTime(gtime(day,h,min));
-    } else {
-    game.setTime(gtime(day+1,h,min));
-    }
+  // Same as oCGame::SetTime: an earlier hour stays in the current day, scripts ask for the next one with hour+24.
+  game.setTime(gtime(game.time().day(),h,min));
   wobj.resetPositionToTA();
   }
 

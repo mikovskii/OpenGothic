@@ -13,6 +13,17 @@ int main() {
   assert(near(Rain::skyTime(gtime(3,0,0)), 0.5f));
   assert(near(Rain::skyTime(gtime(3,6,0)), 0.75f));
 
+  // Wld_SetTime keeps the day, scripts add 24 hours for the next one
+  assert(gtime(5,7,22).day()==5);
+  assert(gtime(5,8+24,0)==gtime(6,8,0));
+
+  // SQ515 and the last battle: the rain ends "now", then the script turns the clock back into it
+  Rain q;
+  q.start(Rain::skyTime(gtime(5,9,0)),1.f,2*Rain::Hour);
+  assert(!q.isRaining(Rain::skyTime(gtime(5,9,0))) && q.isRaining(Rain::skyTime(gtime(5,7,22))));
+  q.start(Rain::skyTime(gtime(9,20,30)),1.f,99999*Rain::Hour);
+  assert(q.isRaining(Rain::skyTime(gtime(9,18,45))));
+
   // a new world: rain from 16:30 till 18:00
   Rain r;
   assert(!r.isRaining(Rain::skyTime(gtime(0,16,0))));
