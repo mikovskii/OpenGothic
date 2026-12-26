@@ -482,6 +482,10 @@ float Npc::angleDir(float x, float z) {
   }
 
 bool Npc::resetPositionToTA() {
+  // Gothic2.exe 0x7751e0: a new time of day moves everybody except the hero, whose queue goes on.
+  if(isPlayer())
+    return true;
+
   const bool g2       = owner.version().game==2;
   const bool isDragon = (g2 && guild()==GIL_DRAGON);
   const bool isDead   = this->isDead();
@@ -490,8 +494,7 @@ bool Npc::resetPositionToTA() {
     return false;
 
   invent.clearSlot(*this,"",currentInteract!=nullptr);
-  if(!isPlayer())
-    setInteraction(nullptr,true);
+  setInteraction(nullptr,true);
 
   // return monsters to their way-points
   // if(routines.empty() && !isPlayer())
@@ -504,9 +507,6 @@ bool Npc::resetPositionToTA() {
     visual.stopAnim(*this,"");
     clearState(true);
     }
-
-  if(isPlayer())
-    return true;
 
   auto at = currentTaPoint();
   if(at==nullptr)
@@ -2560,6 +2560,11 @@ void Npc::tick(uint64_t dt) {
 
 bool Npc::prepareTurn() {
   const auto st = bodyStateMasked();
+  if(interactive()==nullptr && st==BS_SNEAK && visual.pose().isSneakIdle()) {
+    // already standing: the state stays BS_SNEAK until the walk mode is changed
+    visual.stopDlgAnim(*this);
+    return true;
+    }
   if(interactive()==nullptr && (st==BS_WALK || st==BS_SNEAK)) {
     visual.stopWalkAnim(*this);
     setAnimRotate(0);

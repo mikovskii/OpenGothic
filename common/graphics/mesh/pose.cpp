@@ -723,6 +723,14 @@ bool Pose::isStanding() const {
          s.name=="S_2HWALK"   || s.name=="S_CBOWWALK";
   }
 
+bool Pose::isSneakIdle() const {
+  // S_SNEAK, S_1HSNEAK, ...; movement is S_SNEAKL, both have BS_SNEAK
+  for(auto& i:lay)
+    if((i.bs & BS_MAX)==(BS_SNEAK & BS_MAX) && i.seq->name.ends_with("SNEAK"))
+      return true;
+  return false;
+  }
+
 bool Pose::isPrehit(uint64_t now) const {
   for(auto& i:lay)
     if(i.seq->isPrehit(i.sAnim,now))

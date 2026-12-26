@@ -1676,6 +1676,17 @@ void DirectMemory::eventPlayAni(Npc& npc, std::string_view ani) {
     if(auto* sym = vm.find_symbol_by_index(uint32_t(fncID))) {
       //NOTE: need support in ZenKit, to use call_function with string&&
       std::string arg0 = Archolos::decodeAiText(args[0]);
+      if(sym->is_external()) {
+        // Scenes switch cameras this way. ZenKit can't call an external from C++.
+        const bool on = sym->name()=="WLD_SENDTRIGGER";
+        if(on || sym->name()=="WLD_SENDUNTRIGGER") {
+          const TriggerEvent evt(std::move(arg0),"",gameScript.world().tickCount(),on ? TriggerEvent::T_Trigger : TriggerEvent::T_Untrigger);
+          gameScript.world().triggerEvent(evt);
+          } else {
+          Log::e("AI_Function_S: unsupported external: ",sym->name());
+          }
+        return;
+        }
       vm.call_function(sym, std::string_view(arg0));
       }
     return;

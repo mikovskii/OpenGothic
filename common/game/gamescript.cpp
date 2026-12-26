@@ -411,7 +411,11 @@ void GameScript::initCommon() {
   auto id = vm.find_symbol_by_name("Gil_Values");
   if(id!=nullptr){
     cGuildVal = vm.init_instance<zenkit::IGuildValues>(id);
-    for(size_t i=0;i<Guild::GIL_PUBLIC;++i){
+    for(size_t i=0;i<cGuildVal->count;++i){
+      // Zero means "not set" in Gothic2.exe as well. Guilds without any values, such as GIL_FRIENDLY_HUMAN, stay human-like.
+      const bool unset = cGuildVal->water_depth_chest[i]==0 && cGuildVal->step_height[i]==0 && cGuildVal->fight_range_base[i]==0;
+      if(i>=Guild::GIL_PUBLIC && !unset)
+        continue;
       cGuildVal->water_depth_knee   [i]=cGuildVal->water_depth_knee   [Guild::GIL_HUMAN];
       cGuildVal->water_depth_chest  [i]=cGuildVal->water_depth_chest  [Guild::GIL_HUMAN];
       cGuildVal->jumpup_height      [i]=cGuildVal->jumpup_height      [Guild::GIL_HUMAN];
@@ -444,6 +448,10 @@ void GameScript::initCommon() {
       cGuildVal->blood_texture      [i]=cGuildVal->blood_texture      [Guild::GIL_HUMAN];
       cGuildVal->turn_speed         [i]=cGuildVal->turn_speed         [Guild::GIL_HUMAN];
       }
+    // Gothic2.exe 0x6a59e2: a guild without a value turns with 150.
+    for(auto& i:cGuildVal->turn_speed)
+      if(i==0)
+        i = 150;
     }
 
   if(DirectMemory::isRequired(vm))
@@ -3453,6 +3461,9 @@ void GameScript::ai_startstate(std::shared_ptr<zenkit::INpc> selfRef, int func, 
     Npc*  oth = findNpc(vm.global_other());
     Npc*  vic = findNpc(vm.global_victim());
     auto& st  = aiState(size_t(func));
+    // A talk is always with the hero, even if a scene starts it while 'other' is somebody else or nobody.
+    if(st.funcIni==ZS_Talk && !self->isPlayer() && (oth==nullptr || !oth->isPlayer()))
+      oth = world().player();
     self->aiPush(AiQueue::aiStartState(st.funcIni,state,oth,vic,wp));
     }
   }
