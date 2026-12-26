@@ -141,8 +141,12 @@ void calcOcclussion(const vec3 at0, const vec3 pos0, const float f0, uint seed, 
     vec3  h      = sampleHemisphereCos(i,numSamples,f0);
 
     vec3  v      = tangent * h;
-    vec3  at1    = project(pos0 + v*sphereLen*r);
-    if(abs(at1.x)>1.0 || abs(at1.y)>1.0) {
+    vec3  pos1   = pos0 + v*sphereLen*r;
+    vec3  at1    = project(pos1);
+    if(pos1.z*proj[2][3]+proj[3][3]<=0.0 || abs(at1.x)>1.0 || abs(at1.y)>1.0) {
+      // Behind the camera or out of the screen: nothing is known there.
+      // If skipped, a few remaining samples make close objects completely black.
+      addMis(h);
       continue;
       }
 
@@ -157,6 +161,9 @@ void calcOcclussion(const vec3 at0, const vec3 pos0, const float f0, uint seed, 
       vec3  dp   = (pos2.xyz-pos0);
       float lenQ = dot(dp,dp);
       distQ = (lenQ/(sphereLen*sphereLen));
+      // unrelated object far in front, or the same nearly flat surface
+      if(distQ>2.25 || dot(dp,tangent[2])<0.15*sqrt(lenQ))
+        isHit = false;
       } else {
       distQ = 1;
       }
@@ -210,9 +217,12 @@ void main() {
   barrier();
 
   screenSize = ivec2(textureSize(depthBuf,0));
-  fragCoord  = ivec2(gl_GlobalInvocationID.xy);
+  // image of half resolution takes top-left pixel of 2x2 block
+  const ivec2 outSize = imageSize(result);
+  const int   scale   = outSize.x<screenSize.x ? 2 : 1;
+  fragCoord  = min(ivec2(gl_GlobalInvocationID.xy)*scale, screenSize-ivec2(1));
 
-  const bool valid = all(lessThan(fragCoord, screenSize));
+  const bool valid = all(lessThan(ivec2(gl_GlobalInvocationID.xy), outSize));
   const vec2 inPos = vec2(2*fragCoord+ivec2(1,1))/vec2(screenSize)-vec2(1,1);
   vec3 norm = vec3(0);
 
@@ -223,6 +233,10 @@ void main() {
   if(valid) {
     const vec3 view = (pos0 - camPos);
     norm = reconstructNormal(at0, inPos.xy);
+    // smooth normal of the mesh hides edges of triangles
+    const vec3 meshNorm = normalize(mat3(scene.view)*normalFetch(gbufNormal, fragCoord));
+    if(dot(meshNorm,norm)>0.5)
+      norm = meshNorm;
 
     // Compute a tangent frame and rotate the half vector to world space
     vec3 up   = abs(norm.z) < 0.999f ? vec3(0.0f, 0.0f, 1.0f) : vec3(1.0f, 0.0f, 0.0f);

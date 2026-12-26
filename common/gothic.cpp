@@ -171,6 +171,11 @@ Gothic::Gothic(GameModDescriptor desc) {
   setBenchmarkMode(CommandLine::inst().isBenchmarkMode());
 
   auto& gpu = Resources::device().properties();
+#if defined(__APPLE__)
+  constexpr bool isApple = true;
+#else
+  constexpr bool isApple = false;
+#endif
 
   baseIniFile.reset(new IniFile(nestedPath({u"system",u"Gothic.ini"},Dir::FT_File)));
   iniFile    .reset(new IniFile(u"Gothic.ini"));
@@ -221,13 +226,15 @@ Gothic::Gothic(GameModDescriptor desc) {
 
   defaults->set("RENDERER_D3D", "zFogRadial", 1); // sunshafts
   defaults->set("ENGINE",       "zEnvMappingEnabled", 1); // reflections
-  defaults->set("ENGINE",       "zCloudShadowScale", gpu.type==Tempest::DeviceType::Discrete); // ssao
+  // ssao; Apple GPU is fast enough, half resolution is used on high-density screens
+  defaults->set("ENGINE",       "zCloudShadowScale", isApple || gpu.type==Tempest::DeviceType::Discrete);
   defaults->set("INTERNAL",     "vidResIndex",        0); // full-res
   defaults->set("INTERNAL",     "soundProviderIndex", 1); // GothicKit
 
   defaults->set("VIDEO", "zVidBrightness", 0.5f);
   defaults->set("VIDEO", "zVidContrast",   0.5f);
   defaults->set("VIDEO", "zVidGamma",      0.5f);
+  defaults->set("VIDEO", "antiAliasing",   1);
   defaults->set("VIDEO", "rayTracing",     CommandLine::inst().isRayQuery() ? 1 : 0);
 
   defaults->set("SOUND", "musicEnabled",  1);

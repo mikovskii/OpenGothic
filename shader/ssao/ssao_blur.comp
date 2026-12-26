@@ -62,7 +62,9 @@ void main() {
   sSsaoMax = 0;
   barrier();
 
-  const ivec2 res      = ivec2(textureSize(depth,0).xy);
+  const ivec2 res      = ivec2(textureSize(ssao,0).xy);
+  const ivec2 fullRes  = ivec2(textureSize(depth,0).xy);
+  const int   scale    = res.x<fullRes.x ? 2 : 1;
   const ivec2 groupxXY = ivec2(gl_WorkGroupID.xy * gl_WorkGroupSize.xy);
 
   float ssaoMax  = 0;
@@ -74,7 +76,7 @@ void main() {
       vec2  uv = (at+vec2(0.5)) / vec2(res);
 
       float c  = textureLod(ssao, uv, 0).r;
-      float d  = textureLod(depth, uv, 0).x;
+      float d  = texelFetch(depth, clamp(at*scale, ivec2(0), fullRes-ivec2(1)), 0).x;
 
       d = linearDepth(d, clipInfo);
       sampleAt(xy, vec2(c,d));

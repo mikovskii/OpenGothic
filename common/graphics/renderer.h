@@ -110,6 +110,7 @@ class Renderer final {
     void drawGWater       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& view);
     void drawShadowMap    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId, WorldView& view);
     void drawShadowResolve(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
+    bool isHighDensity    () const;
     bool isHalfResLights  () const;
     void prepareLights    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawLights       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
@@ -163,6 +164,7 @@ class Renderer final {
 
       GiMethod       giMethod           = GiMethod::None;
       bool           aaEnabled          = false;
+      AaPreset       aaPreset           = AaPreset::OFF;
 
       float          zVidBrightness     = 0.5;
       float          zVidContrast       = 0.5;
@@ -224,6 +226,7 @@ class Renderer final {
     struct SSAO {
       Tempest::TextureFormat    aoFormat = Tempest::TextureFormat::R8;
       Tempest::StorageImage     ssaoBuf;
+      Tempest::StorageImage     ssaoHalf;
       Tempest::StorageImage     ssaoBlur;
       } ssao;
 

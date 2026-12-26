@@ -1,0 +1,46 @@
+#version 460
+#extension GL_ARB_separate_shader_objects : enable
+#extension GL_GOOGLE_include_directive    : enable
+
+#include "scene.glsl"
+#include "common.glsl"
+
+// Half-resolution occlusion to full resolution, without a halo around silhouettes
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding  = 0) uniform writeonly image2D result;
+layout(binding  = 1, std140) uniform UboScene {
+  SceneDesc scene;
+  };
+layout(binding  = 2) uniform sampler2D ssao;
+layout(binding  = 3) uniform sampler2D depth;
+
+float depthAt(ivec2 at) {
+  return linearDepth(texelFetch(depth, at, 0).x, scene.clipInfo);
+  }
+
+void main() {
+  const ivec2 frag     = ivec2(gl_GlobalInvocationID.xy);
+  const ivec2 fullSize = textureSize(depth,0);
+  const ivec2 halfSize = textureSize(ssao,0);
+  if(any(greaterThanEqual(frag, fullSize)))
+    return;
+
+  const ivec2 base = frag/2;
+  const vec2  f    = vec2(frag & 1)*0.5;
+  const float z    = depthAt(frag);
+
+  float sum  = 0;
+  float sumW = 0;
+  for(int i=0; i<4; ++i) {
+    const ivec2 off = ivec2(i&1, i>>1);
+    const ivec2 at  = min(base+off, halfSize-ivec2(1));
+    const float d   = abs(depthAt(min(at*2, fullSize-ivec2(1)))-z)/max(abs(z)*0.02, 0.0001);
+    const vec2  bl  = mix(vec2(1)-f, f, vec2(off));
+    const float w   = (bl.x*bl.y + 0.01)*(exp(-d) + 0.0001);
+    sum  += texelFetch(ssao, at, 0).x*w;
+    sumW += w;
+    }
+  imageStore(result, frag, vec4(sum/sumW));
+  }

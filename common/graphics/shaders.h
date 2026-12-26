@@ -31,7 +31,6 @@ class Shaders {
       bool         doMeshShading = false;
       ShadowMethod doShadows     = ShadowMethod::ShadowMap;
       GiMethod     doGi          = GiMethod::None;
-      uint32_t     aaPreset      = 0;
 
       bool     doSoftwareRT      = false;
       uint32_t swRenderingPreset = 0;
@@ -61,7 +60,7 @@ class Shaders {
     Tempest::RenderPipeline  stash;
     Tempest::RenderPipeline  bink;
 
-    Tempest::ComputePipeline ssao, ssaoBlur;
+    Tempest::ComputePipeline ssao, ssaoBlur, ssaoUpsample;
 
     Tempest::ComputePipeline irradiance;
 

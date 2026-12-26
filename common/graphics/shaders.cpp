@@ -85,7 +85,6 @@ void Shaders::setupOptions() {
   opts.doMeshShading    = gpu.meshlets.meshShader && CommandLine::inst().isMeshShading();
   const auto gi         = CommandLine::inst().isRtGi();
   opts.doGi             = (opts.doRayQuery || gi==GiMethod::Microrendering) ? gi : GiMethod::None;
-  opts.aaPreset         = CommandLine::inst().aaPreset();
 
   const auto available = supportedShadowMethods() & ~CommandLine::inst().isShadowsDisabled();
   const auto enabled   = CommandLine::inst().isShadowsEnabled() & available;
@@ -125,6 +124,7 @@ void Shaders::compileShaders() noexcept {
 
   ssao                = computeShader("ssao.comp.sprv");
   ssaoBlur            = computeShader("ssao_blur.comp.sprv");
+  ssaoUpsample        = computeShader("ssao_upsample.comp.sprv");
 
   directLight      = postEffect("direct_light",    RenderState::ZTestMode::NoEqual);
   directLightSh    = postEffect("direct_light_sh", RenderState::ZTestMode::NoEqual);

@@ -9,6 +9,7 @@
 #include "ui/inventorymenu.h"
 #include "ui/videowidget.h"
 #include "camera.h"
+#include "commandline.h"
 #include "gothic.h"
 #include "utils/string_frm.h"
 
@@ -138,7 +139,10 @@ void Renderer::setupSettings() {
     settings.moonSize = 400;
 
   settings.vidResIndex = Gothic::settingsGetF("INTERNAL","vidResIndex");
-  settings.aaEnabled   = (Shaders::options().aaPreset>0) && (settings.vidResIndex==0);
+  if(CommandLine::inst().hasAaArg())
+    settings.aaPreset = AaPreset(CommandLine::inst().aaPreset()); else
+    settings.aaPreset = Gothic::settingsGetI("VIDEO","antiAliasing")!=0 ? AaPreset::ULTRA : AaPreset::OFF;
+  settings.aaEnabled   = settings.aaPreset!=AaPreset::OFF && settings.vidResIndex==0;
 
   switch(settings.shadowMethod) {
     case ShadowMethod::None:
@@ -386,6 +390,7 @@ void Renderer::resetViewport(Tempest::Size res, Tempest::Size fullRes) {
 
   sceneLinear = device.attachment(TextureFormat::R11G11B10UF,w,h);
 
+  cmaa2 = decltype(cmaa2)();
   if(settings.aaEnabled) {
     cmaa2.workingEdges               = device.image2d(TextureFormat::R8, (w + 1) / 2, h);
     cmaa2.shapeCandidates            = device.ssbo(Tempest::Uninitialized, w * h / 4 * sizeof(uint32_t));
@@ -647,7 +652,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
   shaders.waitCompiler();
 
   const auto res = internalResolution(result.size());
-  if(res!=zbuffer.size()) {
+  if(res!=zbuffer.size() || settings.aaEnabled==cmaa2.workingEdges.isEmpty()) {
     resetViewport(res, result.size());
     }
 
@@ -810,7 +815,7 @@ void Renderer::drawTonemapping(Attachment& result, Encoder<CommandBuffer>& cmd, 
   }
 
 void Renderer::drawCMAA2(Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview) {
-  auto&          pso             = shaders.cmaa2EdgeColor2x2Presets[Shaders::options().aaPreset];
+  auto&          pso             = shaders.cmaa2EdgeColor2x2Presets[uint32_t(settings.aaPreset)];
   const IVec3    inputGroupSize  = pso.workGroupSize();
   const IVec3    outputGroupSize = inputGroupSize - IVec3(2, 2, 0);
   const uint32_t groupCountX     = uint32_t((sceneLinear.w() + outputGroupSize.x * 2 - 1) / (outputGroupSize.x * 2));
@@ -1881,11 +1886,15 @@ void Renderer::drawShadowResolve(Encoder<CommandBuffer>& cmd, const WorldView& w
   cmd.draw(nullptr, 0, 3);
   }
 
+bool Renderer::isHighDensity() const {
+  constexpr int64_t maxPixels = 1920*1200;
+  return int64_t(zbuffer.w())*int64_t(zbuffer.h())>maxPixels;
+  }
+
 bool Renderer::isHalfResLights() const {
   // Cost of ray traced shadows is a cost of a pixel, not of a ray. On high-density screens
   // full resolution takes tens of milliseconds, once a few lights cover the view.
-  constexpr int64_t maxPixels = 1920*1200;
-  return lights.directLightPso==&shaders.lightsRq && int64_t(zbuffer.w())*int64_t(zbuffer.h())>maxPixels;
+  return lights.directLightPso==&shaders.lightsRq && isHighDensity();
   }
 
 void Renderer::prepareLights(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
@@ -2010,11 +2019,16 @@ void Renderer::prepareSSAO(Encoder<CommandBuffer>& cmd, WorldView& wview) {
   push.projInv.inverse();
 
   auto& device = Resources::device();
-  if(ssao.ssaoBuf.size()!=zbuffer.size()) {
+  const bool half = isHighDensity();
+  if(ssao.ssaoBlur.size()!=zbuffer.size()) {
+    const Size size = half ? Size((zbuffer.w()+1)/2, (zbuffer.h()+1)/2) : zbuffer.size();
     Resources::recycle(std::move(ssao.ssaoBuf));
+    Resources::recycle(std::move(ssao.ssaoHalf));
     Resources::recycle(std::move(ssao.ssaoBlur));
-    ssao.ssaoBuf  = device.image2d(ssao.aoFormat, zbuffer.size());
+    ssao.ssaoBuf  = device.image2d(ssao.aoFormat, size);
     ssao.ssaoBlur = device.image2d(ssao.aoFormat, zbuffer.size());
+    if(half)
+      ssao.ssaoHalf = device.image2d(ssao.aoFormat, size);
     }
 
   cmd.setFramebuffer({});
@@ -2029,12 +2043,21 @@ void Renderer::prepareSSAO(Encoder<CommandBuffer>& cmd, WorldView& wview) {
   cmd.setPipeline(shaders.ssao);
   cmd.dispatchThreads(ssao.ssaoBuf.size());
 
-  cmd.setBinding(0, ssao.ssaoBlur);
+  cmd.setBinding(0, half ? ssao.ssaoHalf : ssao.ssaoBlur);
   cmd.setBinding(1, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
   cmd.setBinding(2, ssao.ssaoBuf);
   cmd.setBinding(3, zbuffer, Sampler::nearest(ClampMode::ClampToEdge));
   cmd.setPipeline(shaders.ssaoBlur);
   cmd.dispatchThreads(ssao.ssaoBuf.size());
+
+  if(half) {
+    cmd.setBinding(0, ssao.ssaoBlur);
+    cmd.setBinding(1, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
+    cmd.setBinding(2, ssao.ssaoHalf);
+    cmd.setBinding(3, zbuffer, Sampler::nearest(ClampMode::ClampToEdge));
+    cmd.setPipeline(shaders.ssaoUpsample);
+    cmd.dispatchThreads(ssao.ssaoBlur.size());
+    }
   }
 
 void Renderer::prepareFog(Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview) {

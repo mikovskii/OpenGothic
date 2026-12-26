@@ -2,6 +2,7 @@
 #include "gamemenu.h"
 #include "game/compatibility/archolos/menu.h"
 #include "game/compatibility/archolos/raytracingmenu.h"
+#include "game/compatibility/archolos/graphicsmenu.h"
 #include "graphics/shaders.h"
 #include "game/compatibility/directmemory.h"
 #include "safearea.h"
@@ -455,6 +456,13 @@ void GameMenu::initItems() {
     hItems[i].visible = hItems[i].handle->type!=zenkit::MenuItemType::LISTBOX &&
                         !Archolos::journalOverlay(hItems[i].name);
     updateItem(hItems[i]);
+    }
+
+  if((section=="MENU_OPT_GRAPHICS" || section=="MENU_OPT_EXT") &&
+     Archolos::updateGraphicsOptions(hItems, std::size(hItems))) {
+    for(auto& i:hItems)
+      if(i.handle!=nullptr)
+        updateItem(i);
     }
 
   if(section=="MENU_OPT_VIDEO" && Shaders::isRayQuerySupported() &&

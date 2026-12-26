@@ -289,6 +289,7 @@ add_shader(patch.comp                patch.comp)
 
 add_shader(ssao.comp                 ssao/ssao.comp)
 add_shader(ssao_blur.comp            ssao/ssao_blur.comp)
+add_shader(ssao_upsample.comp        ssao/ssao_upsample.comp)
 
 # GPU-driven: HiZ
 if(IOS)

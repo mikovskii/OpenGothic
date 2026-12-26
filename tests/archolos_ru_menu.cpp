@@ -1,6 +1,7 @@
 #include "game/compatibility/archolos/rumenu.h"
 #include "game/compatibility/archolos/menu.h"
 #include "game/compatibility/archolos/raytracingmenu.h"
+#include "game/compatibility/archolos/graphicsmenu.h"
 #include <cassert>
 #include <zenkit/DaedalusVm.hh>
 #include <zenkit/Vfs.hh>
@@ -107,5 +108,32 @@ int main(int argc, char** argv) {
   for(size_t i=0; i<after; ++i)
     if(slots[i].name=="MENUITEM_VID_WINDOWED_CHOICE")
       assert(slots[i].handle->on_chg_set_option=="zStartupWindowed");
+
+  // ambient occlusion and anti-aliasing take existing rows
+  auto fill = [&](const char* name) {
+    auto m = vm.init_instance<IMenu>(name);
+    for(size_t i=0; i<IMenu::item_count; ++i)
+      slots[i] = m->items[i].empty() ? Slot() : Slot{m->items[i], vm.init_instance<IMenuItem>(m->items[i])};
+    };
+  auto row = [&](std::string_view name) {
+    for(size_t i=0; i<IMenu::item_count; ++i)
+      if(slots[i].name==name)
+        return i;
+    assert(false);
+    return size_t(0);
+    };
+  fill("MENU_OPT_GRAPHICS");
+  assert(Archolos::updateGraphicsOptions(slots,IMenu::item_count));
+  const size_t aa = row("MENUITEM_GRA_LOD");
+  assert(slots[aa].handle->text[0].starts_with("\xD1\xE3\xEB")); // CP1251
+  assert(slots[aa+1].handle->on_chg_set_option_section=="VIDEO" && slots[aa+1].handle->on_chg_set_option=="antiAliasing");
+  assert(slots[row("MENUITEM_GRA_BLOOD_CHOICE")].handle->on_chg_set_option=="bloodDetail");
+  fill("MENU_OPT_EXT");
+  assert(Archolos::updateGraphicsOptions(slots,IMenu::item_count));
+  const size_t ao = row("MENUITEM_EXT_CLOUDSHADOW");
+  assert(slots[ao].handle->text[0].starts_with("\xC7\xE0\xF2")); // CP1251
+  assert(slots[ao+1].handle->on_chg_set_option=="zCloudShadowScale");
+  fill("MENU_MAIN");
+  assert(!Archolos::updateGraphicsOptions(slots,IMenu::item_count));
   return save && load && resume ? 0 : 2;
   }
