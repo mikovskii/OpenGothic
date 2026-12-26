@@ -36,6 +36,7 @@
 #include "ui/consolewidget.h"
 #include "ui/touchinput.h"
 
+#include "utils/framelimiter.h"
 #include "utils/gamepadbindings.h"
 #include "utils/keycodec.h"
 #include "resources.h"
@@ -249,5 +250,5 @@ class MainWindow : public Tempest::Window {
       };
     Fps           fps;
     BenchmarkData benchmark;
-    uint64_t      maxFpsInv = 0;
+    FrameLimiter  frameLimiter;
   };

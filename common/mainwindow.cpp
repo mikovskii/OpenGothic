@@ -466,9 +466,7 @@ void MainWindow::onSettings() {
   auto zMaxFps = Gothic::options().fpsLimit;
   if(zMaxFps<=0)
     zMaxFps = Gothic::inst().settingsGetI("ENGINE", "zMaxFps");
-  if(zMaxFps>0)
-    maxFpsInv = 1000u/uint64_t(zMaxFps); else
-    maxFpsInv = 0;
+  frameLimiter.setLimit(zMaxFps);
   if(auto w = Gothic::inst().world())
     w->script().applySettings();
   }
@@ -2608,15 +2606,9 @@ void MainWindow::render(){
     profileStamp(5);
     cmdId = (cmdId+1u)%Resources::MaxFramesInFlight;
 
-    auto t = Application::tickCount();
-    auto frameTime = maxFpsInv;
-    if(!Gothic::inst().isInGame() && !video.isActive())
-      frameTime = std::max<uint64_t>(frameTime,16);
-    if(t-time<frameTime) {
-      uint32_t delay = uint32_t(frameTime-(t-time));
-      Application::sleep(delay);
-      t += delay;
-      }
+    const bool menuOnly = !Gothic::inst().isInGame() && !video.isActive();
+    std::this_thread::sleep_until(frameLimiter.next(FrameLimiter::Clock::now(), menuOnly ? 60 : 0));
+    const auto t = Application::tickCount();
     fps.push(t-time);
     if(Gothic::inst().isBenchmarkMode() && Gothic::inst().world()!=nullptr && Gothic::inst().world()->currentCs()!=nullptr)
       benchmark.push(t-time);

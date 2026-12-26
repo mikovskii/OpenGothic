@@ -227,6 +227,7 @@ Gothic::Gothic(GameModDescriptor desc) {
 
   defaults->set("RENDERER_D3D", "zFogRadial", 1); // sunshafts
   defaults->set("ENGINE",       "zEnvMappingEnabled", 1); // reflections
+  defaults->set("ENGINE",       "zMaxFps",            60); // 0 - no limit
   // ssao; Apple GPU is fast enough, half resolution is used on high-density screens
   defaults->set("ENGINE",       "zCloudShadowScale", isApple || gpu.type==Tempest::DeviceType::Discrete);
   defaults->set("INTERNAL",     "vidResIndex",        0); // full-res
