@@ -106,6 +106,10 @@ class MainWindow : public Tempest::Window {
       Tempest::Event::KeyType key      = Tempest::Event::K_NoKey;
       uint32_t                id       = 0;
       uint64_t                repeatAt = 0;
+      // a button with a second action, nothing is done yet
+      uint64_t                holdAt   = 0;
+      Gamepad::Context        context  = Gamepad::Context::None;
+      Gamepad::Action         tap, hold;
       };
     void setupGamepad();
     void pollGamepad();
@@ -114,6 +118,7 @@ class MainWindow : public Tempest::Window {
     auto gamepadContext() const -> Gamepad::Context;
     void padSendKey(Tempest::Event::KeyType key, uint32_t id, bool down);
     void padButtonDown(Gamepad::Button b);
+    void padStart(Gamepad::Button b, const Gamepad::Action& act);
     void padButtonUp  (Gamepad::Button b);
     void padCommand   (Gamepad::Command c);
     void padCommandEnd(Gamepad::Command c);

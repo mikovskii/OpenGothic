@@ -38,7 +38,7 @@ constexpr Button modifiers[] = {
 
 struct CommandName { std::string_view name; Command command; };
 constexpr CommandName worldCommands[] = {
-  {"Interact",Command::Use}, {"Jump",Command::Jump}, {"Sneak",Command::Sneak}, {"CancelInteraction",Command::Cancel},
+  {"Interact",Command::Use}, {"PutAwayAndInteract",Command::UseArmed}, {"Jump",Command::Jump}, {"Sneak",Command::Sneak}, {"CancelInteraction",Command::Cancel},
   {"Weapon",Command::Weapon}, {"DrawMelee",Command::DrawMelee}, {"DrawRanged",Command::DrawRanged}, {"DrawMagic",Command::DrawMagic},
   {"PrevSpell",Command::PrevSpell}, {"NextSpell",Command::NextSpell},
   {"Attack",Command::Attack}, {"AttackLeft",Command::AttackLeft}, {"AttackRight",Command::AttackRight},
@@ -132,7 +132,7 @@ void Bindings::load(const Lookup& value, const std::function<void(std::string_vi
   for(auto& sec:sections) {
     const bool items = equal(sec.name,"Inventory") || equal(sec.name,"Loot");
 
-    auto read = [&](const std::string& name, Button mod, Button b) {
+    auto readAs = [&](const std::string& name, uint32_t mod, Button b) {
       const auto text = value(sec.name,name);
       if(text.empty())
         return;
@@ -142,7 +142,12 @@ void Bindings::load(const Lookup& value, const std::function<void(std::string_vi
         return;
         }
       for(auto ctx:sec.contexts)
-        data[{ctx,uint32_t(mod),uint32_t(b)}] = *act;
+        data[{ctx,mod,uint32_t(b)}] = *act;
+      };
+    auto read = [&](const std::string& name, Button mod, Button b) {
+      readAs(name,uint32_t(mod),b);
+      if(!items)
+        readAs("Hold+"+name,uint32_t(mod)|HoldBit,b);
       };
 
     for(auto& b:buttonNames)
@@ -173,4 +178,23 @@ Action Bindings::action(Context ctx, Button b, Button held, bool locked) const {
     if(auto i = data.find({ctx,0,uint32_t(b)}); i!=data.end())
       return i->second;
   return Action{def};
+  }
+
+Action Bindings::hold(Context ctx, Button b, Button held, bool locked) const {
+  // an own line for the held button, or an own line for the button alone: that one acts at once
+  auto own = [&](uint32_t mod) -> std::optional<Action> {
+    if(auto i = data.find({ctx,mod|HoldBit,uint32_t(b)}); i!=data.end())
+      return i->second;
+    if(data.find({ctx,mod,uint32_t(b)})!=data.end())
+      return Action{};
+    return std::nullopt;
+    };
+  for(auto mod:modifiers)
+    if(has(held,mod))
+      if(auto a = own(uint32_t(mod)))
+        return *a;
+  if(command(ctx,b,held,locked)==command(ctx,b,Button::None,locked))
+    if(auto a = own(0))
+      return *a;
+  return Action{holdCommand(ctx,b,held)};
   }

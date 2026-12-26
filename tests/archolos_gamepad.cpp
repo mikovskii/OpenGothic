@@ -34,7 +34,23 @@ int main() {
   assert(command(Context::QuickAccess,Button::DpadUp,none,false)==Command::Assign0);
   assert(command(Context::QuickAccess,Button::DpadUp,l1,  false)==Command::Remove0);
   assert(command(Context::QuickAccess,LeftUp,none,false)==Command::Up);
-  assert(command(Context::World,Button::Touchpad,none,false)==Command::OpenMap);
+  assert(command(Context::World,Button::Touchpad,none,false)==Command::OpenJournal);
+  assert(command(Context::Melee,Button::Touchpad,none,false)==Command::OpenJournal);
+  assert(command(Context::Melee, Button::South,none,false)==Command::UseArmed);
+  assert(command(Context::Magic, Button::South,none,true )==Command::UseArmed);
+  assert(command(Context::World, Button::South,none,false)==Command::Use);
+
+  // held buttons
+  assert(command(Context::World,Button::View,l1,false)==Command::None);
+  assert(holdCommand(Context::World,Button::View,l1)==Command::QuickLoad);
+  assert(holdCommand(Context::World,Button::View,none)==Command::None);
+  assert(holdCommand(Context::Melee,Button::View,l1)==Command::None);
+  assert(holdCommand(Context::Melee,Button::Menu,none)==Command::QuickSave);
+  assert(holdCommand(Context::World,Button::Menu,l1)==Command::None);
+  assert(holdCommand(Context::Magic,Button::Touchpad,none)==Command::OpenMap);
+  assert(holdCommand(Context::Inventory,Button::Menu,none)==Command::None);
+  assert(holdCommand(Context::Lock,Button::Menu,none)==Command::None);
+  assert(holdTime(Command::QuickLoad)>holdTime(Command::QuickSave));
   assert(command(Context::Loot,Button::DpadUp,Button::LeftTrigger,false)==Command::Up);
   assert(command(Context::Inventory,Button::West,none,false)==Command::None); // no accidental drop of a stack
   assert(command(Context::Loot,Button::West,none,false)==Command::TakeStack);
@@ -115,6 +131,9 @@ int main() {
     {{"Melee",      "L1"},         "None"},
     {{"Melee",      "R3"},         "Accept"},    // not a command of the fight
     {{"Inventory",  "RT"},         "TakeStack"},
+    {{"Fight",      "Touchpad"},   "Map"},
+    {{"Exploration","Hold+L3"},    "Character"},
+    {{"Exploration","Hold+L1+Create"},"None"},
     };
   std::vector<std::string> errors;
   Bindings b;
@@ -133,6 +152,14 @@ int main() {
   assert(b.action(Context::Melee, l1,none,false).command==Command::None);
   assert(b.action(Context::Melee, Button::RightThumb,none,false).command==Command::TargetLock);
   assert(b.action(Context::Inventory,Button::RightTrigger,none,false).command==Command::TakeStack);
+  // an own line without Hold acts at once
+  assert(b.hold(Context::Melee,Button::Touchpad,none,false).command==Command::None);
+  assert(b.action(Context::Melee,Button::Touchpad,none,false).command==Command::OpenMap);
+  assert(b.hold(Context::World,Button::Touchpad,none,false).command==Command::OpenMap);
+  assert(b.hold(Context::World,Button::LeftThumb,none,false).command==Command::OpenStatus);
+  assert(b.action(Context::World,Button::LeftThumb,none,false).command==Command::NextSet);
+  assert(b.hold(Context::World,Button::View,l1,false).command==Command::None);
+  assert(b.hold(Context::World,Button::Menu,none,false).command==Command::QuickSave);
   std::puts("gamepad ok");
   return 0;
   }

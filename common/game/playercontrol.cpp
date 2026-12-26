@@ -279,6 +279,34 @@ void PlayerControl::onPadAttack(PadAttack a, bool pressed) {
     }
   }
 
+void PlayerControl::onPadUseArmed() {
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  if(pl==nullptr || pl->weaponState()==WeaponState::NoWeapon || pl->interactive()!=nullptr || pl->isDown() ||
+     pl->isAttackAnim() || w->isCutsceneLock() || ctrl[Action::ActionGeneric])
+    return;
+
+  for(uint32_t i=0; i<w->npcCount(); ++i) {
+    auto npc = w->npcById(i);
+    if(npc==nullptr || npc==pl || npc->isDown())
+      continue;
+    const auto dp = npc->position()-pl->position();
+    if(!Gamepad::isThreatNear(std::sqrt(dp.x*dp.x+dp.z*dp.z),dp.y))
+      continue;
+    if(w->script().personAttitude(*npc,*pl)==ATT_HOSTILE ||
+       (npc->target()==pl && npc->weaponState()!=WeaponState::NoWeapon))
+      return;
+    }
+
+  const auto focus = w->findFocus(*pl,Focus(),true);
+  if(!focus)
+    return;
+  targetLock  = false;
+  padUse      = focus;
+  padUseUntil = w->tickCount()+3000;
+  wctrl[WeaponClose] = true;
+  }
+
 void PlayerControl::aimPadAttack(Npc& pl) {
   const auto ws = pl.weaponState();
   padAim = std::nullopt;
@@ -443,7 +471,18 @@ void PlayerControl::tickFocus() {
       }
     return;
     }
-  if(!ctrl[Action::ActionGeneric])
+
+  bool use = ctrl[Action::ActionGeneric];
+  if(padUseUntil!=0) {
+    auto w  = Gothic::inst().world();
+    auto pl = w!=nullptr ? w->player() : nullptr;
+    if(pl==nullptr || w->tickCount()>padUseUntil)
+      padUseUntil = 0;
+    else if(pl->weaponState()==WeaponState::NoWeapon && currentFocus.npc==padUse.npc &&
+            currentFocus.interactive==padUse.interactive && currentFocus.item==padUse.item)
+      use = true;
+    }
+  if(!use)
     return;
 
   auto focus = currentFocus;
@@ -464,6 +503,7 @@ void PlayerControl::tickFocus() {
 
 void PlayerControl::clearFocus() {
   pendingTalk = false;
+  padUseUntil = 0;
   targetLock  = false;
   currentFocus = Focus();
   }
@@ -613,6 +653,7 @@ bool PlayerControl::canInteract() const {
 
 void PlayerControl::clearInput() {
   pendingTalk = false;
+  padUseUntil = 0;
   movement.reset();
   std::memset(ctrl, 0,sizeof(ctrl));
   std::memset(actrl,0,sizeof(actrl));

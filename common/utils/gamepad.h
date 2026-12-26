@@ -51,7 +51,7 @@ enum class Command : uint8_t {
   Remove0, Remove1, Remove2, Remove3,
   Quick0,  Quick1,  Quick2,  Quick3,
   // held in the world
-  Use, Jump, Attack, AttackLeft, AttackRight, Block, Aim,
+  Use, UseArmed, Jump, Attack, AttackLeft, AttackRight, Block, Aim,
   // one shot
   LockLeft, LockRight,
   Cancel, Sneak, Weapon, DrawMelee, DrawRanged, DrawMagic, PrevSpell, NextSpell,
@@ -140,6 +140,9 @@ inline float attackScore(float distance, float angle, bool stick) {
     return -1;
   return distance/range + angle/180.f*(stick ? 2.f : 0.5f);
   }
+
+/// An enemy so close keeps the weapon in the hands of the hero.
+inline bool isThreatNear(float distance, float height) { return distance<1500.f && std::abs(height)<500.f; }
 
 inline bool isRepeatable(Command c) { return Command::Up<=c && c<=Command::Right; }
 
@@ -232,7 +235,7 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
   if(ctx==Context::World && l1) {
     switch(b) {
       case Button::Menu:          return Command::QuickSave;
-      case Button::View:          return Command::QuickLoad;
+      case Button::View:          return Command::None; // see holdCommand
       case Button::RightShoulder: return Command::OpenJournal;
       case Button::RightTrigger:  return Command::OpenStatus;
       case Button::North:         return Command::OpenMap;
@@ -251,7 +254,7 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
     case Button::North:     return Command::Weapon;
     case Button::East:      return Command::Cancel;
     case Button::LeftThumb: return Command::NextSet;
-    case Button::Touchpad:  return Command::OpenMap;
+    case Button::Touchpad:  return Command::OpenJournal;
     default:                break;
     }
 
@@ -266,6 +269,8 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
       }
     }
 
+  if(b==Button::South)
+    return Command::UseArmed;
   if(b==Button::RightThumb)
     return Command::TargetLock;
   if(b==Button::RightTrigger)
@@ -292,6 +297,22 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
     default:                    return Command::None;
     }
   }
+
+/// What a button does when it is held. Its usual command then waits for a quick release.
+inline Command holdCommand(Context ctx, Button b, Button held) {
+  if(ctx!=Context::World && ctx!=Context::Melee && ctx!=Context::Ranged && ctx!=Context::Magic)
+    return Command::None;
+  const bool l1 = ctx==Context::World && has(held,Button::LeftShoulder);
+  switch(b) {
+    case Button::Touchpad: return Command::OpenMap;
+    case Button::Menu:     return l1 ? Command::None : Command::QuickSave;
+    case Button::View:     return l1 ? Command::QuickLoad : Command::None; // a slip must not cost the progress
+    default:               return Command::None;
+    }
+  }
+
+/// Milliseconds.
+inline uint32_t holdTime(Command c) { return c==Command::QuickLoad ? 1000 : 500; }
 
 /// Radial dead zone; the rest of the travel is stretched back to [0..1].
 inline Tempest::Vec2 filter(Tempest::Vec2 v, float deadZone) {

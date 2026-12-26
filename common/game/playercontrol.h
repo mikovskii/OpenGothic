@@ -43,6 +43,8 @@ class PlayerControl final {
     /// Actions of a gamepad: they don't depend on the keyboard control scheme.
     enum class PadAttack : uint8_t { Forward, Left, Right, Block, Aim };
     void  onPadAttack(PadAttack a, bool pressed);
+    /// Puts the weapon away and uses the thing ahead. Does nothing next to an enemy.
+    void  onPadUseArmed();
     /// @param heading direction to run to, in degrees; turns the hero instead of strafing
     void  setPadMove(float forward, float side, std::optional<float> heading);
     /// Free swimming under water. Replaces setPadMove until its next call.
@@ -175,6 +177,8 @@ class PlayerControl final {
     bool           cacheFocus=false;
     Focus          currentFocus;
     bool           pendingTalk = false;
+    Focus          padUse;                               //!< To be used after the weapon is put away, only compared.
+    uint64_t       padUseUntil = 0;
     float          rotMouse=0;
     float          rotMouseY=0;
     bool           casting = false;

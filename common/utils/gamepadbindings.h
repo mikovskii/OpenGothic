@@ -26,10 +26,13 @@ class Bindings final {
     /// @param error Receives a readable description of every ignored line.
     void   load(const Lookup& value, const std::function<void(std::string_view)>& error);
     Action action(Context ctx, Button b, Button held, bool locked) const;
+    /// Action of a held button, Command::None if it acts at once.
+    Action hold(Context ctx, Button b, Button held, bool locked) const;
     size_t size() const { return data.size(); }
 
   private:
-    // context, modifier, button
+    // context, modifier (with HoldBit for a held button), button
+    static constexpr uint32_t HoldBit = 1u << 31;
     std::map<std::tuple<Context,uint32_t,uint32_t>,Action> data;
   };
 

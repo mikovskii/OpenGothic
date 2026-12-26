@@ -547,16 +547,17 @@ void InventoryMenu::drawPadChords(Painter& p, const std::vector<PadChord>& chord
   using Gamepad::Command;
   using B = Gamepad::Button;
   using I = InventoryIcons;
-  static const std::string journal=ru("Журнал"), status=ru("Персонаж"), map=ru("Карта"), save=ru("Сохранить"), load=ru("Загрузить");
+  static const std::string journal=ru("Журнал"), status=ru("Персонаж"), map=ru("Карта"), save=ru("Сохранить"), load=ru("Загрузить"),
+      loadHold=ru("Загрузить (держать)");
   std::vector<Hint> list;
-  for(auto& [b,cmd]:chords) {
+  for(auto& [b,cmd,hold]:chords) {
     std::string_view text;
     switch(cmd) {
       case Command::OpenJournal: text = journal; break;
       case Command::OpenStatus:  text = status;  break;
       case Command::OpenMap:     text = map;     break;
       case Command::QuickSave:   text = save;    break;
-      case Command::QuickLoad:   text = load;    break;
+      case Command::QuickLoad:   text = hold ? loadHold : load; break;
       default:                   continue;
       }
     switch(b) {

@@ -542,17 +542,18 @@ Focus World::validateFocus(const Focus &def) {
   return ret;
   }
 
-Focus World::findFocus(const Npc &pl, const Focus& def) {
+Focus World::findFocus(const Npc &pl, const Focus& def, bool unarmed) {
   auto  opt      = WorldObjects::NoFlg;
   auto  collAlgo = TARGET_COLLECT_FOCUS;
   auto  collType = TARGET_TYPE_ALL;
-  auto& policy   = searchPolicy(pl,collAlgo,collType,opt);
+  auto& policy   = unarmed ? script().focusNorm() : searchPolicy(pl,collAlgo,collType,opt);
+  auto  ws       = unarmed ? WeaponState::NoWeapon : pl.weaponState();
 
   WorldObjects::SearchOpt optNpc {policy.npc_range1,  policy.npc_range2,  policy.npc_azi,  policy.npc_elevdo,  policy.npc_elevup,  collAlgo, collType, opt};
   WorldObjects::SearchOpt optMob {policy.mob_range1,  policy.mob_range2,  policy.mob_azi,  policy.mob_elevdo,  policy.mob_elevup,  collAlgo};
   WorldObjects::SearchOpt optItm {policy.item_range1, policy.item_range2, policy.item_azi, policy.item_elevdo, policy.item_elevup, collAlgo, collType};
 
-  if(pl.weaponState()==WeaponState::Mage && collType==TARGET_TYPE_MOB) {
+  if(ws==WeaponState::Mage && collType==TARGET_TYPE_MOB) {
     const auto* weapon = pl.inventory().activeWeapon();
     const auto& spl = script().spellDesc(weapon->spellId());
     WorldObjects::SearchOpt lockOpt {0.f,float(spl.target_collect_range),float(spl.target_collect_azi),
@@ -561,7 +562,7 @@ Focus World::findFocus(const Npc &pl, const Focus& def) {
     return lock ? Focus(*lock) : Focus();
     }
 
-  if(pl.weaponState()==WeaponState::NoWeapon) {
+  if(ws==WeaponState::NoWeapon) {
     // used only for dialogs it seems
     optNpc.rangeMax = std::max(optNpc.rangeMax, policy.npc_longrange);
     }
@@ -569,7 +570,6 @@ Focus World::findFocus(const Npc &pl, const Focus& def) {
   auto n     = policy.npc_prio <0 ? nullptr : wobj.findNpcNear    (pl,def.npc,        optNpc);
   auto it    = policy.item_prio<0 ? nullptr : wobj.findItem       (pl,def.item,       optItm);
   auto inter = policy.mob_prio <0 ? nullptr : wobj.findInteractive(pl,def.interactive,optMob);
-  auto ws = pl.weaponState();
   if(ws==WeaponState::Bow || ws==WeaponState::CBow) {
     optMob.flags = WorldObjects::SearchFlg(WorldObjects::FcOverride | WorldObjects::NoRay);
     inter = wobj.findInteractive(pl,def.interactive,optMob);

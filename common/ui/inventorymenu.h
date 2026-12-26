@@ -66,7 +66,11 @@ class InventoryMenu : public Tempest::Widget {
     /// Hides the open inventory while a document or a map is read.
     void           setCovered(bool c) { covered = c; }
     /// Strip of hints for the gamepad at the bottom of the screen.
-    using PadChord = std::pair<Gamepad::Button,Gamepad::Command>;
+    struct PadChord {
+      Gamepad::Button  button;
+      Gamepad::Command command;
+      bool             hold;
+      };
     void           drawPadChords(Tempest::Painter& p, const std::vector<PadChord>& chords);
     void           drawPadChordsTip(Tempest::Painter& p);
     void           drawPadClose(Tempest::Painter& p);

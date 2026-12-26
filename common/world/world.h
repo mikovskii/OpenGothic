@@ -129,7 +129,8 @@ class World final {
     gtime                time() const;
 
     Focus                validateFocus(const Focus& def);
-    Focus                findFocus(const Npc& pl, const Focus &def);
+    /// @param unarmed what the hero would see with the weapon put away
+    Focus                findFocus(const Npc& pl, const Focus& def, bool unarmed = false);
     Focus                findFocus(const Focus& def);
     bool                 testFocusNpc(Npc *def);
 

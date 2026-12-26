@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Левый стик | Движение относительно камеры, слабый наклон — шаг | Движение относительно камеры, при захвате — вперёд, назад, вбок | Вперёд, назад, вбок |
 | Правый стик | Камера | Камера, при захвате — смена цели | Поворот, при захвате — смена цели |
-| ✕ / A | Использовать, взять, говорить | | |
+| ✕ / A | Использовать, взять, говорить | Убрать оружие и сделать то же, если рядом нет врага | То же |
 | ○ / B | Отойти от предмета, вернуть облик человека | Вернуть облик | Вернуть облик |
 | □ / X | Прыжок, в воде — нырнуть | Прыжок | Прыжок |
 | △ / Y | Достать последнее оружие | Убрать | Убрать |
@@ -19,11 +19,17 @@
 | R3 | Красться | Захват цели | Захват цели |
 | Крестовина | Быстрые предметы | То же | То же |
 | L3 | Следующий набор быстрых предметов | То же | То же |
-| Тачпад | Карта | То же | То же |
+| Тачпад | Нажать — журнал, держать 0,5 с — карта | То же | То же |
 | Create / View | Инвентарь | То же | То же |
-| Options / Menu | Главное меню | То же | То же |
+| Options / Menu | Нажать — главное меню, держать 0,5 с — быстрое сохранение | То же | То же |
 
-Без оружия с зажатой L1: R1 — журнал, R2 — персонаж, △ — карта, Options — быстрое сохранение, Create — быстрая загрузка. Пока L1 зажата, эти сочетания показаны внизу экрана с учётом `Gamepad.ini`. До первого такого сочетания там же видна подсказка про L1, вернуть её можно строкой `chordsTip=1` в секции `[GAMEPAD]`.
+Без оружия с зажатой L1: R1 — журнал, R2 — персонаж, △ — карта, Options — быстрое сохранение, Create — быстрая загрузка (держать секунду, короткое нажатие ничего не делает). Пока L1 зажата, эти сочетания показаны внизу экрана с учётом `Gamepad.ini`. До первого такого сочетания там же видна подсказка про L1, вернуть её можно строкой `chordsTip=1` в секции `[GAMEPAD]`.
+
+Кнопка с двумя действиями выполняет обычное, когда её отпускают. Когда срабатывает удержание, геймпад коротко вибрирует.
+
+Карту скрипт мода открывает ту, которую герой последней открывал из инвентаря. Пока ни одна не открыта, удержание тачпада и L1 + △ ничего не делают, как и клавиша карты.
+
+✕ с оружием в руках ничего не делает, если ближе 15 метров есть враждебный NPC или тот, кто с оружием нацелен на героя, а также если перед героем нечего использовать.
 
 | Экран | Управление |
 |---|---|
@@ -90,19 +96,20 @@ quickSets=3
 ```ini
 [Exploration]
 L1+FaceLeft=Key: T
-Touchpad=Journal
+Touchpad=Map
+Hold+L3=Character
 [Fight]
 R3=None
 ```
 
 Секции: `Exploration` (без оружия), `Fight` (любое оружие), `Melee`, `Ranged`, `Magic`, `Inventory`, `Loot` (сундук, обыск, торговля). `Melee`, `Ranged` и `Magic` важнее `Fight`.
 
-Кнопки: `FaceDown` (✕/A), `FaceRight` (○/B), `FaceLeft` (□/X), `FaceUp` (△/Y), `L1`, `R1`, `L2`, `R2`, `L3`, `R3`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `Start`, `Select`, `Touchpad`, `RightStickUp`, `RightStickDown`, `RightStickLeft`, `RightStickRight`. Сочетания начинаются с L1, R1, L2 или R2, без пробелов вокруг `+`.
+Кнопки: `FaceDown` (✕/A), `FaceRight` (○/B), `FaceLeft` (□/X), `FaceUp` (△/Y), `L1`, `R1`, `L2`, `R2`, `L3`, `R3`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `Start`, `Select`, `Touchpad`, `RightStickUp`, `RightStickDown`, `RightStickLeft`, `RightStickRight`. Сочетания начинаются с L1, R1, L2 или R2, без пробелов вокруг `+`. `Hold+` в начале строки задаёт действие при удержании: `Hold+Touchpad=Map`, `Hold+L1+Select=QuickLoad`. Работает во всех секциях, кроме `Inventory` и `Loot`. Если для кнопки есть только строка без `Hold+`, она срабатывает сразу, а стандартное удержание отключается.
 
-Действия в мире и в бою: `Interact`, `Jump`, `Sneak`, `CancelInteraction`, `Weapon`, `DrawMelee`, `DrawRanged`, `DrawMagic`, `PrevSpell`, `NextSpell`, `Attack`, `AttackLeft`, `AttackRight`, `Block`, `Aim`, `ToggleTargetLock`, `PrevTarget`, `NextTarget`, `QuickUp`, `QuickRight`, `QuickDown`, `QuickLeft`, `NextQuickSet`, `Menu`, `Inventory`, `Journal`, `Character`, `Map`, `QuickSave`, `QuickLoad`.
+Действия в мире и в бою: `Interact`, `PutAwayAndInteract`, `Jump`, `Sneak`, `CancelInteraction`, `Weapon`, `DrawMelee`, `DrawRanged`, `DrawMagic`, `PrevSpell`, `NextSpell`, `Attack`, `AttackLeft`, `AttackRight`, `Block`, `Aim`, `ToggleTargetLock`, `PrevTarget`, `NextTarget`, `QuickUp`, `QuickRight`, `QuickDown`, `QuickLeft`, `NextQuickSet`, `Menu`, `Inventory`, `Journal`, `Character`, `Map`, `QuickSave`, `QuickLoad`.
 
 Действия в инвентаре: `Up`, `Down`, `Left`, `Right`, `Accept`, `Back`, `DropItem`, `TakeStack`, `SwitchSide`, `TakeAll`, `PrevCategory`, `NextCategory`, `PrevEquipSet`, `NextEquipSet`, `QuickAccess`.
 
 Везде: `None` — ничего, `Key: T` — клавиша клавиатуры.
 
-Код: раскладка — `common/utils/gamepad.h`, переназначение — `common/utils/gamepadbindings.cpp`, устройство — `patches/tempest-gamepad.patch`, ввод — `common/mainwindow_gamepad.cpp`, действия героя — `PlayerControl::onPadAttack` и `setPadMove`.
+Код: раскладка — `common/utils/gamepad.h`, переназначение — `common/utils/gamepadbindings.cpp`, устройство — `patches/tempest-gamepad.patch`, ввод — `common/mainwindow_gamepad.cpp`, действия героя — `PlayerControl::onPadAttack`, `onPadUseArmed` и `setPadMove`.

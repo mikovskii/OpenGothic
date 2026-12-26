@@ -116,6 +116,7 @@ void MainWindow::processGamepad() {
     const auto e = padEvents.front();
     padEvents.pop_front();
     if(e.button==PadButton::None) {
+      std::erase_if(padHeld,[](const PadHeld& h) { return h.holdAt!=0; });
       while(!padHeld.empty())
         padButtonUp(padHeld.back().button);
       padMask = PadButton::None;
@@ -127,6 +128,17 @@ void MainWindow::processGamepad() {
     }
 
   const uint64_t now = Application::tickCount();
+  for(size_t i=0; i<padHeld.size(); ++i) {
+    const auto h = padHeld[i];
+    if(h.holdAt==0 || now<h.holdAt)
+      continue;
+    padHeld.erase(padHeld.begin()+int(i));
+    if(gamepadContext()==h.context) {
+      padRumble(0.2f,0.4f,60);
+      padStart(h.button,h.hold);
+      }
+    break;
+    }
   for(size_t i=0; i<padHeld.size(); ++i) {
     auto h = padHeld[i];
     if(!Gamepad::isRepeatable(h.command) || now<h.repeatAt)
@@ -186,10 +198,26 @@ void MainWindow::padSendKey(Event::KeyType key, uint32_t id, bool down) {
   }
 
 void MainWindow::padButtonDown(PadButton b) {
-  const auto act = padBindings.action(gamepadContext(),b,padMask,player.hasTargetLock());
-  const auto cmd = act.command;
+  const auto ctx  = gamepadContext();
+  const auto act  = padBindings.action(ctx,b,padMask,player.hasTargetLock());
+  const auto hold = padBindings.hold  (ctx,b,padMask,player.hasTargetLock());
   padMask |= b;
   padActive = true;
+  if(hold.command==Command::None) {
+    padStart(b,act);
+    return;
+    }
+  PadHeld h;
+  h.button  = b;
+  h.context = ctx;
+  h.tap     = act;
+  h.hold    = hold;
+  h.holdAt  = Application::tickCount()+Gamepad::holdTime(hold.command);
+  padHeld.push_back(h);
+  }
+
+void MainWindow::padStart(PadButton b, const Gamepad::Action& act) {
+  const auto cmd = act.command;
   if(cmd==Command::None)
     return;
 
@@ -236,6 +264,13 @@ void MainWindow::padButtonUp(PadButton b) {
       continue;
     const auto h = padHeld[i];
     padHeld.erase(padHeld.begin()+int(i));
+    if(h.holdAt!=0) {
+      if(gamepadContext()!=h.context)
+        return;
+      padStart(b,h.tap);
+      padButtonUp(b);
+      return;
+      }
     if(h.key!=Event::K_NoKey)
       padSendKey(h.key,h.id,false); else
       padCommandEnd(h.command);
@@ -284,7 +319,9 @@ void MainWindow::padCommand(Command cmd) {
 
   switch(cmd) {
     case Command::Use:
+    case Command::UseArmed:
     case Command::Cancel:
+    case Command::OpenJournal:
     case Command::OpenMap:
     case Command::OpenMenu:
     case Command::OpenInventory:
@@ -308,6 +345,7 @@ void MainWindow::padCommand(Command cmd) {
     case Command::Quick3:      useQuickItem(int(cmd)-int(Command::Quick0)); break;
 
     case Command::Use:         press(KeyCodec::ActionGeneric); break;
+    case Command::UseArmed:    player.onPadUseArmed();         break;
     case Command::Jump:        press(KeyCodec::Jump);          break;
     case Command::Attack:      player.onPadAttack(Attack::Forward,true); break;
     case Command::AttackLeft:  player.onPadAttack(Attack::Left,   true); break;
@@ -462,7 +500,9 @@ void MainWindow::drawPadHints(Painter& p) {
     std::vector<InventoryMenu::PadChord> chords;
     for(auto b:{PadButton::RightShoulder,PadButton::RightTrigger,PadButton::North,PadButton::West,PadButton::East,PadButton::South,
                 PadButton::Menu,PadButton::View})
-      chords.emplace_back(b,padBindings.action(Context::World,b,PadButton::LeftShoulder,false).command);
+      if(const auto tap = padBindings.action(Context::World,b,PadButton::LeftShoulder,false).command; tap!=Command::None)
+        chords.push_back({b,tap,false}); else
+        chords.push_back({b,padBindings.hold(Context::World,b,PadButton::LeftShoulder,false).command,true});
     inventory.drawPadChords(p,chords);
     }
   else if(padChordTime==0 && Gothic::settingsGetI("GAMEPAD","chordsTip")!=0) {
