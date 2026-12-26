@@ -155,15 +155,16 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
   if(pMain==nullptr && pShadow==nullptr && pHiZ==nullptr)
     return uint16_t(-1);
 
-  for(size_t i=0; i<cmd.size(); ++i) {
+  // bindless commands share one key: they do not depend on a bucket
+  auto& ids = cmdByBucket[bindless ? 0xFFFFFFFF : bucketId];
+  for(auto i:ids) {
     if(cmd[i].pMain!=pMain || cmd[i].pShadow!=pShadow || cmd[i].pHiZ!=pHiZ)
       continue;
-    if(!bindless && cmd[i].bucketId!=bucketId)
-      continue;
-    return uint16_t(i);
+    return i;
     }
 
   auto ret = uint16_t(cmd.size());
+  ids.push_back(ret);
 
   DrawCmd cx;
   cx.pMain       = pMain;

@@ -1,0 +1,65 @@
+diff --git a/Engine/gapi/metal/mtbuffer.cpp b/Engine/gapi/metal/mtbuffer.cpp
+index 2ffe46c..b7a0b4f 100644
+--- a/Engine/gapi/metal/mtbuffer.cpp
++++ b/Engine/gapi/metal/mtbuffer.cpp
+@@ -65,9 +65,7 @@ void MtBuffer::update(const void *data, size_t off, size_t size) {
+   mtAssert(enc);
+   enc->copyFromBuffer(stage.get(),0, impl.get(),off, size);
+   enc->endEncoding();
+-  cmd->commit();
+-  // TODO: implement proper upload engine
+-  MtDevice::waitForCompletion(*cmd);
++  MtDevice::commitUpload(*cmd);
+   }
+ 
+ void MtBuffer::read(void *data, size_t off, size_t size) {
+diff --git a/Engine/gapi/metal/mtdevice.h b/Engine/gapi/metal/mtdevice.h
+index 36168a8..4f75718 100644
+--- a/Engine/gapi/metal/mtdevice.h
++++ b/Engine/gapi/metal/mtdevice.h
+@@ -289,6 +289,7 @@ class MtDevice : public AbstractGraphicsApi::Device {
+ 
+     static void handleError(NS::Error* err);
+     static void waitForCompletion(MTL::CommandBuffer& cmd);
++    static void commitUpload(MTL::CommandBuffer& cmd);
+ 
+     NsPtr<MTL::Device>         impl;
+     NsPtr<MTL::CommandQueue>   queue;
+diff --git a/Engine/gapi/metal/mtdevice.mm b/Engine/gapi/metal/mtdevice.mm
+index f98df0e..ffc7d36 100644
+--- a/Engine/gapi/metal/mtdevice.mm
++++ b/Engine/gapi/metal/mtdevice.mm
+@@ -212,6 +212,18 @@ void MtDevice::waitForCompletion(MTL::CommandBuffer& cmd) {
+   throw DeviceLostException(err->localizedDescription()->utf8String());
+   }
+ 
++void MtDevice::commitUpload(MTL::CommandBuffer& cmd) {
++  // No wait: later command buffers of the same queue see the data, because resources are hazard-tracked,
++  // and the command buffer retains the staging resource until the copy is done.
++  cmd.addCompletedHandler(^(MTL::CommandBuffer* c){
++    if(c->status()==MTL::CommandBufferStatusCompleted)
++      return;
++    auto err = c->error();
++    Log::e("gpu upload failed: ", err!=nullptr ? err->localizedDescription()->utf8String() : "unknown error");
++    });
++  cmd.commit();
++  }
++
+ void MtDevice::deductProps(AbstractGraphicsApi::Props& prop, MTL::Device& dev) {
+   int32_t majorVersion = 0, minorVersion = 0;
+   if([[NSProcessInfo processInfo] respondsToSelector:@selector(operatingSystemVersion)]) {
+diff --git a/Engine/gapi/metal/mttexture.cpp b/Engine/gapi/metal/mttexture.cpp
+index 7a579bf..74f2980 100644
+--- a/Engine/gapi/metal/mttexture.cpp
++++ b/Engine/gapi/metal/mttexture.cpp
+@@ -71,9 +71,7 @@ MtTexture::MtTexture(MtDevice& dev, const Pixmap& pm, uint32_t mipCnt, TextureFo
+       enc->generateMipmaps(impl.get());
+     }
+   enc->endEncoding();
+-  cmd->commit();
+-  // TODO: implement proper upload engine
+-  MtDevice::waitForCompletion(*cmd);
++  MtDevice::commitUpload(*cmd);
+   }
+ 
+ MtTexture::~MtTexture() {

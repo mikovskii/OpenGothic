@@ -2,6 +2,7 @@
 
 #include <Tempest/RenderPipeline>
 #include <Tempest/StorageBuffer>
+#include <unordered_map>
 #include <vector>
 
 #include "sceneglobals.h"
@@ -124,6 +125,7 @@ class DrawCommands {
 
     std::vector<DrawCmd>     cmd;
     std::vector<DrawCmd*>    ord;
+    std::unordered_map<uint32_t,std::vector<uint16_t>> cmdByBucket;
     bool                     cmdDurtyBit = false;
     View                     views[SceneGlobals::V_Count];
 

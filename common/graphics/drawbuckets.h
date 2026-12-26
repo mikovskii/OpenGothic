@@ -2,6 +2,8 @@
 
 #include <Tempest/DescriptorArray>
 #include <Tempest/StorageBuffer>
+#include <unordered_map>
+#include <vector>
 
 #include "material.h"
 
@@ -86,6 +88,7 @@ class DrawBuckets {
       } desc;
 
     std::vector<Bucket>      bucketsCpu;
+    std::unordered_map<const void*,std::vector<uint16_t>> bucketsByMesh;
     Tempest::StorageBuffer   bucketsGpu;
     bool                     bucketsDurtyBit = false;
   };

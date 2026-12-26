@@ -8,6 +8,7 @@
 #include <vector>
 #include <functional>
 
+#include "nearestpoint.h"
 #include "waypath.h"
 #include "waypoint.h"
 
@@ -19,6 +20,7 @@ class WayMatrix final {
     WayMatrix(World& owner, const zenkit::WayNet& dat);
 
     const WayPoint* findWayPoint (const Tempest::Vec3& at, const std::function<bool(const WayPoint&)>& filter) const;
+    const WayPoint* findWayPoint (const Tempest::Vec3& at, std::string_view name) const; // nearest unlocked one with this name
     const WayPoint* findFreePoint(const Tempest::Vec3& at, std::string_view name, const std::function<bool(const WayPoint&)>& filter) const;
     const WayPoint* findNextPoint(const Tempest::Vec3& at) const;
 
@@ -59,6 +61,7 @@ class WayMatrix final {
     std::vector<WayEdge>   edges;
 
     std::vector<WayPoint>  wayPoints;
+    NearestPoint           nearest;
     std::vector<WayPoint>  freePoints, startPoints;
     std::vector<WayPoint*> indexPoints;
 

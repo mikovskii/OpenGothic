@@ -16,7 +16,9 @@ WayMatrix::WayMatrix(World &world, const zenkit::WayNet& dat)
   wayPoints.resize(dat.points.size());
   for(size_t i=0; i<wayPoints.size(); ++i){
     wayPoints[i] = WayPoint(*dat.points[i]);
+    nearest.add(wayPoints[i].pos);
     }
+  nearest.build();
 
   edges.resize(dat.edges.size());
   for(size_t i=0; i<edges.size(); ++i){
@@ -60,17 +62,27 @@ void WayMatrix::buildIndex() {
   }
 
 const WayPoint *WayMatrix::findWayPoint(const Vec3& at, const std::function<bool(const WayPoint&)>& filter) const {
-  const WayPoint* ret =nullptr;
-  float           dist=std::numeric_limits<float>::max();
-  for(auto& w:wayPoints) {
-    const float l = (w.pos - at).quadLength();
-    if(l>=dist)
-      continue;
-    if(!filter(w))
-      continue;
+  const size_t id = nearest.find(at,[&](size_t i) { return filter(wayPoints[i]); });
+  return id==NearestPoint::npos ? nullptr : &wayPoints[id];
+  }
 
-    ret  = &w;
-    dist = l;
+const WayPoint *WayMatrix::findWayPoint(const Vec3& at, std::string_view name) const {
+  if(name.empty())
+    return nullptr;
+  const WayPoint* ret  = nullptr;
+  float           dist = std::numeric_limits<float>::max();
+  auto it = std::lower_bound(indexPoints.begin(),indexPoints.end(),name,[](const WayPoint* a, std::string_view b){
+    return a->name<b;
+    });
+  for(; it!=indexPoints.end() && (*it)->name==name; ++it) {
+    auto* w = *it;
+    if(w<wayPoints.data() || w>=wayPoints.data()+wayPoints.size() || w->isLocked())
+      continue;
+    const float l = w->qDistTo(at);
+    if(l<dist || (l==dist && w<ret)) {
+      ret  = w;
+      dist = l;
+      }
     }
   return ret;
   }
