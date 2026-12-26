@@ -817,8 +817,22 @@ Rect GameMenu::itemRect(const Item& it) const {
   const auto& item = it.handle;
   const int dimx = item->dim_x!=-1 ? item->dim_x : 8192;
   const int dimy = item->dim_y!=-1 ? item->dim_y : 750;
-  return Rect(int(float(w()*item->pos_x)/scriptDiv),int(float(h()*item->pos_y)/scriptDiv),
-              int(float(w()*dimx)/scriptDiv),int(float(h()*dimy)/scriptDiv));
+  Rect rect(int(float(w()*item->pos_x)/scriptDiv),int(float(h()*item->pos_y)/scriptDiv),
+            int(float(w()*dimx)/scriptDiv),int(float(h()*dimy)/scriptDiv));
+
+  // zCMenuItem::GetDimX, GetDimY: -1 is the size of the text with a frame; of all options at once for a choice box
+  const bool isText = item->type==zenkit::MenuItemType::TEXT || item->type==zenkit::MenuItemType::CHOICEBOX;
+  const bool sized  = (item->flags & zenkit::MenuItemFlag::CENTERED) || (it.img!=nullptr && !it.img->isEmpty());
+  if(isText && sized && !(item->flags & zenkit::MenuItemFlag::MULTILINE) && !item->text[0].empty() &&
+     (item->dim_x==-1 || item->dim_y==-1)) {
+    const auto& fnt  = Resources::font(item->fontname, Resources::FontType::Normal, Gothic::interfaceScale(this));
+    const auto  size = fnt.textSize(item->text[0]);
+    if(item->dim_x==-1)
+      rect.w = size.w + int(float(w()*item->frame_sizex)/scriptDiv);
+    if(item->dim_y==-1)
+      rect.h = fnt.pixelSize() + int(float(h()*item->frame_sizey)/scriptDiv);
+    }
+  return rect;
   }
 
 GameMenu::Item* GameMenu::touchHitTest(Item& p, Point pos) {
