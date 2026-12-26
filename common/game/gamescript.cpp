@@ -887,7 +887,7 @@ void GameScript::fixNpcPosition(Npc& npc, float angle0, float distBias) {
 
 void GameScript::eventPlayAni(Npc& npc, std::string_view ani) {
   if(dma!=nullptr)
-    dma->eventPlayAni(ani);
+    dma->eventPlayAni(npc,ani);
   }
 
 const World &GameScript::world() const {

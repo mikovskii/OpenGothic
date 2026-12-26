@@ -1506,7 +1506,7 @@ void DirectMemory::updateMusic() {
   GameMusic::inst().setMusic(theme);
   }
 
-void DirectMemory::eventPlayAni(std::string_view ani) {
+void DirectMemory::eventPlayAni(Npc& npc, std::string_view ani) {
   // oCNPC__EV_PlayAni -> _AI_FUNCTION_EVENT
   //TODO: propper hook-engine
   if(ani.find("CALL ")!=0)
@@ -1579,10 +1579,22 @@ void DirectMemory::eventPlayAni(std::string_view ani) {
     }
   if(tok=="SI" && !args[2].empty()) {
     auto* sym = vm.find_symbol_by_index(uint32_t(toInt(args[2])));
-    if(sym && sym->name()=="PRINTS_EXT_QUEST") {
+    if(sym && (sym->name()=="PRINTS_EXT_QUEST" || sym->name()=="PRINTS_EXT")) {
       // Use the same native notification path as PrintS_Ext. The second
       // argument controls LeGo text color, which the native HUD does not use.
       Gothic::inst().onPrint(Archolos::decodeAiText(args[0]));
+      return;
+      }
+    }
+  if(tok=="IS" && !args[2].empty()) {
+    auto* sym = vm.find_symbol_by_index(uint32_t(toInt(args[2])));
+    if(sym && sym->name()=="_AI_TELEPORTALWAYS") {
+      // Follows AI_Teleport in the queue of the same npc and writes the position once more.
+      // The first argument is a pointer to that npc: take the owner of the queue instead.
+      const auto wpName = Archolos::decodeAiText(args[1]);
+      if(auto* wp = gameScript.world().findPoint(wpName))
+        dialogBody(npc).setPosition(wp->position()); else
+        Log::e("AI_TeleportAlways: invalid waypoint: ",wpName);
       return;
       }
     }

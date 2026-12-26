@@ -45,7 +45,7 @@ class DirectMemory {
     // Items added by LeGo's Render_AddItem, placed by the last drawUi.
     auto        renderedItems() const -> const std::vector<ScriptItem>& { return scriptItems; }
     int         focusBarY(int height);
-    void        eventPlayAni(std::string_view ani);
+    void        eventPlayAni(Npc& npc, std::string_view ani);
     Npc&        dialogSpeaker(Npc& npc);
     Npc&        dialogBody(Npc& npc);
     void        resetDialogSpeaker();
