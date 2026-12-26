@@ -39,7 +39,7 @@ class DirectMemory {
     // hooks
     void        tick(uint64_t dt);
     void        setUiSize(int w, int h);
-    void        drawUi(Tempest::Painter& p, int width, int height, float barScale);
+    void        drawUi(Tempest::Painter& p, int width, int height, float barScale, float fontScale);
     bool        isSpriteMapOpen();
     bool        closeSpriteMap();
     void        drawSpriteMap(Tempest::Painter& p);
@@ -350,6 +350,7 @@ class DirectMemory {
     int         uiWidth = 800;
     int         uiHeight = 600;
     float       uiBarScale = 1;
+    float       uiFontScale = 1;
     //
     void        setupNpcFunctions();
     //

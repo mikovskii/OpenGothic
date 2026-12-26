@@ -93,7 +93,7 @@ class GameScript final {
     uint64_t     tickCount() const;
     void         tick(uint64_t dt);
     void         setUiSize(int w, int h);
-    void         drawUi(Tempest::Painter& p, int width, int height, float barScale);
+    void         drawUi(Tempest::Painter& p, int width, int height, float barScale, float fontScale);
     bool         isSpriteMapOpen();
     bool         closeSpriteMap();
     void         drawSpriteMap(Tempest::Painter& p);

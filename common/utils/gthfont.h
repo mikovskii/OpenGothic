@@ -3,6 +3,8 @@
 #include <zenkit/Font.hh>
 
 #include <Tempest/Painter>
+#include <memory>
+#include <string>
 
 class GthFont final {
   public:
@@ -30,6 +32,7 @@ class GthFont final {
 
   private:
     std::shared_ptr<zenkit::Font>  pfnt;
+    std::shared_ptr<std::string>   texName;
     const Tempest::Texture2d*      tex       = nullptr;
     uint32_t                       fntHeight = 0;
     float                          scale     = 0;

@@ -97,6 +97,7 @@ class GameMenu : public Tempest::Widget {
 
     KeyCodec::Action                      kClose = KeyCodec::Escape;
 
+    void                                  drawArrow(Tempest::Painter& p, const Tempest::Texture2d& img, int x, int y);
     void                                  drawItem(Tempest::Painter& p, Item& it);
     void                                  drawSlider(Tempest::Painter& p, Item& it, int x, int y, int w, int h);
     void                                  drawQuestList(Tempest::Painter& p, Item& it, int x, int y, int w, int h,

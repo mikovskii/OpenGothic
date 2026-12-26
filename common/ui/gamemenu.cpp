@@ -496,6 +496,12 @@ void GameMenu::paintEvent(PaintEvent &e) {
     }
   }
 
+void GameMenu::drawArrow(Painter& p, const Texture2d& img, int x, int y) {
+  const float scale = Gothic::interfaceScale(this);
+  p.setBrush(img);
+  p.drawRect(x,y,int(float(img.w())*scale),int(float(img.h())*scale),0,0,img.w(),img.h());
+  }
+
 void GameMenu::drawItem(Painter& p, Item& hItem) {
   if(!hItem.visible || hItem.name.empty())
     return;
@@ -511,6 +517,7 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
 
   const auto rect = itemRect(hItem);
   const int x = rect.x, y = rect.y, szX = rect.w, szY = rect.h;
+  const float scale = Gothic::interfaceScale(this);
 
   if(hItem.img && !hItem.img->isEmpty()) {
     p.setBrush(*hItem.img);
@@ -557,14 +564,12 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
       Log::i("[MODAL_PROBE] draw scroll=",hItem.scroll," lines=",lineCnt," visible=",linesInView);
 
     if(lineCnt>linesInView+hItem.scroll) {
-      p.setBrush(*down);
-      p.drawRect(x+(tw-down->w())/2, y+th-paddY-(hItem.onTop ? down->h() : 0),
-                 down->w(), down->h());
+      const int aw = int(float(down->w())*scale), ah = int(float(down->h())*scale);
+      drawArrow(p,*down,x+(tw-aw)/2,y+th-paddY-(hItem.onTop ? ah : 0));
       }
     if(hItem.scroll>0) {
-      p.setBrush(*up);
-      p.drawRect(x+(tw-up->w())/2, y+paddY-up->h(),
-                 up->w(), up->h());
+      const int aw = int(float(up->w())*scale), ah = int(float(up->h())*scale);
+      drawArrow(p,*up,x+(tw-aw)/2,y+paddY-ah);
       }
     } else {
     tRect.h = std::max(tRect.h, fnt.pixelSize());
@@ -678,14 +683,10 @@ void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
     }
 
   if(listEnd<listLen && down!=nullptr) {
-    p.setBrush(*down);
-    p.drawRect(x+w-down->w(),y+h-down->h(),
-               down->w(),down->h());
+    drawArrow(p,*down,x+w-int(float(down->w())*scale),y+h-int(float(down->h())*scale));
     }
   if(listBegin>0 && up!=nullptr) {
-    p.setBrush(*up);
-    p.drawRect(x+w-up->w(),y,
-               up->w(),up->h());
+    drawArrow(p,*up,x+w-int(float(up->w())*scale),y);
     }
   }
 
@@ -720,12 +721,10 @@ void GameMenu::drawTopics(Painter& p, Item& it, int x, int y, int w, int h) {
     }
 
   if(id<count && down!=nullptr) {
-    p.setBrush(*down);
-    p.drawRect(x+w-down->w(),y+h-down->h(),down->w(),down->h());
+    drawArrow(p,*down,x+w-int(float(down->w())*scale),y+h-int(float(down->h())*scale));
     }
   if(it.scroll>0 && up!=nullptr) {
-    p.setBrush(*up);
-    p.drawRect(x+w-up->w(),y,up->w(),up->h());
+    drawArrow(p,*up,x+w-int(float(up->w())*scale),y);
     }
   }
 

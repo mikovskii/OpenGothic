@@ -117,7 +117,9 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
       p.pushState();
       p.translate(cx,cy);
       p.rotate(-pl->rotation()-90);
-      p.drawRect(-cursor->w()/2,-cursor->h()/2, cursor->w(),cursor->h());
+      const int cw = int(float(cursor->w())*scale);
+      const int ch = int(float(cursor->h())*scale);
+      p.drawRect(-cw/2,-ch/2,cw,ch,0,0,cursor->w(),cursor->h());
       p.popState();
       }
     x+=w;

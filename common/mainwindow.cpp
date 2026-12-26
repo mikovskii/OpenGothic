@@ -286,7 +286,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
             }
           }
         }
-      world->script().drawUi(p,w(),h(),statusBarScale());
+      world->script().drawUi(p,w(),h(),statusBarScale(),Gothic::interfaceScale(this));
       drawQuickPanel(p);
       inventory.setScriptItems(world->script().renderedItems());
       }

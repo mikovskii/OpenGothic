@@ -1874,9 +1874,9 @@ const std::vector<ScriptItem>& GameScript::renderedItems() const {
   return dma!=nullptr ? dma->renderedItems() : empty;
   }
 
-void GameScript::drawUi(Tempest::Painter& p, int width, int height, float barScale) {
+void GameScript::drawUi(Tempest::Painter& p, int width, int height, float barScale, float fontScale) {
   if(dma!=nullptr)
-    dma->drawUi(p,width,height,barScale);
+    dma->drawUi(p,width,height,barScale,fontScale);
   }
 
 bool GameScript::isSpriteMapOpen() {

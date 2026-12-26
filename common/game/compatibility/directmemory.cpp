@@ -4245,13 +4245,13 @@ void DirectMemory::setupFontFunctions() {
     });
   cpu.register_thiscall(ZCFONT__GETFONTY, [this](ptr32_t handle) {
     auto font = fontNames.find(handle);
-    return font==fontNames.end() ? 0 : Resources::font(font->second,Resources::FontType::Normal,1).pixelSize();
+    return font==fontNames.end() ? 0 : Resources::font(font->second,Resources::FontType::Normal,uiFontScale).pixelSize();
     });
   cpu.register_thiscall(ZCFONT__GETFONTX, [this](ptr32_t handle, std::string text) {
     auto font = fontNames.find(handle);
     if(font==fontNames.end())
       return 0;
-    return Resources::font(font->second,Resources::FontType::Normal,1).textSize(text).w;
+    return Resources::font(font->second,Resources::FontType::Normal,uiFontScale).textSize(text).w;
     });
   }
 
@@ -4400,9 +4400,13 @@ void DirectMemory::drawUiView(Tempest::Painter& p, ptr32_t ptr, Tempest::Point o
     }
   }
 
-void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barScale) {
-  const bool resized = uiWidth!=std::max(width,1) || uiHeight!=std::max(height,1) || uiBarScale!=barScale;
-  uiBarScale = barScale;
+void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barScale, float fontScale) {
+  // Windows of the mod grow with the bars, so their text must not outgrow them on a small screen.
+  fontScale = std::max(std::min(fontScale,barScale),1.f);
+  const bool resized = uiWidth!=std::max(width,1) || uiHeight!=std::max(height,1) ||
+                       uiBarScale!=barScale || uiFontScale!=fontScale;
+  uiBarScale  = barScale;
+  uiFontScale = fontScale;
   setUiSize(width,height);
   if(resized) {
     // Native replacement for the installed screen-resolution callbacks. Refresh
@@ -4468,7 +4472,7 @@ void DirectMemory::drawUi(Tempest::Painter& p, int width, int height, float barS
       auto font = text->font>0 ? fontNames.find(uint32_t(text->font)) : fontNames.end();
       if(!value.empty() && font!=fontNames.end()) {
         const auto color = uint32_t(text->colored!=0 ? text->color : -1);
-        auto& gfont = Resources::font(font->second,Resources::FontType::Normal,1);
+        auto& gfont = Resources::font(font->second,Resources::FontType::Normal,uiFontScale);
         if(std::getenv("OPENGOTHIC_BOSS_UI_PROBE")!=nullptr)
           Log::i("[BOSS_UI] text=",value," rect=",toPixel(text->posx,uiWidth),",",toPixel(text->posy,uiHeight),",",gfont.textSize(value).w,",",gfont.pixelSize());
         gfont.drawText(p,toPixel(text->posx,uiWidth),toPixel(text->posy,uiHeight)+gfont.pixelSize(),value,

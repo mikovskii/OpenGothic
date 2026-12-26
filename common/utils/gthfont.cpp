@@ -9,9 +9,8 @@ GthFont::GthFont():pfnt(new zenkit::Font("", 16, {})) {
   }
 
 GthFont::GthFont(zenkit::Read& data, std::string_view ftex, const Color &cl)
-  :pfnt(std::make_shared<zenkit::Font>()), color(cl) {
+  :pfnt(std::make_shared<zenkit::Font>()), texName(std::make_shared<std::string>(ftex)), color(cl) {
   pfnt->load(&data);
-  tex = Resources::loadTexture(ftex);
   setScale(1);
   }
 
@@ -22,6 +21,8 @@ int GthFont::pixelSize() const {
 void GthFont::setScale(float s) {
   scale     = s;
   fntHeight = uint32_t(std::max(float(pfnt->height)*scale, 1.f)); // avoid division by zero
+  if(texName!=nullptr)
+    tex = Resources::fontTexture(*texName,pfnt->height,scale);
   }
 
 void GthFont::drawText(Painter &p, int bx, int by, int bw, int bh,

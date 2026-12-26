@@ -97,6 +97,7 @@ class Resources final {
     static Tempest::Texture2d        loadTextureUncached(std::string_view name, bool forceMips = false);
     static const Tempest::Texture2d* loadTexture(std::string_view name, bool forceMips = false);
     static const Tempest::Texture2d* loadTexture(Tempest::Color color);
+    static const Tempest::Texture2d* fontTexture(std::string_view name, uint32_t height, float scale);
     static const Tempest::Texture2d* loadTexture(std::string_view name, int32_t v, int32_t c);
     static       Tempest::Texture2d  loadTexturePm(const Tempest::Pixmap& pm);
     static auto                      loadTextureAnim(std::string_view name) -> std::vector<const Tempest::Texture2d*>;
@@ -189,6 +190,7 @@ class Resources final {
     ProtoMesh*            implDecalMesh(const zenkit::VisualDecal& decal);
     Dx8::PatternList      implLoadDxMusic(std::string_view name);
     DmSegment*            implLoadMusicSegment(char const* name);
+    const Tempest::Texture2d* implFontTexture(std::string_view name, uint32_t height, uint32_t zoom);
     GthFont&              implLoadFont(std::string_view fname, FontType type, const float scale);
     PfxEmitterMesh*       implLoadEmiterMesh(std::string_view name);
     const VobTree*        implLoadVobBundle(std::string_view name);
@@ -258,4 +260,5 @@ class Resources final {
 
     std::recursive_mutex                                              syncFont;
     std::unordered_map<FontK,std::unique_ptr<GthFont>,Hash>           gothicFnt;
+    std::unordered_map<std::string,std::unique_ptr<Tempest::Texture2d>> fontTex;
   };

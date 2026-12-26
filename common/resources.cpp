@@ -28,6 +28,7 @@
 #include "graphics/material.h"
 #include "dmusic/directmusic.h"
 #include "utils/fileext.h"
+#include "utils/fontupscale.h"
 #include "utils/gthfont.h"
 
 #include "gothic.h"
@@ -700,6 +701,46 @@ DmSegment* Resources::implLoadMusicSegment(char const* name) {
     return nullptr;
     }
   return sgt;
+  }
+
+const Texture2d* Resources::fontTexture(std::string_view name, uint32_t height, const float scale) {
+  // One texel per screen pixel for whole scales, slightly more for the others
+  const auto zoom = uint32_t(std::clamp(std::ceil(scale-0.01f),1.f,4.f));
+  if(zoom>1)
+    if(auto* tex = inst->implFontTexture(name,height,zoom))
+      return tex;
+  return loadTexture(name);
+  }
+
+const Texture2d* Resources::implFontTexture(std::string_view name, uint32_t height, uint32_t zoom) {
+  std::lock_guard<std::recursive_mutex> g(syncFont);
+
+  auto key = std::string(name)+":"+std::to_string(zoom);
+  auto it  = fontTex.find(key);
+  if(it!=fontTex.end())
+    return it->second.get();
+  auto& ret = fontTex[std::move(key)];
+
+  auto file = std::string(name);
+  if(!FileExt::hasExt(file,"TGA"))
+    return nullptr;
+  file.replace(file.size()-4,4,"-C.TEX");
+  const auto* entry = Resources::vdfsIndex().find(file);
+  if(entry==nullptr)
+    return nullptr;
+  try {
+    zenkit::Texture src;
+    src.load(entry->open_read().get());
+    const auto rgba = src.as_rgba8(0);
+    const auto data = upscaleFontAtlas(rgba.data(),src.width(),src.height(),zoom,height<30 ? 0.35f : 0.65f);
+    Tempest::Pixmap pm(src.width()*zoom,src.height()*zoom,TextureFormat::RGBA8);
+    std::memcpy(pm.data(),data.data(),data.size());
+    ret = std::make_unique<Texture2d>(dev.texture(pm,false));
+    }
+  catch(const std::exception& e) {
+    Log::e("unable to enlarge font \"",name,"\": ",e.what());
+    }
+  return ret.get();
   }
 
 GthFont &Resources::implLoadFont(std::string_view name, FontType type, const float scale) {
