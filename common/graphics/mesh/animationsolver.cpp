@@ -112,6 +112,13 @@ const Animation::Sequence* AnimationSolver::solveAnim(AnimationSolver::Anim a, W
 const Animation::Sequence* AnimationSolver::implSolveAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlkMode, const Pose& pose) const {
   // Attack
   if(st==WeaponState::Fist) {
+    if(a==Anim::AttackL || a==Anim::AttackR) {
+      // side strikes of monsters; empty for humans and absent in some models
+      auto sq = solveFrm(a==Anim::AttackL ? "T_FISTATTACKL" : "T_FISTATTACKR");
+      if(sq!=nullptr && sq->isAttackAnim())
+        return sq;
+      return solveFrm("S_FISTATTACK");
+      }
     if(a==Anim::Attack) {
       if(pose.isInAnim("S_FISTRUNL"))
         return solveFrm("T_FISTATTACKMOVE");

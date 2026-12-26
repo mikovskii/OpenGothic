@@ -38,6 +38,8 @@ archolos_test(world_load archolos_shared "${data}/KM_Worlds.mod" "${scripts}" "$
 target_link_libraries(archolos_media PRIVATE Tempest)
 archolos_test(adapter archolos_shared)
 archolos_test(rain Tempest)
+archolos_test(fight_series Tempest)
+archolos_test(hit_reaction Tempest)
 archolos_test(upload Tempest)
 archolos_test(nearest_point Tempest)
 archolos_test(font_upscale OpenGothic)

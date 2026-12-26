@@ -1,4 +1,7 @@
 #include "fightalgo.h"
+#include "fightseries.h"
+
+#include <algorithm>
 
 #include <Tempest/Log>
 
@@ -127,46 +130,17 @@ FightAlgo::Action FightAlgo::nextFromQueue(Npc& npc, Npc& tg, GameScript& owner)
         tr[1] = FightAlgo::MV_STRAFE_E;
         break;
         }
-      case FightAiMove::ATTACK:{
-        tr[0] = MV_ATTACK;
-        break;
-        }
-      case FightAiMove::ATTACK_SIDE:{
-        tr[0] = MV_ATTACKL;
-        tr[1] = MV_ATTACKR;
-        break;
-        }
-      case FightAiMove::ATTACK_FRONT:{
-        tr[0] = owner.rand(2) ? MV_ATTACKL : MV_ATTACKR;
-        tr[1] = MV_ATTACK;
-        break;
-        }
-      case FightAiMove::ATTACK_TRIPLE:{
-        if(owner.rand(2)){
-          tr[0] = MV_ATTACK;
-          tr[1] = MV_ATTACKR;
-          tr[2] = MV_ATTACKL;
-          } else {
-          tr[0] = MV_ATTACKL;
-          tr[1] = MV_ATTACKR;
-          tr[2] = MV_ATTACK;
-          }
-        break;
-        }
-      case FightAiMove::ATTACK_WHIRL:{
-        tr[0] = MV_ATTACKL;
-        tr[1] = MV_ATTACKR;
-        tr[2] = MV_ATTACKL;
-        tr[3] = MV_ATTACKR;
-        break;
-        }
+      case FightAiMove::ATTACK:
+      case FightAiMove::ATTACK_SIDE:
+      case FightAiMove::ATTACK_FRONT:
+      case FightAiMove::ATTACK_TRIPLE:
+      case FightAiMove::ATTACK_WHIRL:
       case FightAiMove::ATTACK_MASTER:{
-        tr[0] = MV_ATTACKL;
-        tr[1] = MV_ATTACKR;
-        tr[2] = MV_ATTACK;
-        tr[3] = MV_ATTACK;
-        tr[4] = MV_ATTACK;
-        tr[5] = MV_ATTACK;
+        const auto ws   = npc.weaponState();
+        const bool side = (ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H) &&
+                          npc.bodyStateMasked()!=BS_RUN;
+        if(auto s = FightSeries::of(queueId,side,[&owner](uint32_t max){ return owner.rand(max); }))
+          std::copy(s->begin(),s->end(),tr);
         break;
         }
       case FightAiMove::TURN_TO_HIT:{

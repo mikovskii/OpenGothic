@@ -5,6 +5,7 @@
 
 #include "graphics/mesh/skeleton.h"
 #include "graphics/visualfx.h"
+#include "game/hitreaction.h"
 #include "game/damagecalculator.h"
 #include "game/serialize.h"
 #include "game/gamescript.h"
@@ -1812,8 +1813,7 @@ bool Npc::implAttack(uint64_t dt) {
         fghAlgo.consumeAction();
         return true;
         }
-      const auto atkType = (ws==WeaponState::Fist) ? Anim::Attack : ani[act-FightAlgo::MV_ATTACK];
-      const bool atk     = doAttack(atkType, BS_HIT);
+      const bool atk = doAttack(ani[act-FightAlgo::MV_ATTACK], BS_HIT);
 
       if(atk || mvAlgo.isSwim() || mvAlgo.isDive()) {
         uint64_t aniTime = scaledAniTime(float(visual.pose().atkTotalTime()))+1;
@@ -2251,18 +2251,20 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const Col
     Gothic::inst().onFightFeedback(false);
 
   if(hitResult.hasHit) {
-    auto state = bodyStateMasked();
-    if(interactive()==nullptr && ((state&BS_FLAG_INTERRUPTABLE)!=BS_NONE || state==BS_RUN || state==BS_NONE)) {
-      //NONE/RUN requires for monsters like waran
-      const bool noInter = (hnpc->bodystate_interruptable_override!=0);
-      if(!noInter) {
+    const bool fly = (damageType & (1<<zenkit::DamageType::FLY))!=0;
+    if(interactive()==nullptr) {
+      const auto react = hitReaction(bodyStateMasked(),isPlayer(),weaponState(),hnpc->bodystate_interruptable_override!=0);
+      if(react==HitReaction::Stumble) {
         //NOTE: kepp rotation animation: this results in more accurate fight with trolls
         // visual.setAnimRotate(*this,0);
         visual.interrupt(); // TODO: put down in pipeline, at Pose and merge with setAnimAngGet
+        if(!fly)
+          setAnimAngGet(lastHitType=='A' ? Anim::StumbleA  : Anim::StumbleB);
         }
-
-      if((damageType & (1<<zenkit::DamageType::FLY))==0)
-        setAnimAngGet(lastHitType=='A' ? Anim::StumbleA  : Anim::StumbleB);
+      else if(!fly && !isDown() && !isSwim() && !isDive()) {
+        // Only people and stone guardians have it.
+        visual.startAnimAndGet(*this,"T_GOTHIT",0,BS_NONE);
+        }
       }
     }
 
