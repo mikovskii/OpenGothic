@@ -106,6 +106,9 @@ class MdlVisual final {
     void                           addRandomAnim    (std::string_view base, std::string_view anim);
     void                           setRandomAnimFreq(std::string_view base, float seconds);
     void                           processRandomAnim(Npc& npc);
+    void                           processSitAnim(Npc& npc);
+    /// The script moves the npc on its own.
+    void                           delaySitAnim(uint64_t now) { nextSit = now+60000; }
     void                           processBlink(Npc& npc);
     void                           stopAnim       (Npc& npc, std::string_view anim);
     bool                           stopItemStateAnim(Npc &npc);
@@ -156,6 +159,7 @@ class MdlVisual final {
       };
 
     std::vector<RandomAnim>        randAnim;
+    uint64_t                       nextSit    = 0; // 0 while the npc does not sit
     uint64_t                       nextBlink  = 0; // 0 while the npc does not blink
     bool                           quickSteps = false;
 

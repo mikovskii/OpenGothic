@@ -561,6 +561,8 @@ void MdlVisual::shiftTime(int64_t dt, uint64_t now) {
   for(auto& i:randAnim)
     if(i.next!=0)
       i.next = uint64_t(std::max<int64_t>(int64_t(i.next)+dt,1));
+  if(nextSit!=0)
+    nextSit = uint64_t(std::max<int64_t>(int64_t(nextSit)+dt,1));
   if(nextBlink!=0)
     nextBlink = uint64_t(std::max<int64_t>(int64_t(nextBlink)+dt,1));
   }
@@ -614,6 +616,36 @@ void MdlVisual::processRandomAnim(Npc& npc) {
     skInst->startRandomAnim(solver,solver.solveFrm(name),i.base,now);
     i.next = now + uint64_t(i.freq*(500.f + float(script.rand(1001))));
     }
+  }
+
+void MdlVisual::processSitAnim(Npc& npc) {
+  // Not in the original: ZS_SIT_BENCH, ZS_SIT_CHAIR and alike never play these animations of the mod,
+  // so npcs sit still for hours. Scripts, that do play them, are left alone, see delaySitAnim.
+  static constexpr std::pair<std::string_view,std::string_view> seats[] = {
+    {"S_BENCH_S1","R_BENCH_RANDOM_"},
+    {"S_CHAIR_S1","R_CHAIR_RANDOM_"},
+    {"S_SOFA_S1", "R_SOFA_RANDOM_"},
+    };
+
+  if(npc.isPlayer() || npc.interactive()==nullptr || npc.isTalk() || npc.processPolicy()>NpcProcessPolicy::AiNormal) {
+    nextSit = 0;
+    return;
+    }
+  auto seat = std::find_if(std::begin(seats),std::end(seats),[this](auto& s) { return skInst->isInAnim(s.first); });
+  if(seat==std::end(seats))
+    return;
+
+  const uint64_t now    = npc.world().tickCount();
+  auto&          script = npc.world().script();
+  if(nextSit==0) {
+    nextSit = now + 3000 + script.rand(15000);
+    return;
+    }
+  if(now<nextSit)
+    return;
+  nextSit = now + 10000 + script.rand(15000);
+  const auto name = std::string(seat->second)+char('1'+script.rand(4));
+  skInst->startRandomAnim(solver,solver.solveFrm(name),seat->first,now);
   }
 
 void MdlVisual::processBlink(Npc& npc) {

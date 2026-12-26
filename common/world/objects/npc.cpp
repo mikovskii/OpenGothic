@@ -1071,6 +1071,8 @@ void Npc::setScale(float x, float y, float z) {
   }
 
 const Animation::Sequence* Npc::playAnimByName(std::string_view name, BodyState bs) {
+  if(name.starts_with("R_"))
+    visual.delaySitAnim(owner.tickCount());
   return visual.startAnimAndGet(*this,name,calcAniComb(),bs);
   }
 
@@ -2517,6 +2519,7 @@ void Npc::tickAnimationTags() {
   const bool hasEvents = visual.processEvents(owner,lastEventTime,ev);
   visual.processLayers(owner);
   visual.processRandomAnim(*this);
+  visual.processSitAnim(*this);
   visual.processBlink(*this);
   visual.setNpcEffect(owner,*this,hnpc->effect,hnpc->flags);
   if(!hasEvents)

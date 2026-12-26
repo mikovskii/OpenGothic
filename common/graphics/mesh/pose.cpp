@@ -320,8 +320,17 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
   bool   doSort = false;
   for(size_t i=0; i<lay.size(); ++i) {
     auto& l = lay[i];
+    if(l.base!=nullptr && l.base->layer!=l.seq->layer &&
+       std::none_of(lay.begin(),lay.end(),[&l](const Layer& b){ return b.seq==l.base; })) {
+      needToUpdate = true;
+      onRemoveLayer(l);
+      continue;
+      }
     if(l.seq->animCls==Animation::Transition && l.seq->isFinished(tickCount,l.sAnim,combo.len())) {
       auto next = solveNext(solver,l);
+      // a gesture above of its base: the base is either still there or replaced by another animation
+      if(l.base!=nullptr && l.base->layer!=l.seq->layer)
+        next = nullptr;
       if(next!=l.seq) {
         needToUpdate = true;
         onRemoveLayer(l);
@@ -340,6 +349,8 @@ void Pose::processLayers(AnimationSolver& solver, uint64_t tickCount) {
           l.sAnim = tickCount;
           l.base  = nullptr;
           onAddLayer(l);
+          if(ret!=i)
+            lay[ret] = l;
           ret++;
           }
         continue;
