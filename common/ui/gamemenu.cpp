@@ -1608,11 +1608,12 @@ void GameMenu::setPlayer(const Npc &pl) {
   const bool g2        = Gothic::inst().version().game==2;
   const int  talentMax = g2 ? TALENT_MAX_G2 : TALENT_MAX_G1;
   for(uint16_t i=0; i<talentMax; ++i) {
-    auto& str = tal->get_string(i);
-    if(str.empty())
+    auto&     str = tal->get_string(i);
+    const int sk  = pl.talentSkill(Talent(i));
+    // The status screen of G2 (0x47e663) leaves out a talent by its levels, the magic circle of Archolos has no title.
+    if(g2 ? (sk<=0 && talV->get_string(i)=="|") : str.empty())
       continue;
 
-    const int sk  = pl.talentSkill(Talent(i));
     const int val = g2 ? pl.hitChance(Talent(i)) : pl.talentValue(Talent(i));
 
     set(string_frm("MENU_ITEM_TALENT_",i,"_TITLE"), str);
