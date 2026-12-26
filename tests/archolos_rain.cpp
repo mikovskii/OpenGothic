@@ -54,6 +54,21 @@ int main() {
   assert(near(r.weight(0.4f),1.f) && near(r.weight(0.35f),0.f));
   r.start(0.4f,0.f,0.f);
   assert(!r.isRaining(0.4f) && !r.isRaining(0.41f));
+
+  // SetRainLightning works till the next StartRainNow, bolts need a half of the full rain
+  r.start(0.4f,0.f,0.5f);
+  r.setLightning(true);
+  assert(!r.isLightning(0.41f) && r.isRaining(0.44f) && !r.isLightning(0.44f) && r.isLightning(0.6f));
+  r.start(0.4f,0.f,0.5f);
+  assert(!r.isLightning(0.6f));
+
+  // planned rains have lightning since the fourth one
+  Rain p;
+  for(int day=0; day<5; ++day) {
+    p.tick(0.999f,[](){ return 0.7f; });
+    p.tick(0.f,   [](){ return 0.7f; });
+    assert(p.isLightning(0.74f)==(day>=3));
+    }
   std::puts("rain ok");
   return 0;
   }

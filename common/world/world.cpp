@@ -264,6 +264,8 @@ void World::load(Serialize &fin) {
     }
   if(fin.setEntry("worlds/",wname,"/rain"))
     rain.load(fin);
+  if(fin.setEntry("worlds/",wname,"/rain-lightning"))
+    rain.loadLightning(fin);
   wobj.load(fin);
   npcPlayer = wobj.findHero();
   }
@@ -295,6 +297,8 @@ void World::save(Serialize &fout) {
     }
   fout.setEntry("worlds/",wname,"/rain");
   rain.save(fout);
+  fout.setEntry("worlds/",wname,"/rain-lightning");
+  rain.saveLightning(fout);
   wobj.save(fout);
   }
 
@@ -416,7 +420,11 @@ void World::updateAnimation(uint64_t dt) {
   const float step   = float(dt)*0.0005f;
   rainView += std::clamp(target-rainView,-step,step);
   const bool covered = wview->tickRain(dt,game.camera().originLwc(),rainView,*wdynamic);
-  wsound.tickRain(dt,rainView*(covered || game.camera().isInWater() ? 0.25f : 1.f));
+  const float volume  = rainView*(covered || game.camera().isInWater() ? 0.25f : 1.f);
+  wsound.tickRain(dt,volume);
+  const float thunder = wview->tickLightning(dt,game.camera().originLwc(),rain.isLightning(Rain::skyTime(game.time())));
+  if(thunder>0)
+    wsound.addThunder(thunder*volume);
   }
 
 void World::resetPositionToTA() {

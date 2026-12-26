@@ -6,7 +6,6 @@
 #include "game/gametime.h"
 
 // Rain schedule of zCSkyControler_Outdoor in Gothic 2, one per world. Times are parts of a day counted from noon.
-// There is no picture or sound of rain, only the state that scripts ask for.
 class Rain final {
   public:
     static constexpr float Hour = 0.042f; // rounded in the original game as well
@@ -25,6 +24,10 @@ class Rain final {
         return;
       begin = std::min(random(),1.f-Hour);
       end   = std::min(begin+Hour+random()*0.06f,1.f);
+      // the first three planned rains have no lightning
+      if(count<=3)
+        ++count;
+      lightning = count>3 && random()>0.6f;
       }
 
     // 'passed' is the part of the rain that is already over. Zero duration stops the rain.
@@ -33,7 +36,12 @@ class Rain final {
       duration = std::clamp(duration,0.f,1.f);
       begin    = std::clamp(now-passed*duration,      0.f,1.f);
       end      = std::clamp(now+(1.f-passed)*duration,0.f,1.f);
+      lightning = false;
       }
+
+    // SetRainLightning of the mod
+    void setLightning(bool v) { lightning = v; }
+    bool isLightning(float now) const { return lightning && weight(now)>0.5f; }
 
     float weight(float now) const {
       if(end<=begin || now<begin || now>end)
@@ -49,8 +57,17 @@ class Rain final {
     template<class T>
     void save(T& fout) const { fout.write(begin,end,prev); }
 
+    // separate entry, older saves have none
+    template<class T>
+    void loadLightning(T& fin)        { fin.read(lightning,count);  }
+    template<class T>
+    void saveLightning(T& fout) const { fout.write(lightning,count); }
+
   private:
     float begin = 0.187f;
     float end   = 0.25f;
     float prev  = 0;
+
+    bool    lightning = false;
+    int32_t count     = 0;
   };

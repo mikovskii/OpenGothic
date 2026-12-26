@@ -4710,6 +4710,10 @@ void DirectMemory::setupWorldFunctions() {
     vm.override_function("STARTRAINNOW", [this](int passed, int hours) {
       gameScript.world().startRain(float(passed),float(hours)*Rain::Hour);
       });
+  if(vm.find_symbol_by_name("SETRAINLIGHTNING")!=nullptr)
+    vm.override_function("SETRAINLIGHTNING", [this](int state) {
+      gameScript.world().setRainLightning(state!=0);
+      });
   if(vm.find_symbol_by_name("MEM_INSERTVOB") && vm.find_symbol_by_name("OCNPC_PUTINSLOT") &&
      ScriptVob::supported(vm)) {
     auto insert = [this](std::string_view visual,std::string_view waypoint) -> int32_t {

@@ -10,6 +10,7 @@
 #include "graphics/mesh/protomesh.h"
 #include "graphics/pfx/pfxobjects.h"
 #include "graphics/pfx/rainfx.h"
+#include "graphics/pfx/lightningfx.h"
 #include "graphics/sky/sky.h"
 #include "lightsource.h"
 #include "lightgroup.h"
@@ -56,6 +57,8 @@ class WorldView {
     bool updateLights(const gtime gameTime);
     /// Returns true, if there is a roof over the camera.
     bool tickRain(uint64_t dt, const Tempest::Vec3& eye, float weight, const DynamicWorld& physic);
+    /// returns volume of the thunder
+    float tickLightning(uint64_t dt, const Tempest::Vec3& eye, bool enabled);
     bool updateRtScene();
 
     void updateFrustrum (const Frustrum fr[]);
@@ -103,6 +106,7 @@ class WorldView {
     MeshObjects   objGroup;
     PfxObjects    pfxGroup;
     RainFx        rainFx;
+    LightningFx   lightningFx;
     Landscape     land;
 
     bool needToUpdateCmd(uint8_t frameId) const;

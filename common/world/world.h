@@ -48,6 +48,7 @@ class World final {
 
     bool                 isRaining() const;
     void                 startRain(float passed, float duration);
+    void                 setRainLightning(bool v) { rain.setLightning(v); }
 
     uint32_t             npcId(const Npc* ptr) const;
     Npc*                 npcById(uint32_t id);

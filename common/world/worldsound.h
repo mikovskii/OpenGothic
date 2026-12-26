@@ -46,6 +46,7 @@ class WorldSound final {
 
     void    tick(Npc& player);
     void    tickRain(uint64_t dt, float volume);
+    void    addThunder(float volume);
     bool    execTriggerEvent(const TriggerEvent& e);
 
     bool    isInListenerRange(const Tempest::Vec3& pos, float sndRgn) const;
@@ -97,6 +98,8 @@ class WorldSound final {
     Tempest::SoundEffect                    rain;
     float                                   rainVolume = 0;
     bool                                    rainError  = false;
+    std::vector<Tempest::SoundEffect>       thunder;
+    Tempest::Sound                          thunderWav;
 
     std::unordered_map<std::string,PEffect> freeSlot;
     std::vector<PEffect>                    effect;

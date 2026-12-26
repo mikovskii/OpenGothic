@@ -307,7 +307,11 @@ static void amplifyWav(std::vector<uint8_t>& wav, float gain) {
     }
   }
 
+static const float RainGain = 3.f;
+
 void WorldSound::tickRain(uint64_t dt, float volume) {
+  for(auto& i:thunder)
+    i.setPosition(plPos);
   const float step = float(dt)*0.0005f;
   rainVolume += std::clamp(volume-rainVolume,-step,step);
   if(rainVolume<=0) {
@@ -317,7 +321,7 @@ void WorldSound::tickRain(uint64_t dt, float volume) {
   if(rain.isEmpty() && !rainError) {
     std::vector<uint8_t> data;
     if(Resources::getFileData("RAIN_01.WAV",data)) {
-      amplifyWav(data,3.f);
+      amplifyWav(data,RainGain);
       Tempest::MemReader rd(data);
       rain = game.loadSound(Tempest::Sound(rd));
       }
@@ -331,6 +335,23 @@ void WorldSound::tickRain(uint64_t dt, float volume) {
   rain.setVolume(rainVolume);
   if(rain.isFinished())
     rain.play();
+  }
+
+void WorldSound::addThunder(float volume) {
+  thunder.erase(std::remove_if(thunder.begin(),thunder.end(),[](auto& i){ return i.isFinished(); }),thunder.end());
+  if(thunderWav.isEmpty()) {
+    std::vector<uint8_t> data;
+    if(!Resources::getFileData("MFX_BARRIERE_SHOOT.WAV",data))
+      return;
+    Tempest::MemReader rd(data);
+    thunderWav = Tempest::Sound(rd);
+    }
+  // as loud next to the rain as in the original game
+  auto eff = game.loadSound(thunderWav);
+  eff.setPosition(plPos);
+  eff.setVolume(std::min(volume*RainGain,1.f));
+  eff.play();
+  thunder.emplace_back(std::move(eff));
   }
 
 bool WorldSound::execTriggerEvent(const TriggerEvent& e) {

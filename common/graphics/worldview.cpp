@@ -12,7 +12,7 @@ using namespace Tempest;
 
 WorldView::WorldView(const PackedMesh& wmesh, std::string_view skyPreset)
     : aabb(wmesh.bbox()), gSky(skyPreset), gLights(sGlobal), visuals(sGlobal,wmesh.bbox()),
-    objGroup(visuals), pfxGroup(*this,sGlobal,visuals), rainFx(sGlobal), land(visuals,wmesh) {
+    objGroup(visuals), pfxGroup(*this,sGlobal,visuals), rainFx(sGlobal), lightningFx(sGlobal), land(visuals,wmesh) {
   pfxGroup.resetTicks();
   }
 
@@ -62,6 +62,7 @@ void WorldView::preFrameUpdate(const Camera& camera, uint64_t tickCount, uint8_t
 
   pfxGroup.preFrameUpdate(fId);
   rainFx  .preFrameUpdate(fId);
+  lightningFx.preFrameUpdate(fId);
   visuals .preFrameUpdate();
   }
 
@@ -152,8 +153,10 @@ void WorldView::drawWater(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
 void WorldView::drawTranslucent(Tempest::Encoder<CommandBuffer>& cmd, uint8_t fId) {
   visuals.drawTranslucent(cmd);
   pfxGroup.drawTranslucent(cmd, fId);
-  if(!sGlobal.isUnderWater())
+  if(!sGlobal.isUnderWater()) {
+    lightningFx.drawTranslucent(cmd, fId);
     rainFx.drawTranslucent(cmd, fId);
+    }
   }
 
 PfxEmitter WorldView::addPfxView(const ParticleFx* effect) {
@@ -249,6 +252,10 @@ bool WorldView::updateLights(const gtime gameTime) {
 bool WorldView::tickRain(uint64_t dt, const Vec3& eye, float weight, const DynamicWorld& physic) {
   gSky.setOvercast(weight);
   return rainFx.tick(dt,eye,weight,gSky.isNight(),physic);
+  }
+
+float WorldView::tickLightning(uint64_t dt, const Vec3& eye, bool enabled) {
+  return lightningFx.tick(dt,eye,enabled);
   }
 
 bool WorldView::updateRtScene() {
