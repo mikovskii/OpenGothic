@@ -256,6 +256,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
         }
       if(auto pl = Gothic::inst().player())
         world->script().setNpcFocus(*pl,focus.npc);
+      world->script().setItemFocus(focus.item);
 
       paintFocus(p,focus,vp);
 

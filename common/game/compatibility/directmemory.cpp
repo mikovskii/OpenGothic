@@ -22,6 +22,7 @@
 #include "world/objects/item.h"
 #include "world/world.h"
 #include "world/focus.h"
+#include "graphics/effect.h"
 #include "gothic.h"
 #include "gamemusic.h"
 #include "game/serialize.h"
@@ -450,6 +451,100 @@ void DirectMemory::clearNpcFocus(Npc& npc) {
   npc.handle().focus_vob = 0;
   }
 
+void DirectMemory::setItemFocus(Item* item) {
+  focusItem = ItemRef();
+  if(item!=nullptr)
+    focusItem = {item->handlePtr(),item};
+  }
+
+Item* DirectMemory::worldItem(const ItemRef& ref) {
+  auto handle = ref.handle.lock();
+  if(handle==nullptr)
+    return nullptr;
+  Focus focus;
+  focus.item = ref.item;
+  auto* item = gameScript.world().validateFocus(focus).item;
+  return item!=nullptr && item->handlePtr()==handle ? item : nullptr;
+  }
+
+void DirectMemory::setupTelekinesis() {
+  if(vm.find_symbol_by_name("SPELL_LOGIC_TELEKINESIS")==nullptr || vm.find_symbol_by_name("TELEKINESIS_STOP")==nullptr)
+    return;
+  // The scripts move the focused oCItem by writing to its matrix and to the list of active objects.
+  vm.override_function("SPELL_LOGIC_TELEKINESIS",[this](int manaInvested) { return telekinesisLogic(manaInvested); });
+  vm.override_function("TELEKINESIS_STOP",       [this]() { telekinesisStop(); });
+  }
+
+int DirectMemory::telekinesisLogic(int manaInvested) {
+  auto* self  = dynamic_cast<zenkit::INpc*>(vm.global_self()->get_instance().get());
+  auto* npc   = self!=nullptr ? static_cast<Npc*>(self->user_ptr) : nullptr;
+  auto* stage = vm.find_symbol_by_name("STAGE");
+  auto* cost  = vm.find_symbol_by_name("STEP_TELEKINESIS");
+  if(npc==nullptr || stage==nullptr || cost==nullptr)
+    return SpellCode::SPL_SENDSTOP;
+
+  // The previous cast could be interrupted without a call of the cast function.
+  if(manaInvested==0)
+    telekinesisStop();
+
+  const auto distance = [npc](const Item& item) { return (npc->centerPosition()-item.position()).length(); };
+  if(stage->get_int()==0) {
+    auto* item = worldItem(focusItem);
+    if(item==nullptr)
+      return SpellCode::SPL_SENDSTOP;
+    const float dist = distance(*item);
+    if(dist<180.f || npc->attribute(ATR_MANA)<cost->get_int())
+      return SpellCode::SPL_SENDSTOP;
+    // Quest items are not moved: the script removes them and starts the event.
+    if(auto* trigger = vm.find_symbol_by_name("TELEKINESIS_ISTRIGGERITEM"))
+      if(vm.call_function<int>(trigger,int32_t(item->clsId()))!=0)
+        return SpellCode::SPL_SENDCAST;
+
+    telekinesisItem = {item->handlePtr(),item};
+    telekinesisStep = (npc->centerPosition()-item->position())/std::floor(dist/10.f);
+    item->setPhysicsDisable();
+    auto at = item->transform();
+    if(auto* bbox = item->bBox())
+      at.set(3,1,at.at(3,1)+bbox[1].y-bbox[0].y);
+    item->setObjMatrix(at);
+    if(auto* name = vm.find_symbol_by_name("SPELLFX_ITEMAUSBUDDELN"))
+      if(auto* vfx = Gothic::inst().loadVisualFx(name->get_string())) {
+        Effect e(*vfx,gameScript.world(),item->position());
+        e.setActive(true);
+        gameScript.world().runEffect(std::move(e));
+        }
+    stage->set_int(1);
+    return SpellCode::SPL_NEXTLEVEL;
+    }
+
+  auto* item = worldItem(telekinesisItem);
+  if(item==nullptr || distance(*item)<150.f)
+    return SpellCode::SPL_SENDCAST;
+  if(manaInvested<=cost->get_int())
+    return SpellCode::SPL_STATUS_CANINVEST_NO_MANADEC;
+  if((stage->get_int()-1)%10==0) {
+    const int32_t mana = npc->attribute(ATR_MANA);
+    npc->handle().attribute[ATR_MANA] = std::max(0,mana-cost->get_int());
+    if(mana<cost->get_int())
+      return SpellCode::SPL_SENDCAST;
+    }
+  auto at = item->transform();
+  at.set(3,0,at.at(3,0)+telekinesisStep.x);
+  at.set(3,1,at.at(3,1)+telekinesisStep.y);
+  at.set(3,2,at.at(3,2)+telekinesisStep.z);
+  item->setObjMatrix(at);
+  stage->set_int(stage->get_int()+1);
+  return SpellCode::SPL_STATUS_CANINVEST_NO_MANADEC;
+  }
+
+void DirectMemory::telekinesisStop() {
+  if(auto* item = worldItem(telekinesisItem))
+    item->setPhysicsEnable(gameScript.world());
+  telekinesisItem = ItemRef();
+  if(auto* stage = vm.find_symbol_by_name("STAGE"))
+    stage->set_int(0);
+  }
+
 void DirectMemory::invalidateNpcFocus(Npc& npc) {
   clearNpcFocus(npc);
   auto it = focusNpcAddress.find(npc.handlePtr());
@@ -507,6 +602,8 @@ bool DirectMemory::itemPosition(std::string_view name, Tempest::Vec3& pos) {
 void DirectMemory::resetWorldReferences() {
   triaSelf.reset();
   triaSpeaker.reset();
+  focusItem       = ItemRef();
+  telekinesisItem = ItemRef();
   for(uint32_t i=0;i<vm.symbols().size();++i) {
     auto& sym = *vm.find_symbol_by_index(i);
     if(sym.is_member() || sym.type()!=zenkit::DaedalusDataType::INSTANCE)
@@ -1324,6 +1421,12 @@ void DirectMemory::tick(uint64_t dt) {
     }
   syncWorldTimer();
   frameDt = dt;
+  // A hit or a change of the weapon ends the spell without its cast function.
+  if(telekinesisItem.item!=nullptr) {
+    auto* pl = gameScript.world().player();
+    if(pl==nullptr || pl->activeSpellLevel()==0)
+      telekinesisStop();
+    }
   memGame.TIMESTEP = floatBitsToInt(float(dt));
   if(restoreQuestCallbacks) {
     restoreQuestCallbacks = false;
@@ -4501,6 +4604,7 @@ void DirectMemory::setupNpcFunctions() {
     if(bindings.live(npc))
       static_cast<Npc*>(npc->user_ptr)->setTurnScale(std::bit_cast<float>(modifier));
     });
+  setupTelekinesis();
   replace("HLP_IS_OCITEM", [this](int ptr) -> int {
     return std::dynamic_pointer_cast<zenkit::IItem>(mem_ptrtoinst(ptr32_t(ptr)))!=nullptr ? 1 : 0;
     });

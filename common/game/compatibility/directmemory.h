@@ -19,6 +19,7 @@
 #include "mem32.h"
 
 class Interactive;
+class Item;
 class Npc;
 namespace Tempest {
 class Painter;
@@ -52,6 +53,7 @@ class DirectMemory {
     bool        setMusicZone(std::string_view zone, uint8_t tags);
     void        setNpcFocus(Npc& npc, Interactive* focus, int pickLockProgress);
     void        setNpcFocus(Npc& npc, Npc* focus);
+    void        setItemFocus(Item* item);
     void        clearNpcFocus(Npc& npc);
     void        invalidateNpcFocus(Npc& npc);
     void        probeNpcFocus(Npc& npc, bool restored);
@@ -350,6 +352,17 @@ class DirectMemory {
     float       uiBarScale = 1;
     //
     void        setupNpcFunctions();
+    //
+    struct ItemRef {
+      std::weak_ptr<zenkit::IItem> handle;
+      Item*                        item = nullptr;
+      };
+    ItemRef       focusItem, telekinesisItem;
+    Tempest::Vec3 telekinesisStep;
+    Item*       worldItem(const ItemRef& ref);
+    void        setupTelekinesis();
+    int         telekinesisLogic(int manaInvested);
+    void        telekinesisStop();
     void        setupWorldFunctions();
     void        setupKmLibFunctions();
     void        setupMusicFunctions();

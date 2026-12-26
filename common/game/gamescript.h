@@ -99,6 +99,7 @@ class GameScript final {
     void         drawSpriteMap(Tempest::Painter& p);
     auto         renderedItems() const -> const std::vector<ScriptItem>&;
     void         setNpcFocus(Npc& npc, Npc* focus);
+    void         setItemFocus(Item* item);
     void         invalidateNpcFocus(Npc& npc);
     void         probeNpcFocus(Npc& npc, bool restored);
     int          focusBarY(int height);
@@ -318,6 +319,7 @@ class GameScript final {
     auto hlp_getnpc          (int instanceSymbol) -> std::shared_ptr<zenkit::INpc>;
 
     void wld_insertitem      (int itemInstance, std::string_view spawnpoint);
+    int  wld_removeitem      (std::shared_ptr<zenkit::IItem> itemRef);
     void wld_insertnpc       (int npcInstance, std::string_view spawnpoint);
     void wld_removenpc       (int npcInstance);
     void wld_settime         (int hour, int minute);

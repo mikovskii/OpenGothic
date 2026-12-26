@@ -130,6 +130,7 @@ void GameScript::initCommon() {
   bindExternal("wld_insertnpc",                  &GameScript::wld_insertnpc);
   bindExternal("wld_removenpc",                  &GameScript::wld_removenpc);
   bindExternal("wld_insertitem",                 &GameScript::wld_insertitem);
+  bindExternal("wld_removeitem",                 &GameScript::wld_removeitem);
   bindExternal("wld_settime",                    &GameScript::wld_settime);
   bindExternal("wld_getday",                     &GameScript::wld_getday);
   bindExternal("wld_playeffect",                 &GameScript::wld_playeffect);
@@ -1888,6 +1889,11 @@ void GameScript::setNpcFocus(Npc& npc, Npc* focus) {
     dma->setNpcFocus(npc,focus);
   }
 
+void GameScript::setItemFocus(Item* item) {
+  if(dma!=nullptr)
+    dma->setItemFocus(item);
+  }
+
 int GameScript::focusBarY(int height) {
   return dma==nullptr ? 10 : dma->focusBarY(height);
   }
@@ -2416,6 +2422,18 @@ void GameScript::wld_insertnpc(int npcInstance, std::string_view spawnpoint) {
 void GameScript::wld_removenpc(int npcInstance) {
   if(auto npc = findNpcById(size_t(npcInstance)))
     world().removeNpc(*npc);
+  }
+
+int GameScript::wld_removeitem(std::shared_ptr<zenkit::IItem> itemRef) {
+  if(itemRef==nullptr)
+    return 0;
+  // The symbol keeps the last created item: it may be in an inventory or not exist anymore.
+  for(uint32_t i=0;auto* item=world().itmById(i);++i)
+    if(item->handlePtr()==itemRef) {
+      world().removeItem(*item);
+      return 1;
+      }
+  return 0;
   }
 
 void GameScript::wld_insertitem(int itemInstance, std::string_view spawnpoint) {
