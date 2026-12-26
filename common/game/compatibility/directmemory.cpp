@@ -2630,6 +2630,8 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
       vm.push_int(int32_t(instanceAddress(sym->get_instance())));
       return zenkit::DaedalusNakedCall();
       }
+    vm.push_int(0);
+    return zenkit::DaedalusNakedCall();
     }
 
   if(sym->type()==zenkit::DaedalusDataType::STRING) {
@@ -2644,8 +2646,11 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
   }
 
 std::shared_ptr<zenkit::DaedalusInstance> DirectMemory::mem_ptrtoinst(ptr32_t address) {
-  if(address==0)
+  // Scripts pass a null pointer on as an empty instance: damage from a fall has no attacker.
+  if(address==0) {
     Log::d("mem_ptrtoinst: address is null");
+    return nullptr;
+    }
   if(auto it=focusNpc.find(address); it!=focusNpc.end()) {
     if(auto npc=it->second.lock())
       return npc;

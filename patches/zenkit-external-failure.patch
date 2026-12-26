@@ -1,0 +1,24 @@
+diff --git a/src/DaedalusVm.cc b/src/DaedalusVm.cc
+index 0b4420e..5fb4af2 100644
+--- a/src/DaedalusVm.cc
++++ b/src/DaedalusVm.cc
+@@ -270,8 +270,18 @@ namespace zenkit {
+ 					throw DaedalusVmException {"be: no external registered for " + sym->name()};
+ 				}
+ 
++				auto const depth = _m_call_stack.size();
+ 				push_call(sym);
+-				cb->second(*this);
++				try {
++					cb->second(*this);
++				} catch (...) {
++					// The calling function continues after this instruction, so its own frame has to be on top.
++					auto const& call = _m_call_stack[depth];
++					if (_m_stack_ptr > call.stack_ptr) _m_stack_ptr = call.stack_ptr;
++					_m_instance = call.context;
++					_m_call_stack.erase(_m_call_stack.begin() + static_cast<std::ptrdiff_t>(depth), _m_call_stack.end());
++					throw;
++				}
+ 				pop_call();
+ 
+ 				// The stack is left intact.

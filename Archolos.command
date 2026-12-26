@@ -52,7 +52,7 @@ python3 tools/check_assets.py "$game"
 [[ "${1:-}" != --prepare ]] || exit 0
 if [[ "${1:-}" != --run ]]; then
   git submodule update --init --recursive
-  for patchFile in "$root"/patches/zenkit-{binary-header,model-tag,archolos-fork}.patch; do
+  for patchFile in "$root"/patches/zenkit-{binary-header,model-tag,archolos-fork,external-failure}.patch; do
     if ! git -C lib/ZenKit apply --reverse --check "$patchFile" 2>/dev/null; then
       git -C lib/ZenKit apply "$patchFile"
     fi

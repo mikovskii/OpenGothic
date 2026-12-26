@@ -41,6 +41,29 @@ static void itemFlags(DaedalusVm& vm) {
   std::cout << "30 inventory cases matched Daedalus\n";
   }
 
+// A fall has no attacker. A failed external must not end the script function that called it.
+static void damageWithoutAttacker(const Vfs& vfs) {
+  DaedalusScript script;
+  script.load(vfs.find("GOTHIC.DAT")->open_read().get());
+  IItem::register_(script);
+  INpc::register_(script);
+  DaedalusVm vm(std::move(script),DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS);
+  int failed=0, players=0;
+  vm.register_exception_handler(lenient_vm_exception_handler);
+  vm.register_default_external([](std::string_view) {});
+  vm.override_function("_^",           [](int) -> std::shared_ptr<DaedalusInstance> { return nullptr; });
+  vm.override_function("MEM_PTRTOINST",[](int) -> std::shared_ptr<DaedalusInstance> { return nullptr; });
+  vm.override_function("MEM_READINT",  [](int) { return 0; });
+  vm.register_external("NPC_GETREADIEDWEAPON",[&](std::shared_ptr<INpc>) -> std::shared_ptr<IItem> {
+    ++failed;
+    throw DaedalusVmException("test");
+    });
+  vm.register_external("NPC_ISPLAYER",[&](std::shared_ptr<INpc>) { ++players; return false; });
+  vm.call_function("ONDAMAGE_HOOK");
+  std::cout << "Damage without attacker: failed calls=" << failed << " later calls=" << players << std::endl;
+  assert(failed>0 && players>0);
+  }
+
 static void journal(DaedalusVm& vm) {
   auto log = std::make_shared<QuestLog>();
   log->add("a",QuestLog::Note);
@@ -149,6 +172,7 @@ int main(int argc, char** argv) {
   IItem::register_(script);
   INpc::register_(script);
   script.register_as_opaque("ZCLISTSORT");
+  damageWithoutAttacker(vfs);
   DaedalusVm vm(std::move(script));
   itemFlags(vm);
   journal(vm);
