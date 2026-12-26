@@ -1,24 +1,3 @@
-diff --git a/Engine/gapi/metal/mtbuffer.cpp b/Engine/gapi/metal/mtbuffer.cpp
-index 461de8be..2ffe46c5 100644
---- a/Engine/gapi/metal/mtbuffer.cpp
-+++ b/Engine/gapi/metal/mtbuffer.cpp
-@@ -3,7 +3,6 @@
- #include "mtbuffer.h"
- #include "mtdevice.h"
- 
--#include "utility/compiller_hints.h"
- 
- using namespace Tempest::Detail;
- 
-@@ -48,7 +47,7 @@ MtBuffer& MtBuffer::operator =(MtBuffer&& other) {
-   }
- 
- void MtBuffer::update(const void *data, size_t off, size_t size) {
--  if(T_LIKELY(impl->storageMode()!=MTL::StorageModePrivate)) {
-+  if(impl->storageMode()!=MTL::StorageModePrivate) [[likely]] {
-     implUpdate(data,off,size);
-     return;
-     }
 diff --git a/Engine/gapi/metalapi.cpp b/Engine/gapi/metalapi.cpp
 index c87560a2..496ade24 100644
 --- a/Engine/gapi/metalapi.cpp

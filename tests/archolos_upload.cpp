@@ -10,7 +10,7 @@
 
 using namespace Tempest;
 
-// Static buffers and textures are uploaded without waiting for the GPU. The data must still be
+// Static buffers and textures are created without waiting for the GPU. The data must still be
 // complete for every later command, even if the source memory is gone and many uploads are in flight.
 static void run(Device& device) {
   std::vector<StorageBuffer> ssbo;
@@ -27,6 +27,14 @@ static void run(Device& device) {
     for(size_t r=0; r<out.size(); ++r)
       assert(out[r]==uint32_t(r)*31u + i);
     }
+
+  // a static buffer can be changed later
+  const std::vector<uint32_t> patch(500, 7u);
+  ssbo[3].update(patch.data(), 100*sizeof(uint32_t), patch.size()*sizeof(uint32_t));
+  std::vector<uint32_t> out(1000 + 3*37);
+  device.readBytes(ssbo[3], out.data(), out.size()*sizeof(out[0]));
+  for(size_t r=0; r<out.size(); ++r)
+    assert(out[r]==(100<=r && r<600 ? 7u : uint32_t(r)*31u + 3u));
 
   std::vector<Texture2d> tex;
   for(uint32_t i=0; i<100; ++i) {
