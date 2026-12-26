@@ -142,8 +142,10 @@ CommandLine::CommandLine(int argc, const char** argv) {
       }
     else if(arg=="-rt") {
       ++i;
-      if(i<argc)
-        isRQuery = boolArg(argv[i]);
+      if(i<argc) {
+        isRQuery    = boolArg(argv[i]);
+        isRQueryArg = true;
+        }
       }
     else if(arg=="-aa") {
       ++i;

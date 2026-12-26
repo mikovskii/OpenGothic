@@ -1,5 +1,6 @@
 #include "game/compatibility/archolos/rumenu.h"
 #include "game/compatibility/archolos/menu.h"
+#include "game/compatibility/archolos/raytracingmenu.h"
 #include <cassert>
 #include <zenkit/DaedalusVm.hh>
 #include <zenkit/Vfs.hh>
@@ -76,5 +77,35 @@ int main(int argc, char** argv) {
       }
     }
   assert(overlays==15 && categories==4);
+
+  struct Slot { std::string name; std::shared_ptr<IMenuItem> handle; };
+  Slot slots[IMenu::item_count];
+  auto video = vm.init_instance<IMenu>("MENU_OPT_VIDEO");
+  size_t videoItems = 0;
+  for(size_t i=0; i<IMenu::item_count; ++i) {
+    if(video->items[i].empty())
+      continue;
+    slots[i] = {video->items[i], vm.init_instance<IMenuItem>(video->items[i])};
+    ++videoItems;
+    }
+  assert(Archolos::addRayTracingOption(slots,IMenu::item_count));
+  assert(!Archolos::addRayTracingOption(slots,IMenu::item_count)); // only once
+  size_t after = 0, rt = 0;
+  for(size_t i=0; i<IMenu::item_count; ++i) {
+    after += slots[i].name.empty() ? 0 : 1;
+    if(slots[i].name=="MENUITEM_VID_RAYTRACING")
+      rt = i;
+    }
+  assert(after==videoItems+2);
+  assert(slots[rt-1].name=="MENUITEM_VID_GAMMA_SLIDER" && slots[rt+1].name=="MENUITEM_VID_RAYTRACING_CHOICE");
+  assert(slots[rt+2].name=="MENUITEM_VID_PLAYVIDEOS"   && slots[after-1].name=="MENUITEM_VID_BACK");
+  assert(slots[rt].handle->text[0].starts_with("\xD2\xF0\xE0\xF1\xF1")); // CP1251
+  assert(slots[rt+1].handle->on_chg_set_option=="rayTracing");
+  assert(slots[rt+2].handle->pos_y-slots[rt].handle->pos_y==650);
+  assert(slots[rt].handle->pos_y-slots[rt-2].handle->pos_y==650);
+  // the source row is not changed
+  for(size_t i=0; i<after; ++i)
+    if(slots[i].name=="MENUITEM_VID_WINDOWED_CHOICE")
+      assert(slots[i].handle->on_chg_set_option=="zStartupWindowed");
   return save && load && resume ? 0 : 2;
   }

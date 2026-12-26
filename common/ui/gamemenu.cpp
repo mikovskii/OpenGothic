@@ -1,6 +1,8 @@
 #include "game/compatibility/archolos/hardcore.h"
 #include "gamemenu.h"
 #include "game/compatibility/archolos/menu.h"
+#include "game/compatibility/archolos/raytracingmenu.h"
+#include "graphics/shaders.h"
 #include "game/compatibility/directmemory.h"
 #include "safearea.h"
 
@@ -397,6 +399,7 @@ void GameMenu::resetVm(zenkit::DaedalusVm* inVm) {
   vm = inVm;
   for(int i=0; i<zenkit::IMenu::item_count; ++i){
     hItems[i].handle = nullptr;
+    hItems[i].name.clear();
     }
   if(vm==nullptr)
     return;
@@ -452,6 +455,13 @@ void GameMenu::initItems() {
     hItems[i].visible = hItems[i].handle->type!=zenkit::MenuItemType::LISTBOX &&
                         !Archolos::journalOverlay(hItems[i].name);
     updateItem(hItems[i]);
+    }
+
+  if(section=="MENU_OPT_VIDEO" && Shaders::isRayQuerySupported() &&
+     Archolos::addRayTracingOption(hItems, std::size(hItems))) {
+    for(auto& i:hItems)
+      if(i.handle!=nullptr && i.img==nullptr)
+        i.img = Resources::loadTexture(i.handle->backpic);
     }
   }
 

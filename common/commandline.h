@@ -36,6 +36,7 @@ class CommandLine {
     bool                isValidationMode()  const { return isDebug;      }
     bool                isWindowMode()      const { return isWindow;     }
     bool                isRayQuery()        const { return isRQuery;     }
+    bool                hasRayQueryArg()    const { return isRQueryArg;  } // command line overrides settings
     GiMethod            isRtGi()            const { return isGi;         }
     bool                isMeshShading()     const { return isMeshSh;     }
     bool                isBindless()        const { return isBindlessSh; }
@@ -71,6 +72,7 @@ class CommandLine {
     bool                isRQuery      = true;
     bool                isMeshSh      = true;
 #endif
+    bool                isRQueryArg   = false;
     bool                isBindlessSh  = true;
     GiMethod            isGi          = GiMethod::None;
     ShadowMethod        shadowEnable  = ShadowMethod::None;

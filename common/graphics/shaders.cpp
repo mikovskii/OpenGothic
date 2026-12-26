@@ -77,8 +77,10 @@ const Shaders::Options& Shaders::options() {
 
 void Shaders::setupOptions() {
   auto& gpu = Resources::device().properties();
-  opts.doBindless       = hasBindless() && CommandLine::inst().isBindless();
-  opts.doRtScene        = gpu.raytracing.rayQuery && CommandLine::inst().isRayQuery();
+  const auto& cmd       = CommandLine::inst();
+  const bool useRt      = cmd.hasRayQueryArg() ? cmd.isRayQuery() : Gothic::settingsGetI("VIDEO","rayTracing")!=0;
+  opts.doBindless       = hasBindless() && cmd.isBindless();
+  opts.doRtScene        = gpu.raytracing.rayQuery && useRt;
   opts.doRayQuery       = opts.doRtScene && opts.doBindless;
   opts.doMeshShading    = gpu.meshlets.meshShader && CommandLine::inst().isMeshShading();
   const auto gi         = CommandLine::inst().isRtGi();
@@ -95,6 +97,8 @@ void Shaders::setupOptions() {
     opts.doShadows = ShadowMethod::VirtualShadowMap;
   else
     opts.doShadows = ShadowMethod::ShadowMap;
+
+  Log::i("Ray tracing: ", opts.doRayQuery ? "on" : "off", ", bindless: ", opts.doBindless ? "on" : "off");
   }
 
 void Shaders::compileKeyShaders() {
@@ -485,6 +489,10 @@ void Shaders::compileShaders() noexcept {
     vs = device.shader(sh.data,sh.len);
     inventorySkinned = device.pipeline(Triangles,state,vs,fs);
   }
+  }
+
+bool Shaders::isRayQuerySupported() {
+  return Resources::device().properties().raytracing.rayQuery && hasBindless() && CommandLine::inst().isBindless();
   }
 
 bool Shaders::isVsmSupported() {

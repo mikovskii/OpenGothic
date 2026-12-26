@@ -75,4 +75,4 @@ lipo -verify_arch arm64 "$binary"
 otool -L "$binary"
 [[ "${1:-}" != --build ]] || exit 0
 cd "$session"
-"$binary" -g "$game" -game:TheChroniclesOfMyrtana.ini -window -rt 0 -gi 0 -bl 0
+"$binary" -g "$game" -game:TheChroniclesOfMyrtana.ini -window

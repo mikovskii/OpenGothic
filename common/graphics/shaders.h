@@ -40,6 +40,7 @@ class Shaders {
     static Shaders& inst(bool waitCompiler = true);
     static const Options& options();
 
+    static bool isRayQuerySupported();
     static bool isVsmSupported();
     static bool isRtsmSupported();
     static bool isLightsTreeSupported();

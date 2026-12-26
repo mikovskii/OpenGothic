@@ -140,7 +140,7 @@ int main() {
 
     NSString*   engine = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"ArcholosEngine"];
     const char* argv[] = {engine.fileSystemRepresentation, "-g", game.fileSystemRepresentation, "-game:TheChroniclesOfMyrtana.ini",
-                          "-window", "-rt", "0", "-gi", "0", "-bl", "0", nullptr};
+                          "-window", nullptr};
     execv(argv[0], const_cast<char* const*>(argv));
     fail(@"Не удалось запустить игру", @(strerror(errno)));
     }
