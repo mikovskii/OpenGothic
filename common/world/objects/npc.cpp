@@ -657,6 +657,51 @@ Matrix4x4 Npc::transform() const {
   return visual.transform();
   }
 
+void Npc::keepOffWall() {
+  // Leaning animations move npc back until he touches the wall. In vanilla half-size of the body is wide enough,
+  // physical body here is thinner, so the back and the head would sink into the wall.
+  if(isPlayer() || interactive()!=nullptr || bodyStateMasked()!=BS_SIT) {
+    wallCheck = Vec3();
+    return;
+    }
+  const auto sk = visual.visualSkeleton();
+  if(sk==nullptr || sk->BIP01_HEAD==size_t(-1))
+    return;
+
+  const auto head = visual.mapBone(sk->BIP01_HEAD);
+  if((head-wallCheck).length()<1.f)
+    return;
+  wallCheck = head;
+
+  static const std::pair<std::string_view,float> bones[] = {
+    {"BIP01 HEAD",   16.f}, // half of the bone's body part
+    {"BIP01 SPINE2", 18.f},
+    {"BIP01 SPINE1", 18.f},
+    };
+  const float a    = rotationRad();
+  const Vec3  back = Vec3(-std::cos(a),0,-std::sin(a));
+  float       push = 0;
+  for(auto& b:bones) {
+    const size_t id = sk->findNode(b.first);
+    if(id==size_t(-1))
+      continue;
+    const auto  at   = visual.mapBone(id);
+    const float dist = Vec3::dotProduct(at-position(),back) + b.second;
+    if(dist<=0)
+      continue;
+    // ray starts in front of the body, npc can be in the wall already
+    static const float front = 30.f;
+    const auto from = Vec3(position().x,at.y,position().z) - back*front;
+    const auto rc   = owner.physic()->ray(from, from+back*(front+dist));
+    if(rc.hasCol)
+      push = std::max(push, front+dist - (rc.v-from).length());
+    }
+  if(push>0.5f) {
+    setPosition(position() - back*std::min(push,40.f));
+    wallCheck = visual.mapBone(sk->BIP01_HEAD) - back*push;
+    }
+  }
+
 Vec3 Npc::cameraBone(bool isFirstPerson) const {
   const size_t head = visual.pose().findNode("BIP01 HEAD");
 
@@ -2555,6 +2600,7 @@ void Npc::tick(uint64_t dt) {
     }
 
   mvAlgo.tick(dt);
+  keepOffWall();
   implAiTick(dt);
   }
 

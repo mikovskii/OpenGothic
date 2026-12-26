@@ -7,6 +7,7 @@
 #include "world/objects/interactive.h"
 #include "world/world.h"
 #include "game/definitions/cameradefinitions.h"
+#include "game/dialogshot.h"
 #include "graphics/mesh/animmath.h"
 #include "game/serialize.h"
 #include "utils/gthfont.h"
@@ -197,8 +198,10 @@ void Camera::setMode(const Camera::Mode m) {
   if(camMarvinMod==M_Free || camMarvinMod==M_Freeze)
     return;
 
-  if(camMod == Dialog)
+  if(camMod == Dialog) {
+    dlgShot.valid = false;
     return; // already handled at dialogmenu
+    }
 
   if(camMod==Camera::FirstPerson) {
     if(auto pl = Gothic::inst().player()) {
@@ -224,6 +227,17 @@ void Camera::setMode(const Camera::Mode m) {
   auto rotBest = Vec3(def.best_elevation,
                       def.best_azimuth,
                       def.best_rot_z);
+  if(auto pl = Gothic::inst().player(); pl!=nullptr && camMod==Mobsi && def.min_azimuth==0.f && def.best_azimuth==45.f) {
+    // Default view of a workplace is from the right side. Take the left one, if it is much more open:
+    // there are walls, shelves and hanging things around stoves and tables.
+    static const float open = 400.f;
+    Vec3 at;
+    const auto  bone  = pl->cameraBone();
+    const float right = freeRange(bone,state.spin+rotBest,open,at);
+    const float left  = freeRange(bone,state.spin+Vec3(rotBest.x,-rotBest.y,rotBest.z),open,at);
+    if(left>right*1.3f)
+      rotBest.y = -rotBest.y;
+    }
   state.spin += rotBest;
   }
 
@@ -316,8 +330,54 @@ void Camera::setPosition(const Tempest::Vec3& pos) {
   origin = pos;
   }
 
-void Camera::setDialogDistance(float d) {
-  dlgRange = d;
+void Camera::setDialogShot(const Vec3& listener, const Vec3& speaker, float side) {
+  static const float minDist = 150;
+  const auto  up       = Vec3(0,50,0);
+  const auto  target   = (listener+speaker)*0.5f + up;
+  const auto  line     = speaker-listener;
+  const float distance = std::max(line.length(),minDist);
+
+  auto& s   = dlgShot;
+  float yaw = s.yaw;
+  if(line.x*line.x+line.z*line.z>1.f)
+    yaw = std::atan2(line.z,line.x)*180.f/float(M_PI);
+
+  const bool cut = !s.valid || std::fabs(angleMod(s.yaw-yaw))>90.f;
+  if(cut || std::fabs(angleMod(s.yaw-yaw))>5.f || std::fabs(s.distance-distance)>20.f || (s.target-target).length()>20.f) {
+    auto  world  = Gothic::inst().world();
+    auto  isSeen = [&](const Vec3& from, const Vec3& to) {
+      return world==nullptr || !world->physic()->ray(from,from+(to-from)*0.9f).hasCol;
+      };
+    auto  range  = [&](float angle) {
+      Vec3  at;
+      float r = freeRange(target,Vec3(0,yaw+angle,0),distance,at);
+      // a wall can hide a talker, even if there is enough space for the camera
+      if(!isSeen(at,speaker+up))
+        r *= 0.25f;
+      if(!isSeen(at,listener+up))
+        r *= 0.5f;
+      return r;
+      };
+    s.angle    = DialogShot::pick(distance,side,cut ? 0.f : s.angle,range).angle;
+    s.target   = target;
+    s.yaw      = yaw;
+    s.distance = distance;
+    s.valid    = true;
+    }
+
+  dlgRange = distance;
+  setTarget(target);
+  setSpin(PointF(0,yaw+s.angle));
+  }
+
+float Camera::freeRange(const Vec3& target, const Vec3& spin, float range, Vec3& at) const {
+  auto rot = mkRotation(spin);
+  rot.inverse();
+  auto dir = Vec3{0,0,1};
+  rot.project(dir);
+  range = calcCameraColision(target,dir,spin,range);
+  at    = target + dir*range;
+  return range;
   }
 
 void Camera::setOrbit(bool e) {
@@ -859,7 +919,8 @@ void Camera::tickThirdPerson(float dtF) {
     // testd in marvin: collision is calculated from offseted 'target', not from npc
     range = calcCameraColision(inter.target, dir, rotation, range);
     // NOTE: with range < 80, camera gradually moves up in vanilla
-    if(range<80.f) {
+    // a talk already has the most free side view, view from above hides faces
+    if(range<(camMod==Dialog ? 40.f : 80.f)) {
       range      = 150; // also collision?!
       rotation.x = 80;
       rotation.y = state.spin.y;

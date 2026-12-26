@@ -1115,7 +1115,7 @@ void MainWindow::tickCamera(uint64_t dt) {
       camera.setSpin(camera.spin());
       camera.setTarget(pos);
       }
-    else if(dialogs.isActive() && !dialogs.isMobsiDialog()) {
+    else if(dialogs.isActive() && !dialogs.isSelfDialog()) {
       dialogs.dialogCamera(camera);
       }
     else if(inventory.isActive()) {
@@ -1150,7 +1150,8 @@ Camera::Mode MainWindow::solveCameraMode() const {
   if(camera!=nullptr && camera->isFree())
     return Camera::Normal;
 
-  if(dialogs.isActive())
+  // Crafting menus are talks of the hero with himself: mobsi has own camera.
+  if(dialogs.isActive() && !dialogs.isSelfDialog())
     return Camera::Dialog;
 
   if(camera!=nullptr && camera->isFirstPerson())

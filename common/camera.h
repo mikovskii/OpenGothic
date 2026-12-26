@@ -95,7 +95,8 @@ class Camera final {
 
     void               setAngles(const Tempest::PointF& pos);
     void               setPosition(const Tempest::Vec3& pos);
-    void               setDialogDistance(float d);
+    /// Shot of a talk by positions of the talkers, 'side' - preferred side of the line between them, 1 or -1.
+    void               setDialogShot(const Tempest::Vec3& listener, const Tempest::Vec3& speaker, float side);
 
     /// Orbit of the gamepad: turns without lag, any direction around the hero.
     void               setOrbit(bool e);
@@ -149,6 +150,13 @@ class Camera final {
     float                 targetVelo = 0;
 
     float                 dlgRange   = 0;
+    struct {
+      Tempest::Vec3 target;
+      float         yaw      = 0;
+      float         distance = 0;
+      float         angle    = 0;
+      bool          valid    = false;
+      } dlgShot;
 
     Tempest::Matrix4x4    proj;
     uint32_t              vpWidth=0;
@@ -177,6 +185,7 @@ class Camera final {
     void                  tickOrbit(float dtF);
 
     Tempest::Vec3         clampRotation(Tempest::Vec3 spin);
+    float                 freeRange(const Tempest::Vec3& target, const Tempest::Vec3& spin, float range, Tempest::Vec3& at) const;
     float                 calcCameraColision(const Tempest::Vec3& target, const Tempest::Vec3& dir, const Tempest::Vec3& rotSpin, float dist) const;
     Tempest::Vec3         calcCameraColision(const Tempest::Vec3& from, const Tempest::Vec3& dir) const;
 

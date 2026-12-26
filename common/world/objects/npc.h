@@ -551,6 +551,7 @@ class Npc final {
     bool      hasAutoroll() const;
     bool      prepareTurn();
     void      stopWalkAnimation();
+    void      keepOffWall();
     void      takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const CollideMask bMask, int32_t splId, bool isSpell);
     void      takeFallDamage(const Tempest::Vec3& fallSpeed);
 
@@ -584,6 +585,7 @@ class Npc final {
     int32_t                        bdColor = 0;
     float                          bdFatness = 0;
     MdlVisual                      visual;
+    Tempest::Vec3                  wallCheck; // head position, tested by keepOffWall
     std::map<std::string,int,std::less<>> scriptSlots;
 
     // visual props (cache)

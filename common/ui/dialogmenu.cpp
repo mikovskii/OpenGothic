@@ -288,8 +288,8 @@ void DialogMenu::onWorldChanged() {
   clear();
   }
 
-bool DialogMenu::isMobsiDialog() const {
-  return pl!=nullptr && other==pl && pl->interactive()!=nullptr;
+bool DialogMenu::isSelfDialog() const {
+  return pl!=nullptr && other==pl;
   }
 
 Npc* DialogMenu::speaker() const {
@@ -298,29 +298,16 @@ Npc* DialogMenu::speaker() const {
   }
 
 void DialogMenu::dialogCamera(Camera& camera) {
-  if(pl && other){
-    auto* npc = speaker();
-    auto  p0  = pl ->cameraBone();
-    auto  p1  = npc->cameraBone();
-    camera.setTarget((p0+p1)*0.5f + Vec3(0,50,0));
-    p0 -= p1;
+  if(pl==nullptr || other==nullptr || isSelfDialog())
+    return;
+  auto* npc = speaker();
+  auto  p0  = pl ->cameraBone();
+  auto  p1  = npc->cameraBone();
 
-    if(pl==other) {
-      // float a = pl->rotation();
-      // camera.setSpin(PointF(0,a));
-      } else {
-      float l = p0.length();
-      float a = 0;
-      if(curentIsPl) {
-        a = npc->rotation()-45;
-        } else {
-        a = pl->rotation()+45;
-        }
-
-      camera.setDialogDistance(l);
-      camera.setSpin(PointF(0,a));
-      }
-    }
+  // both shots are taken from the same side of the talkers
+  if(curentIsPl)
+    camera.setDialogShot(p1,p0,-1.f); else
+    camera.setDialogShot(p0,p1, 1.f);
   }
 
 void DialogMenu::openPipe(Npc &player, Npc &npc, AiOuputPipe *&out) {
