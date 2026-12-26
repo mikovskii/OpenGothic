@@ -108,8 +108,10 @@ class DrawCommands {
       SceneGlobals::VisCamera viewport = SceneGlobals::V_Main;
       Tempest::StorageBuffer  visClusters, indirectCmd;
       Tempest::StorageBuffer  vsmClusters;
+      std::vector<uint8_t>    visible; // by command id
       };
 
+    void                     updateVisibility();
     bool                     isViewEnabled(SceneGlobals::VisCamera v) const;
 
     void                     setBindings(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const DrawCmd& cx, SceneGlobals::VisCamera viewId);

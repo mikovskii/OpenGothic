@@ -6,8 +6,10 @@
 #include "graphics/mesh/submesh/staticmesh.h"
 #include "graphics/mesh/submesh/packedmesh.h"
 #include "graphics/visualobjects.h"
+#include "commandvisibility.h"
 #include "shaders.h"
 
+#include "utils/workers.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -250,6 +252,19 @@ void DrawCommands::commit(Encoder<CommandBuffer>& enc) {
     }
   }
 
+void DrawCommands::updateVisibility() {
+  // V_HiZ has the same frustum as V_Main, V_Vsm is culled by pages on the GPU.
+  static const SceneGlobals::VisCamera list[] = {SceneGlobals::V_Shadow0, SceneGlobals::V_Shadow1, SceneGlobals::V_Main};
+  Workers::parallelTasks(std::size(list), [this](size_t i) {
+    const auto viewId = list[i];
+    auto&      vis    = views[viewId].visible;
+    vis.assign(cmd.size(), 0);
+    if(isViewEnabled(viewId))
+      markVisibleCommands(vis, clusters.data(), clusters.size(), scene.frustrum[viewId]);
+    });
+  views[SceneGlobals::V_HiZ].visible = views[SceneGlobals::V_Main].visible;
+  }
+
 void DrawCommands::visibilityPass(Encoder<CommandBuffer>& cmd, int pass) {
   static bool freeze = false;
   if(freeze)
@@ -257,6 +272,7 @@ void DrawCommands::visibilityPass(Encoder<CommandBuffer>& cmd, int pass) {
 
   cmd.setFramebuffer({});
   if(pass==0) {
+    updateVisibility();
     for(auto& v:views) {
       if(this->cmd.empty())
         continue;
@@ -418,6 +434,8 @@ void DrawCommands::drawHiZ(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
       continue;
 
     auto id  = size_t(std::distance(this->cmd.data(), &cx));
+    if(view.visible[id]==0)
+      continue;
     push.firstMeshlet = cx.firstPayload;
     push.meshletCount = cx.maxPayload;
 
@@ -467,6 +485,8 @@ void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, Sce
       continue;
 
     auto id  = size_t(std::distance(this->cmd.data(), &cx));
+    if(view.visible[id]==0)
+      continue;
     push.firstMeshlet = cx.firstPayload;
     push.meshletCount = cx.maxPayload;
 

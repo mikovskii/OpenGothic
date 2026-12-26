@@ -26,6 +26,7 @@ class DrawClusters {
 
     Cluster& operator[](size_t i) { return clusters[i]; }
     size_t   size() const { return clusters.size(); }
+    auto     data() const -> const Cluster* { return clusters.data(); }
     void     markClusters(size_t id, size_t count = 1);
 
     uint32_t alloc(const PackedMesh::Cluster* cluster, size_t firstMeshlet, size_t meshletCount, uint16_t bucketId, uint16_t commandId);
