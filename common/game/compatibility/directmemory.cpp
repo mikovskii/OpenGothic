@@ -4221,7 +4221,7 @@ void DirectMemory::drawSpriteMap(Tempest::Painter& p) {
   const auto transform = hero->transform();
   const float angle = std::atan2(transform.at(0,0),transform.at(0,2))+(rotate ? float(M_PI)*0.5f : 0.f);
   const float sine = std::sin(angle), cosine = std::cos(angle);
-  const float half = 8.f*size/float(uiHeight);
+  const float half = 8.f*uiBarScale; // the mod draws a 16 pixel sprite, too small for a high density screen
   const auto vertex = [&](float dx, float dy) {
     return Tempest::PointF(x+cosine*dx-sine*dy,y+sine*dx+cosine*dy);
     };
