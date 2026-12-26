@@ -34,3 +34,32 @@ struct DialogShot {
     return best;
     }
   };
+
+// View of the hero at a workplace: over the right shoulder by default (45 degrees).
+struct WorkShot {
+  // `freeRange(angle)` returns a distance to the obstacle, limited by Open: the camera needs about 200.
+  static constexpr float Open  = 250.f;
+  // Less space than this turns into a view of the head from above.
+  static constexpr float Tight = 180.f;
+
+  template<class F>
+  static float pick(F freeRange) {
+    const float right = freeRange(45.f);
+    const float left  = freeRange(-45.f);
+    // shelves and hanging things around stoves and tables: left side is taken, if it is much more open
+    float best  = left>right*1.3f ? -45.f : 45.f;
+    float range = std::max(right,left);
+    if(range>=Tight)
+      return best;
+    for(float a:{75.f,-75.f,105.f,-105.f,135.f,-135.f}) {
+      const float r = freeRange(a);
+      if(r>=Tight)
+        return a;
+      if(r>range+10.f) {
+        best  = a;
+        range = r;
+        }
+      }
+    return best;
+    }
+  };

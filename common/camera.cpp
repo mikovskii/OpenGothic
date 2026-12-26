@@ -228,15 +228,11 @@ void Camera::setMode(const Camera::Mode m) {
                       def.best_azimuth,
                       def.best_rot_z);
   if(auto pl = Gothic::inst().player(); pl!=nullptr && camMod==Mobsi && def.min_azimuth==0.f && def.best_azimuth==45.f) {
-    // Default view of a workplace is from the right side. Take the left one, if it is much more open:
-    // there are walls, shelves and hanging things around stoves and tables.
-    static const float open = 400.f;
-    Vec3 at;
-    const auto  bone  = pl->cameraBone();
-    const float right = freeRange(bone,state.spin+rotBest,open,at);
-    const float left  = freeRange(bone,state.spin+Vec3(rotBest.x,-rotBest.y,rotBest.z),open,at);
-    if(left>right*1.3f)
-      rotBest.y = -rotBest.y;
+    const auto bone = pl->cameraBone();
+    rotBest.y = WorkShot::pick([&](float angle) {
+      Vec3 at;
+      return freeRange(bone,state.spin+Vec3(rotBest.x,angle,rotBest.z),WorkShot::Open,at);
+      });
     }
   state.spin += rotBest;
   }

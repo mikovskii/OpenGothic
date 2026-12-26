@@ -28,5 +28,14 @@ int main() {
   assert(DialogShot::pick(200,1,60,partial).angle==60);
   auto blocked = [](float a) { return a==60 ? 100.f : 200.f; };
   assert(DialogShot::pick(200,1,60,blocked).angle==45);
+
+  // workplace: right side, if there is enough space, even when the left one is wider
+  assert(WorkShot::pick([](float)   { return 250.f; })==45);
+  assert(WorkShot::pick([](float a) { return a>0 ? 200.f : 250.f; })==45);
+  assert(WorkShot::pick([](float a) { return a>0 ? 178.f : 250.f; })==-45);
+  // anvil between a wall and a post
+  assert(WorkShot::pick([](float a) { return a==105 ? 250.f : a==75 ? 143.f : a==45 ? 24.f : 4.f; })==105);
+  // nothing is good: the most free one
+  assert(WorkShot::pick([](float a) { return a==-75 ? 120.f : 50.f; })==-75);
   return 0;
   }
