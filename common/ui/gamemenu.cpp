@@ -1620,5 +1620,8 @@ void GameMenu::setPlayer(const Npc &pl) {
     set(string_frm("MENU_ITEM_TALENT_",i,"_SKILL"), strEnum(talV->get_string(i),sk,textBuf));
     set(string_frm("MENU_ITEM_TALENT_",i),          string_frm(val,"%"));
     }
+  for(auto& i:hItems)
+    if(i.handle!=nullptr)
+      i.handle->text[0] = std::string(Archolos::statusTitle(i.name,i.handle->text[0]));
   openScripts();
   }

@@ -135,5 +135,11 @@ int main(int argc, char** argv) {
   assert(slots[ao+1].handle->on_chg_set_option=="zCloudShadowScale");
   fill("MENU_MAIN");
   assert(!Archolos::updateGraphicsOptions(slots,IMenu::item_count));
+
+  // the long Russian title makes room for its value, other texts stay
+  const std::string_view mana = "\xC2\xEE\xF1\xF1\xF2\xE0\xED\xEE\xE2\xEB\xE5\xED\xE8\xE5" " " "\xEC\xE0\xED\xFB";
+  assert(Archolos::statusTitle("MENU_ITEM_MANAREGEN_TITLE",mana).size()==11);
+  assert(Archolos::statusTitle("MENU_ITEM_MANAREGEN_TITLE","Mana regeneration")=="Mana regeneration");
+  assert(Archolos::statusTitle("MENU_ITEM_TALENT_5_TITLE",mana)==mana);
   return save && load && resume ? 0 : 2;
   }
