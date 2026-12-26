@@ -1070,6 +1070,8 @@ uint64_t MainWindow::tick() {
   dialogs.tick(dt);
   inventory.tick(dt);
   Gothic::inst().tick(dt);
+  auto world = Gothic::inst().world();
+  inventory.setCovered(document.isActive() || (world!=nullptr && world->script().isSpriteMapOpen()));
   player.tickFocus();
 
   if(dialogs.isActive())

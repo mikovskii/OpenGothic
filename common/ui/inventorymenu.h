@@ -4,6 +4,7 @@
 #include <Tempest/Texture2d>
 #include <Tempest/Timer>
 
+#include "utils/gamepad.h"
 #include "graphics/inventoryrenderer.h"
 #include "ui/inventoryicons.h"
 #include "game/inventory.h"
@@ -62,6 +63,13 @@ class InventoryMenu : public Tempest::Widget {
     /// Panels in the style of Modern Input, see modernInventory in Gothic.ini.
     static bool    isModern();
     void           setPad(bool active, bool sony, bool quickEdit);
+    /// Hides the open inventory while a document or a map is read.
+    void           setCovered(bool c) { covered = c; }
+    /// Strip of hints for the gamepad at the bottom of the screen.
+    using PadChord = std::pair<Gamepad::Button,Gamepad::Command>;
+    void           drawPadChords(Tempest::Painter& p, const std::vector<PadChord>& chords);
+    void           drawPadChordsTip(Tempest::Painter& p);
+    void           drawPadClose(Tempest::Painter& p);
     void           setQuickItems(std::vector<size_t>&& items) { quickItems = std::move(items); }
     /// Middle and cell size of the quick item cross.
     Tempest::Point quickEditCenter() const;
@@ -165,6 +173,7 @@ class InventoryMenu : public Tempest::Widget {
       std::string_view     text;
       };
     InventoryIcons            icons;
+    bool                      covered    = false;
     Focus                     focus      = Focus::Grid;
     size_t                    equipSel   = 0;
     size_t                    replaceSel = 0;
@@ -223,6 +232,7 @@ class InventoryMenu : public Tempest::Widget {
     int           equipSet() const;
     void          acceptReplacement();
     std::vector<Hint> hints() const;
+    Hint          padHint(InventoryIcons::Icon i, std::string_view text) const;
 
     void          drawModern    (Tempest::Painter& p, DrawPass pass);
     void          drawPanel     (Tempest::Painter& p, const Tempest::Rect& r);
@@ -238,6 +248,6 @@ class InventoryMenu : public Tempest::Widget {
     void          drawTabs      (Tempest::Painter& p, int x, int y);
     void          drawEquipment (Tempest::Painter& p, DrawPass pass, const Tempest::Rect& panel);
     void          drawCard      (Tempest::Painter& p, int x, int y);
-    void          drawHints     (Tempest::Painter& p);
+    void          drawHints     (Tempest::Painter& p, const std::vector<Hint>& list);
     std::string   panelTitle() const;
   };

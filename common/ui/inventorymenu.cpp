@@ -545,6 +545,8 @@ void InventoryMenu::paintEvent(PaintEvent &e) {
     return;
   renderer.reset();
   drawHudItems();
+  if(covered)
+    return;
 
   Painter p(e);
   drawAll(p,*player,DrawPass::Back);
@@ -576,7 +578,7 @@ void InventoryMenu::drawHudItems() {
   }
 
 void InventoryMenu::paintNumOverlay(PaintEvent& e) {
-  if(player==nullptr || state==State::Closed)
+  if(player==nullptr || state==State::Closed || covered)
     return;
 
   Painter p(e);

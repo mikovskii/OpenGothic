@@ -206,6 +206,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("GAMEPAD", "quickPanel",       1);
   defaults->set("GAMEPAD", "quickPanelScale",  1.f);
   defaults->set("GAMEPAD", "quickSets",        3);
+  defaults->set("GAMEPAD", "chordsTip",        1); // until the first chord
 
   defaults->set("GAME", "animatedWindows",     1);
   defaults->set("GAME", "subTitles",           1);

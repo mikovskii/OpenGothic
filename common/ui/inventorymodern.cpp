@@ -538,6 +538,53 @@ std::string InventoryMenu::panelTitle() const {
   return inv + " - " + categories[category].name;
   }
 
+InventoryMenu::Hint InventoryMenu::padHint(InventoryIcons::Icon i, std::string_view text) const {
+  static const char* xbox[] = {"A","B","X","Y"};
+  return Hint{i, padSony ? "" : xbox[int(i)-int(InventoryIcons::PadCross)], text};
+  }
+
+void InventoryMenu::drawPadChords(Painter& p, const std::vector<PadChord>& chords) {
+  using Gamepad::Command;
+  using B = Gamepad::Button;
+  using I = InventoryIcons;
+  static const std::string journal=ru("Журнал"), status=ru("Персонаж"), map=ru("Карта"), save=ru("Сохранить"), load=ru("Загрузить");
+  std::vector<Hint> list;
+  for(auto& [b,cmd]:chords) {
+    std::string_view text;
+    switch(cmd) {
+      case Command::OpenJournal: text = journal; break;
+      case Command::OpenStatus:  text = status;  break;
+      case Command::OpenMap:     text = map;     break;
+      case Command::QuickSave:   text = save;    break;
+      case Command::QuickLoad:   text = load;    break;
+      default:                   continue;
+      }
+    switch(b) {
+      case B::South:         list.push_back(padHint(I::PadCross,   text)); break;
+      case B::East:          list.push_back(padHint(I::PadCircle,  text)); break;
+      case B::West:          list.push_back(padHint(I::PadSquare,  text)); break;
+      case B::North:         list.push_back(padHint(I::PadTriangle,text)); break;
+      case B::RightShoulder: list.push_back({I::Count, padSony ? "R1"      : "RB",   text}); break;
+      case B::RightTrigger:  list.push_back({I::Count, padSony ? "R2"      : "RT",   text}); break;
+      case B::Menu:          list.push_back({I::Count, padSony ? "Options" : "Menu", text}); break;
+      case B::View:          list.push_back({I::Count, padSony ? "Create"  : "View", text}); break;
+      default:                    break;
+      }
+    }
+  if(!list.empty())
+    drawHints(p,list);
+  }
+
+void InventoryMenu::drawPadChordsTip(Painter& p) {
+  static const std::string tip = ru("Держать: журнал, персонаж, карта, сохранение");
+  drawHints(p,{{InventoryIcons::Count, padSony ? "L1" : "LB", tip}});
+  }
+
+void InventoryMenu::drawPadClose(Painter& p) {
+  static const std::string close = ru("Закрыть");
+  drawHints(p,{padHint(InventoryIcons::PadCircle,close)});
+  }
+
 std::vector<InventoryMenu::Hint> InventoryMenu::hints() const {
   using I = InventoryIcons;
   static const std::string use=ru("Применить"), drop=ru("Выбросить"), cat=ru("Раздел"), set=ru("Набор"), quick=ru("Быстрые предметы"),
@@ -545,10 +592,7 @@ std::vector<InventoryMenu::Hint> InventoryMenu::hints() const {
       cross=ru("Крестовина"), take=ru("Взять"), give=ru("Отдать"), stack=ru("Всё сразу"), all=ru("Забрать всё"), side=ru("Сторона"),
       buy=ru("Купить"), sell=ru("Продать"), l1cross = (padSony ? "L1 + " : "LB + ")+cross, l1crossX = "LB + "+cross;
   const std::string_view l1r1 = padSony ? "L1/R1" : "LB/RB", l2r2 = padSony ? "L2/R2" : "LT/RT", l3 = padSony ? "L3" : "LS";
-  auto pad = [this](I::Icon i, const std::string& t) {
-    static const char* xbox[] = {"A","B","X","Y"};
-    return Hint{i, padSony ? "" : xbox[int(i)-int(I::PadCross)], t};
-    };
+  auto pad = [this](I::Icon i, const std::string& t) { return padHint(i,t); };
   auto key = [](std::string_view k, const std::string& t) { return Hint{I::Count,k,t}; };
 
   if(state==State::Equip) {
@@ -572,14 +616,13 @@ std::vector<InventoryMenu::Hint> InventoryMenu::hints() const {
   return ret;
   }
 
-void InventoryMenu::drawHints(Painter& p) {
+void InventoryMenu::drawHints(Painter& p, const std::vector<Hint>& list) {
   if(!padActive)
     return;
   const auto  l    = layout();
   const float unit = float(std::max(1,Resources::font(1.f).pixelSize()));
   auto&       fnt  = Resources::font(28.f*l.k/unit);
   const int   sz   = l.px(38), gap = l.px(10), step = l.px(34);
-  const auto  list = hints();
   auto        size = [&](std::string_view button) {
     return button.empty() ? sz : std::max(sz,fnt.textSize(button).w+l.px(16));
     };
@@ -616,7 +659,7 @@ void InventoryMenu::drawModern(Painter& p, DrawPass pass) {
   const bool back = pass==DrawPass::Back;
 
   if(back)
-    drawHints(p);
+    drawHints(p,hints());
 
   if(state==State::Equip) {
     const Rect panel = l.rect(129,71,PanelW,PanelH);

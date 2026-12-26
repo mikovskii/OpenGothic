@@ -125,6 +125,7 @@ class MainWindow : public Tempest::Window {
     int  quickSets() const;
     void loadGamepadBindings();
     void drawQuickPanel   (Tempest::Painter& p);
+    void drawPadHints     (Tempest::Painter& p);
     void drawQuickCounters(Tempest::PaintEvent& e);
     void padRumble(float low, float high, uint32_t durationMs);
     void tickPadFeedback();
@@ -219,6 +220,7 @@ class MainWindow : public Tempest::Window {
     bool                      padWalk=false;
     Gamepad::Bindings         padBindings;
     bool                      padQuickEdit=false; // assigning quick items in the inventory
+    uint32_t                  padChordTime=0;     // L1 is held, ms
     int                       padQuickSet=0;
     int32_t                   padHealth=-1;
     bool                      padLight=false;

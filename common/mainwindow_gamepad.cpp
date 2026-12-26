@@ -295,6 +295,12 @@ void MainWindow::padCommand(Command cmd) {
       break;
     }
 
+  if(Command::OpenJournal<=cmd && cmd<=Command::QuickLoad && (padMask & PadButton::LeftShoulder)!=PadButton::None &&
+     Gothic::settingsGetI("GAMEPAD","chordsTip")!=0) {
+    Gothic::settingsSetI("GAMEPAD","chordsTip",0);
+    Gothic::flushSettings();
+    }
+
   switch(cmd) {
     case Command::Quick0:
     case Command::Quick1:
@@ -440,6 +446,30 @@ void MainWindow::useQuickItem(int slot) {
     }
   }
 
+void MainWindow::drawPadHints(Painter& p) {
+  if(!padActive)
+    return;
+  if(document.isActive()) {
+    inventory.drawPadClose(p);
+    return;
+    }
+  auto world = Gothic::inst().world();
+  if(gamepadContext()!=Context::World || world==nullptr || Gothic::inst().isDesktop() ||
+     !world->script().isStatusVisible() || world->script().isSpriteMapOpen())
+    return;
+  // a quick press belongs to a player who knows the chord
+  if(padChordTime>=200) {
+    std::vector<InventoryMenu::PadChord> chords;
+    for(auto b:{PadButton::RightShoulder,PadButton::RightTrigger,PadButton::North,PadButton::West,PadButton::East,PadButton::South,
+                PadButton::Menu,PadButton::View})
+      chords.emplace_back(b,padBindings.action(Context::World,b,PadButton::LeftShoulder,false).command);
+    inventory.drawPadChords(p,chords);
+    }
+  else if(padChordTime==0 && Gothic::settingsGetI("GAMEPAD","chordsTip")!=0) {
+    inventory.drawPadChordsTip(p);
+    }
+  }
+
 void MainWindow::drawQuickPanel(Painter& p) {
   quickSlots.clear();
   quickCount.clear();
@@ -460,6 +490,7 @@ void MainWindow::drawQuickPanel(Painter& p) {
           all.push_back(cls);
     inventory.setQuickItems(std::move(all));
     }
+  drawPadHints(p);
   const int  mode = Gothic::settingsGetI("GAMEPAD","quickPanel");
   const bool hud  = mode==2 || (mode==1 && padActive);
   if(world==nullptr || pl==nullptr)
@@ -611,6 +642,7 @@ void MainWindow::tickPadFeedback() {
 
 void MainWindow::tickGamepad(uint64_t dt) {
   tickPadFeedback();
+  padChordTime = (padMask & PadButton::LeftShoulder)!=PadButton::None ? padChordTime+uint32_t(dt) : 0;
 
   auto camera = Gothic::inst().camera();
   auto pl     = Gothic::inst().player();
