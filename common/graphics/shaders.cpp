@@ -208,6 +208,28 @@ void Shaders::compileShaders() noexcept {
       }
     lightsRq = device.pipeline(Triangles, state, vsLight, fsLight);
     }
+  if(opts.doRayQuery) {
+    sh           = GothicShader::get("light_rq_at_half.frag.sprv");
+    fsLight      = device.shader(sh.data,sh.len);
+    lightsRqHalf = device.pipeline(Triangles, state, vsLight, fsLight);
+
+    RenderState fsq;
+    fsq.setZTestMode    (RenderState::ZTestMode::Always);
+    fsq.setZWriteEnabled(true);
+    sh              = GothicShader::get("triangle.vert.sprv");
+    auto vsFsq      = device.shader(sh.data,sh.len);
+    sh              = GothicShader::get("light_half_depth.frag.sprv");
+    auto fsDepth    = device.shader(sh.data,sh.len);
+    lightsHalfDepth = device.pipeline(Triangles, fsq, vsFsq, fsDepth);
+
+    fsq.setZTestMode    (RenderState::ZTestMode::NoEqual);
+    fsq.setZWriteEnabled(false);
+    fsq.setBlendSource  (RenderState::BlendMode::One);
+    fsq.setBlendDest    (RenderState::BlendMode::One);
+    sh              = GothicShader::get("light_upsample.frag.sprv");
+    auto fsUpsample = device.shader(sh.data,sh.len);
+    lightsUpsample  = device.pipeline(Triangles, fsq, vsFsq, fsUpsample);
+    }
   if(Shaders::isVsmSupported()) {
     sh      = GothicShader::get("light_vsm.frag.sprv");
     fsLight = device.shader(sh.data,sh.len);

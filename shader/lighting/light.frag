@@ -8,6 +8,7 @@
 
 #include "lighting/rt/rt_common.glsl"
 #include "lighting/tonemapping.glsl"
+#include "lighting/light_half.glsl"
 #include "scene.glsl"
 #include "common.glsl"
 
@@ -86,8 +87,14 @@ bool isShadow(vec3 rayOrigin, vec3 direction, float R) {
   }
 
 void main() {
-  vec2  scr = (gl_FragCoord.xy/vec2(textureSize(depth,0)))*2.0-1.0;
-  float z   = texelFetch(depth, ivec2(gl_FragCoord.xy), 0).x;
+#if defined(HALF_RES)
+  const ivec2 frag = halfToFull(ivec2(gl_FragCoord.xy), textureSize(depth,0));
+#else
+  const ivec2 frag = ivec2(gl_FragCoord.xy);
+#endif
+
+  vec2  scr = ((vec2(frag)+0.5)/vec2(textureSize(depth,0)))*2.0-1.0;
+  float z   = texelFetch(depth, frag, 0).x;
 
   vec4 pos = scene.viewProjectLwcInv*vec4(scr.x,scr.y,z,1.0);
   pos.xyz/=pos.w;
@@ -102,7 +109,7 @@ void main() {
   if(factor>1.0)
     discard;
 
-  const vec3 normal = normalFetch(gbufNormal, ivec2(gl_FragCoord.xy));
+  const vec3 normal = normalFetch(gbufNormal, frag);
 
   float lambert = max(0.0,-dot(normalize(ldir),normal));
   float light   = (lambert/max(factor, 0.005)) * (smoothFactor*smoothFactor);
@@ -118,8 +125,12 @@ void main() {
   //outColor     = vec4(light,light,light,0.0);
   //outColor     = vec4(d.rgb*color*vec3(light),0.0);
 
-  const vec3 d      = texelFetch(gbufDiffuse, ivec2(gl_FragCoord.xy), 0).xyz;
+#if defined(HALF_RES)
+  const vec3 linear = vec3(1); // applied in light_upsample.frag
+#else
+  const vec3 d      = texelFetch(gbufDiffuse, frag, 0).xyz;
   const vec3 linear = textureAlbedo(d.rgb);
+#endif
 
   vec3 ret = linear * (color * light) * max(1.0, scene.exposure) * Fd_Lambert * 0.25;
 

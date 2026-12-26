@@ -110,7 +110,10 @@ class Renderer final {
     void drawGWater       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& view);
     void drawShadowMap    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId, WorldView& view);
     void drawShadowResolve(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
+    bool isHalfResLights  () const;
+    void prepareLights    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawLights       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
+    void drawLightVolumes (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view, const Tempest::RenderPipeline& pso);
     void drawSky          (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawAmbient      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawTonemapping  (Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
@@ -195,6 +198,8 @@ class Renderer final {
 
     struct Lights {
       Tempest::RenderPipeline* directLightPso = nullptr;
+      Tempest::Attachment      half;
+      Tempest::ZBuffer         halfDepth;
       } lights;
 
     struct {

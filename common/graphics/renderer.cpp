@@ -713,6 +713,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
   prepareGi  (cmd, wview);
   prepareMicrorendering(cmd, wview);
   prepareSurfels(cmd, wview);
+  prepareLights (cmd, wview);
 
   cmd.setFramebuffer({{sceneLinear, Tempest::Discard, Tempest::Preserve}}, {zbuffer, Tempest::Readonly});
   drawShadowResolve(cmd, wview);
@@ -1880,6 +1881,39 @@ void Renderer::drawShadowResolve(Encoder<CommandBuffer>& cmd, const WorldView& w
   cmd.draw(nullptr, 0, 3);
   }
 
+bool Renderer::isHalfResLights() const {
+  // Cost of ray traced shadows is a cost of a pixel, not of a ray. On high-density screens
+  // full resolution takes tens of milliseconds, once a few lights cover the view.
+  constexpr int64_t maxPixels = 1920*1200;
+  return lights.directLightPso==&shaders.lightsRq && int64_t(zbuffer.w())*int64_t(zbuffer.h())>maxPixels;
+  }
+
+void Renderer::prepareLights(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
+  if(!isHalfResLights() || wview.lights().size()==0) {
+    Resources::recycle(std::move(lights.half));
+    Resources::recycle(std::move(lights.halfDepth));
+    return;
+    }
+
+  auto&      device = Resources::device();
+  const Size size   = Size((zbuffer.w()+1)/2, (zbuffer.h()+1)/2);
+  if(lights.half.size()!=size) {
+    Resources::recycle(std::move(lights.half));
+    Resources::recycle(std::move(lights.halfDepth));
+    lights.half      = device.attachment(TextureFormat::R11G11B10UF, uint32_t(size.w), uint32_t(size.h));
+    lights.halfDepth = device.zbuffer(zBufferFormat, uint32_t(size.w), uint32_t(size.h));
+    }
+
+  cmd.setFramebuffer({{lights.half, Vec4(0), Tempest::Preserve}}, {lights.halfDepth, 1.f, Tempest::Discard});
+  cmd.setDebugMarker("Point lights: depth");
+  cmd.setBinding(0, zbuffer, Sampler::nearest());
+  cmd.setPipeline(shaders.lightsHalfDepth);
+  cmd.draw(nullptr, 0, 3);
+
+  cmd.setDebugMarker("Point lights: half resolution");
+  drawLightVolumes(cmd, wview, shaders.lightsRqHalf);
+  }
+
 void Renderer::drawLights(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   static bool light = true;
   if(!light || wview.lights().size()==0)
@@ -1888,19 +1922,33 @@ void Renderer::drawLights(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   if(settings.shadowMethod==ShadowMethod::SoftwareRayTracing && !rtsm.outputImageClr.isEmpty())
     return;
 
-  auto& scene   = wview.sceneGlobals();
   cmd.setDebugMarker("Point lights");
+  if(isHalfResLights()) {
+    cmd.setBinding(0, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
+    cmd.setBinding(1, gbufDiffuse, Sampler::nearest());
+    cmd.setBinding(2, gbufNormal,  Sampler::nearest());
+    cmd.setBinding(3, zbuffer,     Sampler::nearest());
+    cmd.setBinding(4, lights.half, Sampler::nearest());
+    cmd.setPipeline(shaders.lightsUpsample);
+    cmd.draw(nullptr, 0, 3);
+    return;
+    }
+  drawLightVolumes(cmd, wview, *lights.directLightPso);
+  }
+
+void Renderer::drawLightVolumes(Encoder<CommandBuffer>& cmd, const WorldView& wview, const RenderPipeline& pso) {
+  auto& scene = wview.sceneGlobals();
 
   cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
   cmd.setBinding(1, gbufDiffuse, Sampler::nearest());
   cmd.setBinding(2, gbufNormal,  Sampler::nearest());
   cmd.setBinding(3, zbuffer,     Sampler::nearest());
   cmd.setBinding(4, wview.lights().lightsSsbo());
-  if(lights.directLightPso==&shaders.lightsVsm) {
+  if(&pso==&shaders.lightsVsm) {
     cmd.setBinding(5, vsm.pageTblOmni);
     cmd.setBinding(6, vsm.pageData);
     }
-  if(lights.directLightPso==&shaders.lightsRq) {
+  if(&pso==&shaders.lightsRq || &pso==&shaders.lightsRqHalf) {
     cmd.setBinding(6, scene.rtScene.tlas);
     cmd.setBinding(7, Sampler::bilinear());
     cmd.setBinding(8, scene.rtScene.tex);
@@ -1912,7 +1960,7 @@ void Renderer::drawLights(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   auto  originLwc = scene.originLwc;
   auto& ibo       = Resources::cubeIbo();
   cmd.setPushData(&originLwc, sizeof(originLwc));
-  cmd.setPipeline(*lights.directLightPso);
+  cmd.setPipeline(pso);
   cmd.draw(nullptr,ibo, 0,ibo.size(), 0,wview.lights().size());
   }
 
