@@ -5,6 +5,7 @@
 
 #include <zenkit/world/VobTree.hh>
 
+#include "world/groundfog.h"
 #include "graphics/mesh/landscape.h"
 #include "graphics/meshobjects.h"
 #include "graphics/mesh/protomesh.h"
@@ -64,6 +65,17 @@ class WorldView {
 
     void  setWetness(float v) { wet = v; }
     float wetness() const { return wet; }
+
+    struct FogMap {
+      Tempest::StorageBuffer cells;
+      Tempest::Vec2          origin;
+      float                  cell = 1;
+      uint32_t               w = 0, h = 0;
+      };
+    void          setFogMap(const GroundFogMap& m);
+    void          setFog(const FogState& f) { fogState = f; }
+    const FogState& fog() const { return fogState; }
+    const FogMap& fogMap() const { return groundFog; }
     void  setRoofView(bool enabled, bool update, const Tempest::Matrix4x4& m);
 
     void updateFrustrum (const Frustrum fr[]);
@@ -115,6 +127,8 @@ class WorldView {
     LightningFx   lightningFx;
     Landscape     land;
     float         wet = 0;
+    FogMap        groundFog;
+    FogState      fogState;
 
     bool needToUpdateCmd(uint8_t frameId) const;
     void invalidateCmd();

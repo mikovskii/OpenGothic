@@ -126,6 +126,7 @@ class Renderer final {
     void drawReflections  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawUnderwater   (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawFog          (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
+    void drawGroundFog    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawSunMoon      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawSunMoon      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool isSun);
 
@@ -162,6 +163,7 @@ class Renderer final {
       bool           zEnvMappingEnabled = false;
       bool           zCloudShadowScale  = false;
       bool           wetSurfaces        = true;
+      bool           groundFog          = true;
       bool           zFogRadial         = false;
 
       bool           zWaterAniEnabled   = true;
@@ -241,6 +243,10 @@ class Renderer final {
       uint64_t                  time   = 0;
       bool                      update = false;
       } roof;
+
+    struct {
+      Tempest::Attachment     raw, blur, depth; // half resolution
+      } groundFog;
 
     struct SSAO {
       Tempest::TextureFormat    aoFormat = Tempest::TextureFormat::R8;

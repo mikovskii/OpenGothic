@@ -216,6 +216,7 @@ void LightningFx::drawTranslucent(Encoder<CommandBuffer>& cmd, uint8_t fId) {
     }
   cmd.setBinding(PfxBucket::L_Scene, scene.uboGlobal[SceneGlobals::V_Main]);
   cmd.setBinding(PfxBucket::L_Pfx,   gpu[fId]);
+  cmd.setBinding(PfxBucket::L_GDepth, *scene.sceneDepth, Sampler::nearest());
   cmd.setPipeline(*pso);
   cmd.draw(nullptr, 0, 6, 0, MaxSegments);
   }

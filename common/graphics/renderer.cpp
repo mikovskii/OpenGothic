@@ -129,6 +129,7 @@ void Renderer::setupSettings() {
       }
   }
 
+  settings.groundFog          = Gothic::settingsGetI("VIDEO","groundFog")!=0;
   settings.wetSurfaces        = Gothic::settingsGetI("VIDEO","wetSurfaces")!=0;
 
   settings.zVidBrightness     = Gothic::settingsGetF("VIDEO","zVidBrightness");
@@ -778,6 +779,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
     cmd.setDebugMarker("Underwater");
     drawUnderwater(cmd, wview);
     } else {
+    drawGroundFog(cmd, wview);
     cmd.setDebugMarker("Fog");
     drawFog(cmd, wview);
     }
@@ -924,6 +926,79 @@ void Renderer::drawFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const Worl
     case PathTrace:
       return;
     }
+  cmd.draw(nullptr, 0, 3);
+  }
+
+void Renderer::drawGroundFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview) {
+  const auto& fog = wview.fog();
+  const auto& map = wview.fogMap();
+  const float ground = map.cells.isEmpty() ? 0.f : fog.ground;
+  if(!settings.groundFog || sky.quality==PathTrace || (ground<=0 && fog.zone<=0)) {
+    Resources::recycle(std::move(groundFog.raw));
+    Resources::recycle(std::move(groundFog.blur));
+    Resources::recycle(std::move(groundFog.depth));
+    return;
+    }
+
+  const int w = (sceneLinear.w()+1)/2, h = (sceneLinear.h()+1)/2;
+  if(groundFog.raw.w()!=w || groundFog.raw.h()!=h) {
+    Resources::recycle(std::move(groundFog.raw));
+    Resources::recycle(std::move(groundFog.blur));
+    Resources::recycle(std::move(groundFog.depth));
+    groundFog.raw   = Resources::device().attachment(TextureFormat::RGBA16F,uint32_t(w),uint32_t(h));
+    groundFog.blur  = Resources::device().attachment(TextureFormat::RGBA16F,uint32_t(w),uint32_t(h));
+    groundFog.depth = Resources::device().attachment(TextureFormat::R32F,   uint32_t(w),uint32_t(h));
+    }
+
+  struct Push {
+    Vec3   zoneColor;
+    float  zone     = 0;
+    Vec2   origin;
+    float  cellInv  = 0;
+    float  ground   = 0;
+    IVec2  dim;
+    float  zoneTint = 0;
+    float  zoneSky  = 0;
+    } push;
+  // the hue only: the light of the world makes it dark or bright
+  push.zoneColor = Vec3(std::pow(fog.color.x,1.8f),std::pow(fog.color.y,1.8f),std::pow(fog.color.z,1.8f));
+  push.zoneColor = push.zoneColor*(0.6f/std::max({push.zoneColor.x,push.zoneColor.y,push.zoneColor.z,0.001f}));
+  push.zone      = fog.zone;
+  push.origin    = map.origin;
+  push.cellInv   = 1.f/map.cell;
+  push.ground    = ground;
+  push.dim       = IVec2(int(map.w),int(map.h));
+  push.zoneTint  = fog.colored;
+  push.zoneSky   = fog.sky;
+
+  auto& scene = wview.sceneGlobals();
+  cmd.setDebugMarker("GroundFog");
+  cmd.setFramebuffer({{groundFog.raw, Tempest::Discard, Tempest::Preserve}, {groundFog.depth, Tempest::Discard, Tempest::Preserve}});
+  cmd.setPushData(push);
+  cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
+  cmd.setBinding(1, zbuffer, Sampler::nearest());
+  if(shadowMap[1].isEmpty())
+    cmd.setBinding(2, Resources::fallbackBlack(), Sampler::nearest()); else
+    cmd.setBinding(2, shadowMap[1], Sampler::nearest());
+  if(map.cells.isEmpty())
+    cmd.setBinding(3, scene.uboGlobal[SceneGlobals::V_Main]); else // not read
+    cmd.setBinding(3, map.cells);
+  cmd.setBinding(4, sky.irradianceLut);
+  cmd.setPipeline(shaders.groundFog);
+  cmd.draw(nullptr, 0, 3);
+
+  cmd.setFramebuffer({{groundFog.blur, Tempest::Discard, Tempest::Preserve}});
+  cmd.setBinding(0, groundFog.raw,   Sampler::nearest());
+  cmd.setBinding(1, groundFog.depth, Sampler::nearest());
+  cmd.setPipeline(shaders.groundFogBlur);
+  cmd.draw(nullptr, 0, 3);
+
+  cmd.setFramebuffer({{sceneLinear, Tempest::Preserve, Tempest::Preserve}});
+  cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
+  cmd.setBinding(1, zbuffer,         Sampler::nearest());
+  cmd.setBinding(2, groundFog.blur,  Sampler::nearest());
+  cmd.setBinding(3, groundFog.depth, Sampler::nearest());
+  cmd.setPipeline(shaders.groundFogApply);
   cmd.draw(nullptr, 0, 3);
   }
 

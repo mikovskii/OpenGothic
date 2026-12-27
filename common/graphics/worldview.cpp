@@ -147,6 +147,17 @@ void WorldView::setRoofView(bool enabled, bool update, const Matrix4x4& m) {
   sGlobal.roofView    = m;
   }
 
+void WorldView::setFogMap(const GroundFogMap& m) {
+  const auto cells = m.build();
+  if(cells.empty())
+    return;
+  groundFog.cells  = Resources::device().ssbo(cells);
+  groundFog.origin = m.origin;
+  groundFog.cell   = m.cell;
+  groundFog.w      = m.w;
+  groundFog.h      = m.h;
+  }
+
 void WorldView::drawRoofs(Tempest::Encoder<CommandBuffer>& cmd) {
   visuals.drawRoofs(cmd);
   }

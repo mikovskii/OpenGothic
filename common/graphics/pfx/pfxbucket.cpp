@@ -773,6 +773,9 @@ void PfxBucket::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const 
     cmd.setBinding(L_Shadow1,  *scene.shadowMap[1],Resources::shadowSampler());
     }
 
+  if(view==SceneGlobals::V_Main && !mat.isSolid() && !mat.isSceneInfoRequired())
+    cmd.setBinding(L_GDepth, *scene.sceneDepth, Sampler::nearest());
+
   if(view==SceneGlobals::V_Main && mat.isSceneInfoRequired()) {
     cmd.setBinding(L_SceneClr, *scene.sceneColor, Sampler::bilinear(ClampMode::MirroredRepeat));
     cmd.setBinding(L_GDepth,   *scene.sceneDepth, Sampler::nearest (ClampMode::MirroredRepeat));

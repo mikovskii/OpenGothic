@@ -134,6 +134,9 @@ void Shaders::compileShaders() noexcept {
   ambientLight       = ambientLightShader("ambient_light");
   ambientLightSsao   = ambientLightShader("ambient_light_ssao");
   ambientLightSurf   = ambientLightShader("ambient_light_surf");
+  groundFog          = postEffect("ground_fog");
+  groundFogBlur      = postEffect("ground_fog_blur");
+  groundFogApply     = fogShader("ground_fog_apply");
   wetSurface         = wetSurfaceShader("wet_surface",       RenderState::BlendMode::DstColor, RenderState::BlendMode::Zero);
   wetSurfaceGloss    = wetSurfaceShader("wet_surface_gloss", RenderState::BlendMode::One,      RenderState::BlendMode::One);
   if(opts.doRtScene && opts.doRayQuery)

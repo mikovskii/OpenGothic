@@ -172,6 +172,7 @@ void RainFx::drawTranslucent(Encoder<CommandBuffer>& cmd, uint8_t fId) {
       }
     cmd.setBinding(PfxBucket::L_Scene, scene.uboGlobal[SceneGlobals::V_Main]);
     cmd.setBinding(PfxBucket::L_Pfx,   b->gpu[fId]);
+    cmd.setBinding(PfxBucket::L_GDepth, *scene.sceneDepth, Sampler::nearest());
     cmd.setPipeline(*b->pso);
     cmd.draw(nullptr, 0, 6, 0, b->gpu[fId].byteSize()/sizeof(PfxBucket::PfxState));
     }

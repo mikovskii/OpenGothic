@@ -240,6 +240,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("VIDEO", "antiAliasing",   1);
   defaults->set("VIDEO", "zStartupWindowed", CommandLine::inst().isWindowMode() ? 1 : 0);
   defaults->set("VIDEO", "wetSurfaces",    1);
+  defaults->set("VIDEO", "groundFog",      1);
   defaults->set("VIDEO", "rayTracing",     CommandLine::inst().isRayQuery() ? 1 : 0);
 
   defaults->set("SOUND", "musicEnabled",  1);

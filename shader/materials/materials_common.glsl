@@ -139,6 +139,14 @@ layout(binding = L_Shadow0)          uniform sampler2D textureSm0;
 layout(binding = L_Shadow1)          uniform sampler2D textureSm1;
 #endif
 
+#if (MESH_TYPE==T_PFX) && (defined(FORWARD) || defined(EMISSIVE)) && !defined(ATEST)
+#define SOFT_PFX 1
+#endif
+
+#if defined(GL_FRAGMENT_SHADER) && defined(SOFT_PFX)
+layout(binding = L_GDepth  )         uniform sampler2D gbufferDepth;
+#endif
+
 #if defined(GL_FRAGMENT_SHADER) && (defined(WATER) || defined(GHOST))
 layout(binding = L_SceneClr)         uniform sampler2D sceneColor;
 layout(binding = L_GDepth  )         uniform sampler2D gbufferDepth;

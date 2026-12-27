@@ -51,6 +51,7 @@ class Shaders {
     Tempest::RenderPipeline  lightsRqHalf, lightsHalfDepth, lightsUpsample;
     Tempest::RenderPipeline  directLight,  directLightSh, directLightRq;
     Tempest::RenderPipeline  ambientLight, ambientLightSsao, ambientLightSurf;
+    Tempest::RenderPipeline  groundFog, groundFogBlur, groundFogApply;
     Tempest::RenderPipeline  wetSurface, wetSurfaceGloss, wetSurfaceGlossRq;
     Tempest::RenderPipeline  drawDbgNumber;
 

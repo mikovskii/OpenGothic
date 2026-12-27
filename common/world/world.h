@@ -9,6 +9,7 @@
 
 #include <zenkit/World.hh>
 
+#include "groundfog.h"
 #include "graphics/worldview.h"
 #include "graphics/lightgroup.h"
 #include "graphics/meshobjects.h"
@@ -254,6 +255,7 @@ class World final {
     WorldObjects                          wobj;
     Rain                                  rain;
     float                                 rainView = 0;
+    std::vector<FogZone>                  fogZones;
     float                                 wetView  = -1; // unknown till the first frame
     std::vector<NamedStatic>              named;
     size_t                                findStatic(uint32_t id) const;

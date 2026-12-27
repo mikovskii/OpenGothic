@@ -186,6 +186,23 @@ vec4 diffuseTex() {
   }
 #endif
 
+#if defined(SOFT_PFX)
+// Smoke fades out in front of walls and ground, the distance depends on the size of the particle.
+float softEdge() {
+  const float ground = linearDepth(texelFetch(gbufferDepth, ivec2(gl_FragCoord.xy), 0).r, scene.clipInfo);
+  const float self   = linearDepth(gl_FragCoord.z, scene.clipInfo);
+  const vec2  px     = fwidth(shInp.uv);
+  const float size   = self*2.0*scene.projectInv[1][1]*scene.screenResInv.y/max(max(px.x,px.y),0.00001);
+#if defined(EMISSIVE)
+  // small flames keep touching their torch
+  const float fade   = (abs(size)-100.0)*0.25;
+#else
+  const float fade   = abs(size)*0.25;
+#endif
+  return clamp((ground-self)/clamp(fade, 0.5, 60.0), 0.0, 1.0);
+  }
+#endif
+
 #if defined(GBUFFER)
 void mainGBuffer(vec4 t) {
   outDiffuse.rgb = t.rgb;
@@ -339,6 +356,10 @@ void main() {
 
 #if defined(MAT_COLOR)
   t *= shInp.color;
+#endif
+
+#if defined(SOFT_PFX)
+  t.a *= softEdge();
 #endif
 
 #if defined(GBUFFER)

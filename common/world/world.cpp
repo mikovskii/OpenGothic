@@ -64,6 +64,62 @@ const char* materialTag(zenkit::MaterialGroup src) {
   return "UD";
   }
 
+static bool isTree(std::string_view visual) {
+  for(auto s:{"TREE","TANNE"})
+    if(visual.find(s)!=std::string_view::npos)
+      return true;
+  return false;
+  }
+
+static void loadFogVobs(const std::vector<std::shared_ptr<zenkit::VirtualObject>>& vobs, GroundFogMap& map, std::vector<FogZone>& zones) {
+  for(auto& v:vobs) {
+    if(v==nullptr)
+      continue;
+    auto& b = v->bbox;
+    if(v->type==zenkit::VirtualObjectType::zCZoneZFog) {
+      auto& z = reinterpret_cast<const zenkit::VZoneFog&>(*v);
+      FogZone f;
+      f.min           = {b.min.x,b.min.y,b.min.z};
+      f.max           = {b.max.x,b.max.y,b.max.z};
+      f.range         = z.range_center;
+      f.inner         = z.inner_range_percentage;
+      f.color         = Tempest::Vec3(z.color.r,z.color.g,z.color.b)*(1.f/255.f);
+      f.fadeOutSky    = z.fade_out_sky;
+      f.overrideColor = z.override_color;
+      zones.push_back(f);
+      }
+    if(v->visual!=nullptr && b.max.y-b.min.y>500 && isTree(v->visual->name))
+      map.addTree({v->position.x,v->position.y,v->position.z});
+    loadFogVobs(v->children,map,zones);
+    }
+  }
+
+static GroundFogMap loadGround(const zenkit::Mesh& mesh) {
+  auto& ibo = mesh.polygons.vertex_indices;
+  auto& mid = mesh.polygons.material_indices;
+  auto  vec = [&](size_t i) { auto& v = mesh.vertices[ibo[i]]; return Tempest::Vec3(v.x,v.y,v.z); };
+  auto  use = [&](size_t i) {
+    auto& m = mesh.materials[mid[i]];
+    return !m.disable_collision || m.group==zenkit::MaterialGroup::WATER;
+    };
+
+  Tempest::Vec3 min(1.e30f,0,1.e30f), max(-1.e30f,0,-1.e30f);
+  for(size_t i=0; i<mid.size(); ++i)
+    for(size_t r=0; use(i) && r<3; ++r) {
+      const auto v = vec(i*3+r);
+      min.x = std::min(min.x,v.x); max.x = std::max(max.x,v.x);
+      min.z = std::min(min.z,v.z); max.z = std::max(max.z,v.z);
+      }
+  if(min.x>max.x)
+    return GroundFogMap();
+
+  GroundFogMap map(min,max);
+  for(size_t i=0; i<mid.size(); ++i)
+    if(use(i))
+      map.addTriangle(vec(i*3),vec(i*3+1),vec(i*3+2));
+  return map;
+  }
+
 World::World(GameSession& game, std::string_view file, bool startup, std::function<void(int)> loadProgress)
   :wname(std::move(file)), game(game), wsound(game,*this), wobj(*this) {
   const auto* entry = Resources::vdfsIndex().find(wname);
@@ -99,12 +155,22 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
       bsp.sectors           = std::move(world.world_bsp_tree.sectors);
       bsp.leaf_node_indices = std::move(world.world_bsp_tree.leaf_node_indices);
       bsp.sectorsData.resize(bsp.sectors.size());
-      world.world_bsp_tree  = zenkit::BspTree();
+      const auto mode = world.world_bsp_tree.mode;
+      world.world_bsp_tree      = zenkit::BspTree();
+      world.world_bsp_tree.mode = mode;
     }
     loadProgress(50);
 
     wview = wviewFut.get();
     loadProgress(60);
+
+    {
+      GroundFogMap ground;
+      if(world.world_bsp_tree.mode==zenkit::BspTreeType::OUTDOOR)
+        ground = loadGround(worldMesh);
+      loadFogVobs(world.world_vobs,ground,fogZones);
+      wview->setFogMap(ground);
+    }
 
     wdynamic = wdynamicFut.get();
     world.world_mesh = zenkit::Mesh();
@@ -424,6 +490,12 @@ void World::updateAnimation(uint64_t dt) {
   const float wetStep = float(dt)/90000.f;
   wetView = wetView<0 ? wet : wetView+std::clamp(wet-wetView,-wetStep,wetStep);
   wview->setWetness(wetView);
+
+  FogState fog;
+  fog.ground = FogState::groundDensity(game.time(),wetView);
+  fog.addZones(fogZones,game.camera().originLwc());
+  wview->setFog(fog);
+
   const bool covered = wview->tickRain(dt,game.camera().originLwc(),rainView,*wdynamic);
   const float volume  = rainView*(covered || game.camera().isInWater() ? 0.25f : 1.f);
   wsound.tickRain(dt,volume);

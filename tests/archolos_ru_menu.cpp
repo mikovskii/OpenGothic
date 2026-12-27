@@ -139,11 +139,13 @@ int main(int argc, char** argv) {
   // unused rows are gone, the rest stay in order on the first places
   fill("MENU_OPT_GRAPHICS");
   assert(Archolos::updateOptionRows(slots,IMenu::item_count));
-  assert(items()==2+2*3);
+  assert(items()==2+2*4);
   assert(option("MENUITEM_AUTO_SCALING",   "\xCC\xEE\xEA","VIDEO", "wetSurfaces")==1600);
   assert(option("MENUITEM_GRA_SKY_EFFECTS","\xC7\xE0\xF2","ENGINE","zCloudShadowScale")==2250);
   assert(option("MENUITEM_GRA_LOD",        "\xD1\xE3\xEB","VIDEO", "antiAliasing")==2900);
   assert(slots[row("MENUITEM_GRA_LOD_CHOICE")].handle->pos_y==3020);
+  assert(option("MENUITEM_GRA_BLOOD",      "\xD2\xF3\xEC","VIDEO", "groundFog")==3550);
+  assert(slots[row("MENUITEM_GRA_BLOOD_CHOICE")].handle->text[0]=="\xEE\xF2\xEA\xEB|\xE2\xEA\xEB");
   fill("MENU_OPT_EXT");
   assert(Archolos::updateOptionRows(slots,IMenu::item_count));
   assert(items()==2+2*4);
