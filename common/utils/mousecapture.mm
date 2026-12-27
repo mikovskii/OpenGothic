@@ -4,6 +4,7 @@
 
 #if defined(__OSX__)
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 #include <cmath>
 
 using namespace Tempest;
@@ -102,6 +103,23 @@ Tempest::Point MouseCapture::eventDelta(SystemApi::Window* w) {
   const Tempest::Point ret(int(std::trunc(restX)), int(std::trunc(restY)));
   restX -= ret.x;
   restY -= ret.y;
+  return ret;
+  }
+
+std::vector<MouseCapture::ModifierKey> MouseCapture::releasedModifiers() {
+  static const struct { NSEventModifierFlags flag; ModifierKey left, right; } keys[] = {
+    {NSEventModifierFlagShift,   {Event::K_LShift,  kVK_Shift},  {Event::K_RShift,  kVK_RightShift}},
+    {NSEventModifierFlagControl, {Event::K_LControl,kVK_Control},{Event::K_RControl,kVK_RightControl}},
+    {NSEventModifierFlagOption,  {Event::K_LAlt,    kVK_Option}, {Event::K_RAlt,    kVK_RightOption}},
+    {NSEventModifierFlagCommand, {Event::K_LCommand,kVK_Command},{Event::K_RCommand,kVK_RightCommand}},
+    };
+  const auto flags = [NSEvent modifierFlags];
+  std::vector<ModifierKey> ret;
+  for(auto& i:keys)
+    if((flags & i.flag)==0) {
+      ret.push_back(i.left);
+      ret.push_back(i.right);
+      }
   return ret;
   }
 #endif

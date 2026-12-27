@@ -18,8 +18,6 @@ class InventoryIcons final {
       Potion,
       Docs,
       Other,
-      Strength,
-      Dexterity,
       Gold,
       PadCross,
       PadCircle,

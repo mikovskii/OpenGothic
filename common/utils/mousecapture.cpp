@@ -13,4 +13,5 @@ bool  MouseCapture::isFreeRequested()            { return false; }
 void  MouseCapture::set(bool)                   {}
 bool  MouseCapture::isCaptured()                 { return false; }
 Point MouseCapture::eventDelta(SystemApi::Window*) { return Point(); }
+std::vector<MouseCapture::ModifierKey> MouseCapture::releasedModifiers() { return {}; }
 #endif

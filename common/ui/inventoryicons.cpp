@@ -68,10 +68,6 @@ bool shape(InventoryIcons::Icon icon, Pt p) {
     case I::Other:
       return circle(p,16,20.5f,8.5f) || poly(p,{{10.5f,4},{21.5f,4},{18.5f,9},{13.5f,9}}) ||
              poly(p,{{13.5f,10.5f},{18.5f,10.5f},{24,18},{8,18}});
-    case I::Strength:
-      return rect(p,3,12,6,20) || rect(p,7,8,12,24) || rect(p,12,14.5f,20,17.5f) || rect(p,20,8,25,24) || rect(p,26,12,29,20);
-    case I::Dexterity:
-      return ring(p,16,16,13,10.8f) || ring(p,16,16,8,5.8f) || circle(p,16,16,2.8f);
     case I::Gold: {
       const float dx = (p.x-16)/11;
       if(std::abs(dx)>1)

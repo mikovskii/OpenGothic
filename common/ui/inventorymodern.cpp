@@ -378,15 +378,9 @@ void InventoryMenu::drawGrid(Painter& p, DrawPass pass, const Page& page, const 
     }
   }
 
-void InventoryMenu::drawStats(Painter& p, int x0, int x1, int cy) {
+void InventoryMenu::drawGoldModern(Painter& p, int x1, int cy) {
   const auto l  = layout();
   const int  sz = l.px(34);
-  auto stat = [&](int x, InventoryIcons::Icon icon, int32_t val) {
-    icons.draw(p,icon,Rect(x,cy-sz/2,sz,sz),Text);
-    return x+sz+l.px(10)+drawLabel(p,x+sz+l.px(10),cy,string_frm(val),Text,32)+l.px(28);
-    };
-  const int x = stat(x0,InventoryIcons::Strength,player->attribute(ATR_STRENGTH));
-  stat(x,InventoryIcons::Dexterity,player->attribute(ATR_DEXTERITY));
   const string_frm gold(int(player->inventory().goldCount()));
   const int tw = drawLabel(p,x1,cy,gold,Text,32,AlignRight);
   icons.draw(p,InventoryIcons::Gold,Rect(x1-tw-l.px(12)-sz,cy-sz/2,sz,sz),Text);
@@ -671,7 +665,7 @@ void InventoryMenu::drawModern(Painter& p, DrawPass pass) {
       drawTitle(p,panel,panelTitle());
       p.setBrush(Line);
       p.drawRect(panel.x+l.px(81),panel.y+l.px(269),panel.w-l.px(162),std::max(1,l.px(2)));
-      drawStats(p,panel.x+l.px(93),panel.x+l.px(820),panel.y+l.px(309));
+      drawGoldModern(p,panel.x+l.px(820),panel.y+l.px(309));
       drawTabs(p,panel.x-l.px(82),panel.y+l.px(274));
       drawDivider(p,panel.x+l.px(81),panel.x+panel.w-l.px(81),panel.y+l.px(1181),false);
       }
@@ -728,7 +722,7 @@ void InventoryMenu::drawModern(Painter& p, DrawPass pass) {
       drawTitle(p,panel,i==0 ? std::string(name) : panelTitle());
       if(i==0)
         counter(page,pageLocal[0],panel.x+l.px(93),panel.y+l.px(148)); else
-        drawStats(p,panel.x+l.px(93),panel.x+l.px(820),panel.y+l.px(148));
+        drawGoldModern(p,panel.x+l.px(820),panel.y+l.px(148));
       drawDivider(p,panel.x+l.px(81),panel.x+panel.w-l.px(81),panel.y+l.px(1030),false);
       }
     drawGrid(p,pass,page,pageLocal[i],panel.x+l.px(GridX),panel.y+l.px(190),5);

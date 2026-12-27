@@ -248,7 +248,7 @@ class InventoryMenu : public Tempest::Widget {
     void          drawMark      (Tempest::Painter& p, const Tempest::Rect& cell, std::string_view text, int row);
     void          drawTitle     (Tempest::Painter& p, const Tempest::Rect& panel, std::string_view text);
     void          drawGrid      (Tempest::Painter& p, DrawPass pass, const Page& page, const PageLocal& sel, int x, int y, size_t rows);
-    void          drawStats     (Tempest::Painter& p, int x0, int x1, int cy);
+    void          drawGoldModern(Tempest::Painter& p, int x1, int cy);
     void          drawTabs      (Tempest::Painter& p, int x, int y);
     void          drawEquipment (Tempest::Painter& p, DrawPass pass, const Tempest::Rect& panel);
     void          drawCard      (Tempest::Painter& p, int x, int y);

@@ -97,6 +97,7 @@ class MainWindow : public Tempest::Window {
     void processMouse(Tempest::MouseEvent& event, bool enable);
     void tickMouse(uint64_t dt);
     void tickMouseCapture();
+    void releaseLostModifiers();
 
     // see mainwindow_gamepad.cpp
     struct PadEvent {

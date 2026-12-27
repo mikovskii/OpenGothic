@@ -6,6 +6,7 @@
 #include "utils/fileutil.h"
 #include "utils/gthfont.h"
 #include "utils/inifile.h"
+#include "utils/mousecapture.h"
 #include "utils/string_frm.h"
 #include "world/objects/interactive.h"
 #include "world/objects/item.h"
@@ -31,6 +32,12 @@ struct KeySender : SystemApi {
 constexpr uint64_t RepeatDelay = 400, RepeatStep = 110;
 }
 
+
+void MainWindow::releaseLostModifiers() {
+  // does nothing for a key, which isn't pressed for the game
+  for(auto& i:MouseCapture::releasedModifiers())
+    KeySender::send(*this,i.key,i.scancode,false);
+  }
 
 void MainWindow::setupGamepad() {
   if(Gothic::settingsGetI("GAMEPAD","enabled")==0)

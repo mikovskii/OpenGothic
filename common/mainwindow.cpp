@@ -581,9 +581,12 @@ void MainWindow::keyDownEvent(KeyEvent &event) {
     }
 
   if(inventory.isActive()){
-    event.accept();
-    inventory.keyDownEvent(event);
-    if(event.isAccepted()){
+    // Shift of the keyboard switches categories, a gamepad has own buttons for it
+    KeyEvent key(event.key,event.code,padSending ? Event::M_NoModifier : event.modifier,event.type());
+    key.accept();
+    inventory.keyDownEvent(key);
+    if(key.isAccepted()){
+      event.accept();
       uiKeyUp=&inventory;
       return;
       }
@@ -629,7 +632,8 @@ void MainWindow::keyRepeatEvent(KeyEvent& event) {
       return;
     }
   if(uiKeyUp==&inventory){
-    inventory.keyRepeatEvent(event);
+    KeyEvent key(event.key,event.code,padSending ? Event::M_NoModifier : event.modifier,event.type());
+    inventory.keyRepeatEvent(key);
     if(event.isAccepted())
       return;
     }
@@ -1049,6 +1053,7 @@ uint64_t MainWindow::tick() {
     return 0;
   lastTick  = time;
   tickMouseCapture();
+  releaseLostModifiers();
   GameMusic::inst().tick();
 
   auto st = Gothic::inst().checkLoading();
