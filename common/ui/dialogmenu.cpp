@@ -63,7 +63,7 @@ void DialogMenu::setupSettings() {
   showSubtitlesPlayer = Gothic::settingsGetI("GAME","subTitlesPlayer");
   showSubtitlesNoise  = Gothic::settingsGetI("GAME","subTitlesNoise");
 
-  const float volume = Gothic::settingsSoundVolume();
+  const float volume = Gothic::settingsSpeechVolume();
   soundDevice.setGlobalVolume(volume);
   }
 

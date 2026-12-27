@@ -113,6 +113,7 @@ Renderer::~Renderer() {
 
 void Renderer::setupSettings() {
   settings.zEnvMappingEnabled = Gothic::settingsGetI("ENGINE","zEnvMappingEnabled")!=0;
+  settings.zWaterAniEnabled   = Gothic::settingsGetI("ENGINE","zWaterAniEnabled") !=0;
   settings.zCloudShadowScale  = Gothic::settingsGetI("ENGINE","zCloudShadowScale") !=0;
   settings.zFogRadial         = Gothic::settingsGetI("RENDERER_D3D","zFogRadial")!=0;
   {
@@ -383,6 +384,7 @@ void Renderer::prepareUniforms(WorldView& wview) {
   wview.setGbuffer(textureCast<const Texture2d&>(gbufDiffuse), textureCast<const Texture2d&>(gbufNormal));
   wview.setSceneImages(textureCast<const Texture2d&>(sceneOpaque), textureCast<const Texture2d&>(sceneDepth), zbuffer);
   wview.setWindEnabled(settings.zWindEnabled, settings.windPeriod);
+  wview.setWaterWaves(settings.zWaterAniEnabled);
   }
 
 void Renderer::resetViewport(Tempest::Size res, Tempest::Size fullRes) {

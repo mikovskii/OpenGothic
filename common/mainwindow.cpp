@@ -63,10 +63,6 @@ MainWindow::MainWindow(Device& device)
     setWindowTitle("Gothic II"); else
     setWindowTitle("Gothic");
 
-  if(!CommandLine::inst().isWindowMode()) {
-    setFullscreen(true);
-    }
-
   //renderer.resetSwapchain();
   setupUi();
 
@@ -467,6 +463,10 @@ void MainWindow::onSettings() {
   if(zMaxFps<=0)
     zMaxFps = Gothic::inst().settingsGetI("ENGINE", "zMaxFps");
   frameLimiter.setLimit(zMaxFps);
+  if(const bool win = Gothic::settingsGetI("VIDEO","zStartupWindowed")!=0; win!=windowed) {
+    windowed = win;
+    setFullscreen(!windowed);
+    }
   if(auto w = Gothic::inst().world())
     w->script().applySettings();
   }
@@ -1306,7 +1306,7 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
   }
 
 void MainWindow::onVideo(std::string_view fname) {
-  if(Gothic::inst().isBenchmarkMode())
+  if(Gothic::inst().isBenchmarkMode() || Gothic::settingsGetI("GAME","playVideos")==0)
     return;
   video.pushVideo(fname);
   }

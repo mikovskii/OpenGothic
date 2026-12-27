@@ -122,22 +122,50 @@ int main(int argc, char** argv) {
     assert(false);
     return size_t(0);
     };
+  auto items = [&]() {
+    size_t n = 0;
+    while(n<IMenu::item_count && !slots[n].name.empty())
+      ++n;
+    for(size_t i=n; i<IMenu::item_count; ++i)
+      assert(slots[i].name.empty() && slots[i].handle==nullptr); // no gaps
+    return n;
+    };
+  auto option = [&](std::string_view name, std::string_view text, std::string_view sec, std::string_view opt) {
+    const size_t i = row(name);
+    assert(slots[i].handle->text[0].starts_with(text)); // CP1251
+    assert(slots[i+1].handle->on_chg_set_option_section==sec && slots[i+1].handle->on_chg_set_option==opt);
+    return slots[i].handle->pos_y;
+    };
+  // unused rows are gone, the rest stay in order on the first places
   fill("MENU_OPT_GRAPHICS");
-  assert(Archolos::updateGraphicsOptions(slots,IMenu::item_count));
-  const size_t aa = row("MENUITEM_GRA_LOD");
-  assert(slots[aa].handle->text[0].starts_with("\xD1\xE3\xEB")); // CP1251
-  assert(slots[aa+1].handle->on_chg_set_option_section=="VIDEO" && slots[aa+1].handle->on_chg_set_option=="antiAliasing");
-  assert(slots[row("MENUITEM_GRA_BLOOD_CHOICE")].handle->on_chg_set_option=="bloodDetail");
+  assert(Archolos::updateOptionRows(slots,IMenu::item_count));
+  assert(items()==2+2*3);
+  assert(option("MENUITEM_AUTO_SCALING",   "\xCC\xEE\xEA","VIDEO", "wetSurfaces")==1600);
+  assert(option("MENUITEM_GRA_SKY_EFFECTS","\xC7\xE0\xF2","ENGINE","zCloudShadowScale")==2250);
+  assert(option("MENUITEM_GRA_LOD",        "\xD1\xE3\xEB","VIDEO", "antiAliasing")==2900);
+  assert(slots[row("MENUITEM_GRA_LOD_CHOICE")].handle->pos_y==3020);
   fill("MENU_OPT_EXT");
-  assert(Archolos::updateGraphicsOptions(slots,IMenu::item_count));
-  const size_t ao = row("MENUITEM_EXT_CLOUDSHADOW");
-  assert(slots[ao].handle->text[0].starts_with("\xC7\xE0\xF2")); // CP1251
-  assert(slots[ao+1].handle->on_chg_set_option=="zCloudShadowScale");
-  const size_t wet = row("MENUITEM_EXT_WATERFADE");
-  assert(slots[wet].handle->text[0].starts_with("\xCC\xEE\xEA")); // CP1251
-  assert(slots[wet+1].handle->on_chg_set_option_section=="VIDEO" && slots[wet+1].handle->on_chg_set_option=="wetSurfaces");
+  assert(Archolos::updateOptionRows(slots,IMenu::item_count));
+  assert(items()==2+2*4);
+  assert(option("MENUITEM_EXT_FFT","","ENGINE","zWaterAniEnabled")==1600);
+  assert(option("MENUITEM_EXT_RADIALFOG","","RENDERER_D3D","zFogRadial")==3550);
+  fill("MENU_OPT_AUDIO");
+  assert(Archolos::updateOptionRows(slots,IMenu::item_count));
+  assert(items()==2+2*4);
+  assert(option("MENUITEM_AUDIO_PROVIDER","","INTERNAL","soundProviderIndex")==3800);
+  fill("MENU_OPT_GAME");
+  assert(Archolos::updateOptionRows(slots,IMenu::item_count));
+  assert(items()==3+2*3);
+  fill("MENU_OPT_VIDEO");
+  assert(Archolos::updateOptionRows(slots,IMenu::item_count));
+  assert(items()==videoItems);
   fill("MENU_MAIN");
-  assert(!Archolos::updateGraphicsOptions(slots,IMenu::item_count));
+  assert(!Archolos::updateOptionRows(slots,IMenu::item_count));
+
+  slots[0] = {"MENU_ITEM_TIME_TITLE", vm.init_instance<IMenuItem>("MENU_ITEM_TIME_TITLE")};
+  slots[1] = {"MENU_ITEM_TIME",       vm.init_instance<IMenuItem>("MENU_ITEM_TIME")};
+  Archolos::moveJournalTime(slots,2);
+  assert(slots[1].handle->pos_x==2220);
 
   // the long Russian title makes room for its value, other texts stay
   const std::string_view mana = "\xC2\xEE\xF1\xF1\xF2\xE0\xED\xEE\xE2\xEB\xE5\xED\xE8\xE5" " " "\xEC\xE0\xED\xFB";

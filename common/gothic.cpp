@@ -217,6 +217,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("GAME", "language", -1);
   defaults->set("GAME", "voice",    -1);
   defaults->set("GAME", "scaleVideos", 1);
+  defaults->set("GAME", "playVideos",  1);
 
   defaults->set("SKY_OUTDOOR", "zSunName",   "unsun5.tga");
   defaults->set("SKY_OUTDOOR", "zSunSize",   200);
@@ -237,6 +238,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("VIDEO", "zVidContrast",   0.5f);
   defaults->set("VIDEO", "zVidGamma",      0.5f);
   defaults->set("VIDEO", "antiAliasing",   1);
+  defaults->set("VIDEO", "zStartupWindowed", CommandLine::inst().isWindowMode() ? 1 : 0);
   defaults->set("VIDEO", "wetSurfaces",    1);
   defaults->set("VIDEO", "rayTracing",     CommandLine::inst().isRayQuery() ? 1 : 0);
 
@@ -244,9 +246,11 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("SOUND", "musicVolume",   0.5f);
   defaults->set("SOUND", "soundEnabled",  1);
   defaults->set("SOUND", "soundVolume",   0.5f);
+  defaults->set("SOUND", "speechVolume",  0.5f);
 
   //defaults->set("ENGINE", "zEnvMappingEnabled", 0);
   //defaults->set("ENGINE", "zCloudShadowScale",  0);
+  defaults->set("ENGINE", "zWaterAniEnabled",   1);
   defaults->set("ENGINE", "zWindEnabled",       1);
   defaults->set("ENGINE", "zWindCycleTime",     4);
   defaults->set("ENGINE", "zWindCycleTimeVar",  6);
@@ -886,6 +890,11 @@ float Gothic::settingsSoundVolume() {
   const float soundVolume  = settingsGetF("SOUND","soundVolume");
 
   return soundEnabled ? soundVolume : 0.f;
+  }
+
+float Gothic::settingsSpeechVolume() {
+  const bool soundEnabled = settingsGetI("SOUND","soundEnabled")!=0;
+  return soundEnabled ? settingsGetF("SOUND","speechVolume") : 0.f;
   }
 
 void Gothic::flushSettings() {

@@ -139,10 +139,12 @@ Sound WorldSound::addDlgSound(const Tempest::Sound& snd, const Tempest::Vec3& po
 
   //WA for https://github.com/Try/OpenGothic/issues/922
   static float fixupMultiplyer = 2.f;
+  // the device has the volume of effects
+  const float  speech          = Gothic::settingsSpeechVolume()/std::max(Gothic::settingsSoundVolume(),0.01f);
 
   std::lock_guard guard(sync);
   initSlot(*ret.val);
-  ret.setVolume(fixupMultiplyer);
+  ret.setVolume(fixupMultiplyer*speech);
   effect.emplace_back(ret.val);
   return ret;
   }

@@ -458,8 +458,10 @@ void GameMenu::initItems() {
     updateItem(hItems[i]);
     }
 
-  if((section=="MENU_OPT_GRAPHICS" || section=="MENU_OPT_EXT") &&
-     Archolos::updateGraphicsOptions(hItems, std::size(hItems))) {
+  if(section=="MENU_LOG")
+    Archolos::moveJournalTime(hItems, std::size(hItems));
+
+  if(section.starts_with("MENU_OPT_") && Archolos::updateOptionRows(hItems, std::size(hItems))) {
     for(auto& i:hItems)
       if(i.handle!=nullptr)
         updateItem(i);
@@ -468,8 +470,10 @@ void GameMenu::initItems() {
   if(section=="MENU_OPT_VIDEO" && Shaders::isRayQuerySupported() &&
      Archolos::addRayTracingOption(hItems, std::size(hItems))) {
     for(auto& i:hItems)
-      if(i.handle!=nullptr && i.img==nullptr)
+      if(i.handle!=nullptr && i.img==nullptr) {
         i.img = Resources::loadTexture(i.handle->backpic);
+        updateItem(i);
+        }
     }
   }
 
@@ -1250,8 +1254,8 @@ void GameMenu::execChgOption(Item &item, int slideDx) {
       item.value += slideDx;
 #else
     if(slideDx==0 && cnt==2)
-      slideDx = 1;
-    item.value += slideDx;
+      item.value = item.value==0 ? 1 : 0; else // on|off
+      item.value += slideDx;
 #endif
     if(cnt>0)
       item.value = std::clamp(item.value,0,cnt-1);  else

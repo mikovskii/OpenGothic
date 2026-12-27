@@ -164,6 +164,7 @@ void SceneGlobals::setTime(uint64_t time) {
   tickCount                = time;
   uboGlobalCpu.waveAnim    = 2.f*float(M_PI)*float(tickCount%3000)/3000.f;
   uboGlobalCpu.tickCount32 = uint32_t(tickCount);
+  uboGlobalCpu.waterWaves  = zWaterAniEnabled ? 1.f : 0.f;
 
   if(zWindEnabled)
     windDir = Tempest::Vec2(0.f,1.f)*1.f; else

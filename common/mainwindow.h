@@ -92,6 +92,7 @@ class MainWindow : public Tempest::Window {
     void setGameImpl(std::unique_ptr<GameSession>&& w);
     void clearInput();
     void setFullscreen(bool fs);
+    bool windowed = true;
 
     void processMouse(Tempest::MouseEvent& event, bool enable);
     void tickMouse(uint64_t dt);

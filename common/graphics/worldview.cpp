@@ -110,6 +110,10 @@ void WorldView::setWindEnabled(bool enabled, uint64_t period) {
   sGlobal.windPeriod   = period;
   }
 
+void WorldView::setWaterWaves(bool enabled) {
+  sGlobal.zWaterAniEnabled = enabled;
+  }
+
 void WorldView::dbgLights(DbgPainter& p) const {
   gLights.dbgLights(p);
   }

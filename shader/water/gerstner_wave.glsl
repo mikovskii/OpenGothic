@@ -17,7 +17,7 @@ struct Wave {
 float waveAmplitude(float bucketWaveMaxAmplitude) {
   const float amplitudeMin = 10;
   const float amplitude    = max(amplitudeMin, bucketWaveMaxAmplitude*0.5);
-  return amplitude;
+  return amplitude*scene.waterWaves;
   }
 
 float waveAmplitude() {

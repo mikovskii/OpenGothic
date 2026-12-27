@@ -164,6 +164,7 @@ class Renderer final {
       bool           wetSurfaces        = true;
       bool           zFogRadial         = false;
 
+      bool           zWaterAniEnabled   = true;
       bool           zWindEnabled       = false;
       uint64_t       windPeriod         = 6000;
 

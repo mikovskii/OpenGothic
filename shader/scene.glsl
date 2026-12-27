@@ -39,6 +39,7 @@ struct SceneDesc {
   vec4  cloudsDir;
   float probeGridBias;
   float overcast;
+  float waterWaves; // 0 - flat water
   };
 
 struct LightSource {
