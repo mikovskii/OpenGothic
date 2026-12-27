@@ -4552,8 +4552,18 @@ void DirectMemory::setupNpcFunctions() {
     });
 
   const ptr32_t OCNPC__EQUIPWEAPON = 7577648;
-  cpu.register_thiscall(OCNPC__EQUIPWEAPON, [](ptr32_t pHero, ptr32_t pItem) {
-    Log::e("LeGo: OCNPC__EQUIPWEAPON(", pItem, ")");
+  cpu.register_thiscall(OCNPC__EQUIPWEAPON, [this](ptr32_t pHero, ptr32_t pItem) {
+    // Puts an equipped weapon away. Only the hero has to meet the requirements.
+    auto* npc  = nativeNpc(pHero);
+    auto  inst = std::dynamic_pointer_cast<zenkit::IItem>(mem_ptrtoinst(pItem));
+    auto* item = npc!=nullptr && inst!=nullptr ? npc->getItem(inst->symbol_index()) : nullptr;
+    if(item==nullptr) {
+      Log::e("LeGo: OCNPC__EQUIPWEAPON(", pItem, ")");
+      return;
+      }
+    if(item->isEquipped())
+      npc->unequipItem(item->clsId()); else
+      npc->useItem(item->clsId(),Item::NSLOT,!npc->isPlayer());
     });
 
   const ptr32_t OCNPC__DROPALLINHAND = 7566816;

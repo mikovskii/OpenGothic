@@ -168,8 +168,7 @@ class PlayerControl final {
 
     std::optional<float> padHeading;                     //!< Direction of the stick, if it turns the hero.
     std::optional<Gamepad::Swim> padSwim;
-    std::optional<float> padAim;                         //!< Direction of the running attack.
-    uint64_t       padAimUntil=0;
+    Gamepad::Aim   padAim;                               //!< Direction of the running attack.
     bool           padFree=false;
     bool           targetLock=false;
     uint8_t        lastSpell=0;

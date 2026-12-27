@@ -309,7 +309,7 @@ void PlayerControl::onPadUseArmed() {
 
 void PlayerControl::aimPadAttack(Npc& pl) {
   const auto ws = pl.weaponState();
-  padAim = std::nullopt;
+  padAim.reset();
   if(!padFree || targetLock || (ws!=WeaponState::Fist && ws!=WeaponState::W1H && ws!=WeaponState::W2H))
     return;
 
@@ -334,15 +334,14 @@ void PlayerControl::aimPadAttack(Npc& pl) {
 
   if(best!=nullptr) {
     const auto dp = best->centerPosition()-pl.centerPosition();
-    padAim           = pl.angleDir(dp.x,dp.z);
+    padAim.set(pl.angleDir(dp.x,dp.z),w.tickCount());
     currentFocus     = Focus();
     currentFocus.npc = best;
     setTarget(best);
     }
   else if(padHeading) {
-    padAim = *padHeading;
+    padAim.set(*padHeading,w.tickCount());
     }
-  padAimUntil = w.tickCount()+250;
   }
 
 void PlayerControl::setPadSwim(const Gamepad::Swim& dir) {
@@ -506,6 +505,10 @@ void PlayerControl::clearFocus() {
   padUseUntil = 0;
   targetLock  = false;
   currentFocus = Focus();
+  // called for a new world: its clock differs
+  padAim.reset();
+  turnAniSmooth = 0;
+  runAngleDest  = 0;
   }
 
 void PlayerControl::actionFocus(Npc& other) {
@@ -900,13 +903,12 @@ void PlayerControl::implMove(uint64_t dt) {
     return;
     }
 
-  if(padAim && !pl.isAttackAnim() && w->tickCount()>=padAimUntil)
-    padAim = std::nullopt;
+  padAim.update(pl.isAttackAnim(),w->tickCount());
 
   int rotation = 0;
-  if(allowRot && (padHeading || padAim)) {
-    const float diff = Gamepad::angleDiff(padAim ? *padAim : *padHeading,rot);
-    const float step = ((padAim ? 1080.f : 600.f)+std::abs(diff)*8.f)*(float(dt)/1000.f);
+  if(allowRot && (padHeading || padAim.dir)) {
+    const float diff = Gamepad::angleDiff(padAim.dir ? *padAim.dir : *padHeading,rot);
+    const float step = ((padAim.dir ? 1080.f : 600.f)+std::abs(diff)*8.f)*(float(dt)/1000.f);
     rot      += std::min(std::max(diff,-step),step);
     rotation  = std::abs(diff)<1.f ? 0 : (diff>0 ? -1 : 1);
     rotMouse  = 0;

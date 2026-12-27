@@ -160,6 +160,19 @@ int main() {
   assert(b.action(Context::World,Button::LeftThumb,none,false).command==Command::NextSet);
   assert(b.hold(Context::World,Button::View,l1,false).command==Command::None);
   assert(b.hold(Context::World,Button::Menu,none,false).command==Command::QuickSave);
+
+  // the direction of an attack must not survive a loaded save, where the clock is behind
+  Aim aim;
+  aim.set(90.f,1000);
+  aim.update(false,1100);
+  assert(aim.dir==90.f);
+  aim.update(true,5000);
+  assert(aim.dir==90.f);
+  aim.update(false,1250);
+  assert(!aim.dir);
+  aim.set(90.f,600000);
+  aim.update(false,1000);
+  assert(!aim.dir);
   std::puts("gamepad ok");
   return 0;
   }

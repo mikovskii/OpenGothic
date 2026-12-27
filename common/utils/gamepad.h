@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <Tempest/GameController>
 
 #include <algorithm>
@@ -341,6 +342,22 @@ inline Button direction(Tempest::Vec2 v, Button prev, Button first) {
     return Button(v.y>0 ? base : base<<1);
   return Button(v.x<0 ? base<<2 : base<<3);
   }
+
+/// Direction of an attack, held while it runs. The time is of the world: it goes back when a save is loaded.
+struct Aim {
+  static constexpr uint64_t Hold = 250;
+
+  void set(float d, uint64_t now) { dir = d; since = now; }
+  void reset() { dir = std::nullopt; }
+  /// @param attack the attack is still running
+  void update(bool attack, uint64_t now) {
+    if(now<since || (!attack && now>=since+Hold))
+      dir = std::nullopt;
+    }
+
+  std::optional<float> dir;
+  uint64_t             since = 0;
+  };
 
 /// Difference of two angles in degrees, [-180..180].
 inline float angleDiff(float to, float from) {
