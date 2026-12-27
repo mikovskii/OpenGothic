@@ -83,7 +83,7 @@ float encodeHintBits() {
   const int water = (0) << 3;
 #endif
 
-#if (MESH_TYPE==T_SKINING) || (MESH_TYPE==T_MORPH)
+#if defined(BODY)
   const int body = (1) << 4;
 #else
   const int body = (0) << 4;

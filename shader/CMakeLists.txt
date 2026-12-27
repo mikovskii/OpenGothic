@@ -181,6 +181,8 @@ add_frag_shader(main_lnd_v_at  -DFLAT_NORMAL -DDEPTH_ONLY -DVIRTUAL_SHADOW -DATE
 # materials objects
 add_frag_shader(main_obj_g     -DGBUFFER)
 add_frag_shader(main_obj_g_at  -DGBUFFER -DATEST)
+add_frag_shader(main_body_g    -DGBUFFER -DBODY)
+add_frag_shader(main_body_g_at -DGBUFFER -DBODY -DATEST)
 add_frag_shader(main_obj_f     -DFORWARD)
 add_frag_shader(main_obj_e     -DEMISSIVE)
 add_frag_shader(main_obj_w     -DWATER)

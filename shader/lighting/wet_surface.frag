@@ -66,12 +66,17 @@ bool isHidden(vec3 pos, vec3 dir, float dist) {
   rayQueryProceedShadow(rayQuery);
   return rayQueryGetIntersectionTypeEXT(rayQuery, true)!=gl_RayQueryCommittedIntersectionNoneEXT;
 #else
+  const float r = 30.0/(2.0*push.roofSize);
   for(int i=1; i<=8; ++i) {
     const float t = dist*float(i)/9.0;
     if(dist-t<150.0)
       break; // lamps hang under eaves
+    // the map has no gap under masts, ropes and beams: only things wider than half a meter count
     const vec3 p = roofPos(pos+dir*t);
-    if(textureLod(roofMap,p.xy,0).r > p.z+20.0/push.roofDepth)
+    float top = textureLod(roofMap,p.xy,0).r;
+    for(int c=0; c<4; ++c)
+      top = min(top, textureLod(roofMap, p.xy+vec2((c&1)*2-1, (c&2)-1)*r, 0).r);
+    if(top > p.z+20.0/push.roofDepth)
       return true;
     }
   return false;
@@ -139,7 +144,8 @@ vec3 relief(ivec2 frag, vec3 pos, vec3 normal) {
   const vec3  dy   = wetPos(y1)-wetPos(y0);
   if(max(length(dx),length(dy))>0.04*dist+4.0)
     return normal; // edge of an object
-  return reliefNormal(normal, dx, dy, wetHeight(x1)-wetHeight(x0), wetHeight(y1)-wetHeight(y0));
+  const float far = smoothstep(3500.0, 1000.0, dist); // smaller than a pixel: only noise is left
+  return reliefNormal(normal, dx, dy, (wetHeight(x1)-wetHeight(x0))*far, (wetHeight(y1)-wetHeight(y0))*far);
   }
 #endif
 
@@ -178,20 +184,23 @@ void main() {
 
   const float cosV    = clamp(-dot(view,bump), 0.0, 1.0);
   const float film    = smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5);
-  const float fresnel = 0.03 + 0.97*pow(1.0-cosV, 4.0);
-  const float vis     = rayToSky(pos + normal*10.0, refl, interleavedGradientNoise(gl_FragCoord.xy));
+  // rough ground is not a mirror even at grazing angles
+  const float fresnel = 0.02 + 0.65*pow(1.0-cosV, 4.5);
+  // water stays in patches and in the dark hollows of the texture, the rest is only darker
+  const float lum     = dot(diff.rgb, vec3(0.2125, 0.7154, 0.0721));
+  const float patches = noise(pos.xz*0.013)*0.6 + noise(pos.xz*0.05)*0.4;
+  const float water   = smoothstep(0.35, 0.7, patches + (0.25-lum)*0.5);
+  const float vis     = rayToSky(pos + normal*10.0, refl, 0.5);
 
   vec3 sky = textureSkyLUT(skyLUT, vec3(0,RPlanet,0), refl, scene.sunDir) * scene.GSunIntensity * scene.exposure;
   sky *= mix(0.12, 1.0, vis) * (1.0+scene.overcast); // under clouds the reflection is all the light there is
 
-  // keeps the pattern of the ground visible under the reflection
-  const float detail = 0.4 + 1.2*dot(diff.rgb, vec3(0.2125, 0.7154, 0.0721));
-  vec3 ret = sky*(fresnel*detail + 0.12*ring.z); // crests of the rings catch the light
+  vec3 ret = sky*(fresnel*mix(0.15, 1.0, water) + 0.25*ring.z); // crests of the rings catch the light
   if(film*up>0.01)
-    ret += lampReflections(pos, normal, bump, -view);
+    ret += lampReflections(pos, normal, bump, -view)*mix(0.45, 1.0, water);
   outColor = vec4(ret*film*up, 0.0);
 #else
   const float dark = clamp(wet*(0.8+0.4*spots), 0.0, 1.0);
-  outColor = vec4(vec3(mix(1.0, 0.68, dark)), 1.0);
+  outColor = vec4(vec3(mix(1.0, 0.7, dark)), 1.0);
 #endif
   }

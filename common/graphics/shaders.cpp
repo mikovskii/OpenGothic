@@ -713,6 +713,9 @@ const RenderPipeline* Shaders::materialPipeline(const Material& mat, DrawCommand
     case T_Main:
       typeVs = typeVsM;
       typeFs = typeFsM;
+      // people and animals are marked in the g-buffer
+      if((t==DrawCommands::Animated || t==DrawCommands::Morph) && (alpha==Material::Solid || alpha==Material::AlphaTest))
+        fsTok = "body";
       break;
     }
 

@@ -11,7 +11,6 @@
 using namespace Tempest;
 
 static const size_t MaxDrops     = 2048;
-static const size_t MaxSplash    = 1024;
 static const int    MaxRays      = 24;      // per frame
 static const int    GridSize     = 128;
 static const float  CellSize     = 40.f;
@@ -22,8 +21,6 @@ static const float  SkyHeight    = 15000.f;
 static const float  Speed        = 1500.f;  // per second
 static const float  DropLength   = 230.f;
 static const float  DropWidth    = 8.f;     // of the texture, the streak itself is ten times thinner
-static const float  SplashSize   = 14.f;
-static const float  SplashTime   = 0.3f;
 
 RainFx::RainFx(const SceneGlobals& scene) : scene(scene) {
   }
@@ -75,13 +72,6 @@ bool RainFx::spawn(Drop& d, const Vec3& eye, const DynamicWorld& physic, bool al
   return ray;
   }
 
-void RainFx::addSplash(const Vec3& pos) {
-  if(splash.size()<MaxSplash)
-    splash.resize(MaxSplash);
-  splash[nextSplash] = {pos, SplashTime};
-  nextSplash = (nextSplash+1)%splash.size();
-  }
-
 bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const DynamicWorld& physic) {
   const float t = float(std::min<uint64_t>(dt,100))/1000.f;
 
@@ -89,8 +79,7 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
   if(weight<=0 && drops.empty())
     return false;
 
-  init(drop,  "SKYRAIN.TGA");
-  init(impact,"SKYRAINSPLASH.TGA");
+  init(drop,"SKYRAIN.TGA");
 
   coveredCheck -= t;
   if(coveredCheck<=0) {
@@ -111,12 +100,7 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
     auto& d = drops[i];
     if(d.active) {
       d.pos.y -= Speed*t;
-      if(d.pos.y<=d.ground) {
-        addSplash(Vec3(d.pos.x,d.ground,d.pos.z));
-        d.active = false;
-        d.wait   = 0;
-        }
-      else if(d.pos.y<eye.y+Bottom || std::abs(d.pos.x-eye.x)>Radius+CellSize || std::abs(d.pos.z-eye.z)>Radius+CellSize) {
+      if(d.pos.y<=d.ground || d.pos.y<eye.y+Bottom || std::abs(d.pos.x-eye.x)>Radius+CellSize || std::abs(d.pos.z-eye.z)>Radius+CellSize) {
         d.active = false;
         d.wait   = 0;
         }
@@ -156,24 +140,7 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
     drop.cpu.push_back(v);
     }
 
-  impact.cpu.clear();
-  for(auto& s:splash) {
-    if(s.life<=0)
-      continue;
-    s.life -= t;
-    if(s.life<=0)
-      continue;
-    const float k  = s.life/SplashTime;
-    const float sz = SplashSize*(1.f-0.6f*k);
-    PfxBucket::PfxState v;
-    v.pos   = s.pos + Vec3(0,sz*0.3f,0);
-    v.size  = Vec3(sz,sz,0);
-    v.color = color(0.9f*k);
-    v.bits0 = (1u<<1);
-    impact.cpu.push_back(v);
-    }
-
-  visible = !drop.cpu.empty() || !impact.cpu.empty();
+  visible = !drop.cpu.empty();
   return covered;
   }
 
@@ -188,14 +155,13 @@ void RainFx::preFrameUpdate(uint8_t fId) {
       gpu = Resources::device().ssbo(BufferHeap::Upload,b.cpu); else
       gpu.update(b.cpu);
     };
-  upload(drop,  MaxDrops);
-  upload(impact,MaxSplash);
+  upload(drop,MaxDrops);
   }
 
 void RainFx::drawTranslucent(Encoder<CommandBuffer>& cmd, uint8_t fId) {
   if(!visible)
     return;
-  for(auto b:{&drop,&impact}) {
+  for(auto b:{&drop}) {
     if(b->pso==nullptr || b->gpu[fId].isEmpty())
       continue;
     cmd.setBinding(PfxBucket::L_Diffuse, *b->mat.tex);

@@ -14,7 +14,8 @@
 class DynamicWorld;
 class SceneGlobals;
 
-// Falling drops and splashes around the camera, as zCOutdoorRainFX in Gothic 2.
+// Falling drops around the camera, as zCOutdoorRainFX in Gothic 2. Splashes of the original are replaced
+// by the rings of wet_surface.frag.
 class RainFx final {
   public:
     RainFx(const SceneGlobals& scene);
@@ -41,11 +42,6 @@ class RainFx final {
       bool          active = false;
       };
 
-    struct Splash {
-      Tempest::Vec3 pos;
-      float         life = 0;
-      };
-
     struct Batch {
       Material                           mat;
       const Tempest::RenderPipeline*     pso = nullptr;
@@ -55,7 +51,6 @@ class RainFx final {
 
     static float groundAt(const Tempest::Vec3& at, const DynamicWorld& physic);
     bool         spawn(Drop& d, const Tempest::Vec3& eye, const DynamicWorld& physic, bool allowRay);
-    void         addSplash(const Tempest::Vec3& pos);
     float        randf(float a, float b);
     void         init(Batch& b, std::string_view tex);
 
@@ -64,12 +59,10 @@ class RainFx final {
 
     std::vector<Cell>   cells;
     std::vector<Drop>   drops;
-    std::vector<Splash> splash;
-    size_t              nextSplash = 0;
-    bool                visible    = false;
+    bool                visible = false;
 
     bool                covered      = false;
     float               coveredCheck = 0;
 
-    Batch               drop, impact;
+    Batch               drop;
   };
