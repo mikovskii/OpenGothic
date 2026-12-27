@@ -51,10 +51,11 @@ vec3 rippleLayer(vec2 p, float time, float seed) {
 
   const vec2  d    = fract(p) - center;
   const float dist = length(d);
-  const float ring = (dist - phase*0.27)/0.035;
+  const float ring = (dist - phase*0.25)/0.055; // wide and soft
   const float fade = (1.0-phase)*smoothstep(0.0, 0.1, phase);
-  const float hill = exp(-ring*ring)*fade;
-  return vec3(d/max(dist,0.001) * ring*hill, hill);
+  const float rare = step(0.35, hash(cell+seed*3.1+turn*0.53)); // two thirds of the drops
+  const float hill = exp(-ring*ring)*fade*rare;
+  return vec3(d/max(dist,0.001) * ring*hill*0.75, hill);
   }
 
 vec3 ripples(vec3 pos, float up) {
@@ -63,17 +64,6 @@ vec3 ripples(vec3 pos, float up) {
     return vec3(0);
   const float time = float(scene.tickCount32 & 0xFFFFF)*0.0016;
   return near*(rippleLayer(pos.xz/45.0, time, 1.0) + rippleLayer(pos.xz/31.0+17.3, time*1.2, 5.0));
-  }
-
-// Relief from the texture, dark parts are lower: surface gradient of Mikkelsen.
-// dx, dy - offsets between the neighbour pixels, hx, hy - differences of the brightness.
-vec3 reliefNormal(vec3 normal, vec3 dx, vec3 dy, float hx, float hy) {
-  const vec3  r1   = cross(dy, normal);
-  const vec3  r2   = cross(normal, dx);
-  const float det  = dot(dx, r1);
-  vec3        grad = (hx*r1 + hy*r2)*2.0*sign(det)/max(abs(det), 0.0001);
-  grad *= min(1.0, 0.3/max(length(grad), 0.0001)); // steep steps of the texture are not walls
-  return normalize(normal - grad);
   }
 
 #endif

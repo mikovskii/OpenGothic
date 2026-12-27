@@ -8,6 +8,8 @@
 
 // Wet surfaces in the rain. First pass darkens the albedo, second one (GLOSS) adds the reflections
 // of the sky and of the lamps.
+// The look is painted on purpose, sharp mirrors do not fit to the textures of the game: wet is mostly darker,
+// the glints are wide, weak and take the color of the texture.
 // The roof map is a depth map rendered straight from above: it keeps floors dry under roofs
 // and tells, if a reflected ray hits a building instead of the sky.
 
@@ -83,9 +85,9 @@ bool isHidden(vec3 pos, vec3 dir, float dist) {
 #endif
   }
 
-// GGX, alpha is the roughness of a thin film of water
+// GGX, rougher than real water
 vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view) {
-  const float alpha = 0.11;
+  const float alpha = 0.24;
   const float a2    = alpha*alpha;
   const float NdotV = max(dot(bump,view), 0.05);
   // the reflection is closer to the viewer, than the ground lit by the lamp
@@ -115,7 +117,7 @@ vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view) {
     const float fade    = 1.0-edge2*edge2;
     const float factor  = max(edge2*reach*reach, 0.05);
 
-    const vec3 clr = light.color * (NdotL*D*V*fresnel*fade*fade/factor) * max(1.0,scene.exposure) * 0.7;
+    const vec3 clr = light.color * (NdotL*D*V*fresnel*fade*fade/factor) * max(1.0,scene.exposure) * 0.75;
     if(max(clr.r,max(clr.g,clr.b))<0.002 || isHidden(pos+2.0*normal, ldir, dist))
       continue;
     ret += clr;
@@ -123,30 +125,6 @@ vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view) {
   return ret;
   }
 
-vec3 wetPos(ivec2 at) {
-  const float z = texelFetch(zbuffer, at, 0).r;
-  const vec4  p = scene.viewProjectInv*vec4(((vec2(at)+0.5)*scene.screenResInv)*2.0-1.0, z, 1.0);
-  return p.xyz/p.w;
-  }
-
-float wetHeight(ivec2 at) {
-  return dot(texelFetch(gbufDiffuse, at, 0).rgb, vec3(0.2125, 0.7154, 0.0721));
-  }
-
-vec3 relief(ivec2 frag, vec3 pos, vec3 normal) {
-  // about a centimeter of the ground: steps of 8-bit colors are visible as a grid in a single pixel
-  const float dist = length(pos-scene.camPos);
-  const int   k    = clamp(int(1000.0/max(dist,1.0)+0.5), 1, 5);
-  const ivec2 mx   = textureSize(zbuffer,0)-ivec2(1);
-  const ivec2 x0   = max(frag-ivec2(k,0), ivec2(0)), x1 = min(frag+ivec2(k,0), mx);
-  const ivec2 y0   = max(frag-ivec2(0,k), ivec2(0)), y1 = min(frag+ivec2(0,k), mx);
-  const vec3  dx   = wetPos(x1)-wetPos(x0);
-  const vec3  dy   = wetPos(y1)-wetPos(y0);
-  if(max(length(dx),length(dy))>0.04*dist+4.0)
-    return normal; // edge of an object
-  const float far = smoothstep(3500.0, 1000.0, dist); // smaller than a pixel: only noise is left
-  return reliefNormal(normal, dx, dy, (wetHeight(x1)-wetHeight(x0))*far, (wetHeight(y1)-wetHeight(y0))*far);
-  }
 #endif
 
 void main() {
@@ -175,7 +153,7 @@ void main() {
 
   const vec3 view = normalize(pos - scene.camPos);
   const vec3 ring = ripples(pos, up);
-  vec3       bump = relief(frag, pos, normal);
+  vec3       bump = normal;
   bump.xz += ring.xy;
   bump     = normalize(bump);
   vec3       refl = reflect(view, bump);
@@ -185,7 +163,7 @@ void main() {
   const float cosV    = clamp(-dot(view,bump), 0.0, 1.0);
   const float film    = smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5);
   // rough ground is not a mirror even at grazing angles
-  const float fresnel = 0.02 + 0.65*pow(1.0-cosV, 4.5);
+  const float fresnel = 0.015 + 0.40*pow(1.0-cosV, 4.5);
   // water stays in patches and in the dark hollows of the texture, the rest is only darker
   const float lum     = dot(diff.rgb, vec3(0.2125, 0.7154, 0.0721));
   const float patches = noise(pos.xz*0.013)*0.6 + noise(pos.xz*0.05)*0.4;
@@ -195,12 +173,15 @@ void main() {
   vec3 sky = textureSkyLUT(skyLUT, vec3(0,RPlanet,0), refl, scene.sunDir) * scene.GSunIntensity * scene.exposure;
   sky *= mix(0.12, 1.0, vis) * (1.0+scene.overcast); // under clouds the reflection is all the light there is
 
-  vec3 ret = sky*(fresnel*mix(0.15, 1.0, water) + 0.25*ring.z); // crests of the rings catch the light
+  vec3 ret = sky*(fresnel*mix(0.15, 1.0, water) + 0.22*ring.z); // crests of the rings catch the light
   if(film*up>0.01)
     ret += lampReflections(pos, normal, bump, -view)*mix(0.45, 1.0, water);
+  // bright and dark places of the texture stay visible in the glint
+  const vec3 paint = diff.rgb/max(lum,0.02) * mix(0.35, 1.5, smoothstep(0.02, 0.35, lum));
+  ret *= mix(vec3(1), paint, 0.75);
   outColor = vec4(ret*film*up, 0.0);
 #else
   const float dark = clamp(wet*(0.8+0.4*spots), 0.0, 1.0);
-  outColor = vec4(vec3(mix(1.0, 0.7, dark)), 1.0);
+  outColor = vec4(vec3(mix(1.0, 0.62, dark)), 1.0);
 #endif
   }

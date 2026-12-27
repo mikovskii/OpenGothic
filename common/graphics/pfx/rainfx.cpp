@@ -135,7 +135,9 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
     v.pos   = d.pos + Vec3(0,DropLength*0.5f,0);
     v.size  = Vec3(DropWidth,DropLength,0);
     v.dir   = Vec3(0,-1,0);
-    v.color = color(0.8f);
+    // right before the camera a streak would be a thick white line
+    const float dist = std::hypot(d.pos.x-eye.x, d.pos.z-eye.z);
+    v.color = color(0.7f*std::clamp((dist-80.f)/520.f, 0.f, 1.f));
     v.bits0 = (1u<<1) | (2u<<4); // quad along 'dir'
     drop.cpu.push_back(v);
     }
