@@ -65,6 +65,7 @@ class WorldView {
     float tickLightning(uint64_t dt, const Tempest::Vec3& eye, bool enabled);
     bool updateRtScene();
 
+    void           setOutdoor(bool v) { pfxGroup.setOutdoor(v); }
     void           setPhysic(const DynamicWorld* physic) { pfxGroup.setPhysic(physic); }
 
     BloodFx&       blood()       { return bloodFx; }

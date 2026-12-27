@@ -98,8 +98,8 @@ ParticleFx::ParticleFx(const zenkit::IParticleEffect& src, std::string_view name
   mrkTexture         = loadTexture(src.mrkt_exture_s);
   mrkSize            = src.mrk_size;
 
-  flockMode           = src.flock_mode;
-  flockStrength       = src.flock_strength;
+  // other names switch it off, like in the original engine; "PLANTS" isn't used
+  windStrength        = src.flock_mode=="WIND" ? src.flock_strength : 0.f;
 
   useEmittersFOR      = src.use_emitters_for!=0;
 

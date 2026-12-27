@@ -50,6 +50,8 @@ PfxBucket::PfxBucket(const ParticleFx &decl, PfxObjects& parent, const SceneGlob
   // the straight ray stays within 10 cm of the curved way
   const float g = decl.flyGravity.length();
   rayTime = g>0 ? std::clamp(std::sqrt(80.f/g),100.f,2000.f) : 2000.f;
+  if(decl.windStrength>0)
+    rayTime = std::min(rayTime,800.f); // the wind changes
 
   for(size_t i=0; i<Resources::MaxFramesInFlight; ++i) {
     auto& item = this->item[i];
@@ -400,7 +402,7 @@ void PfxBucket::tick(Block& sys, ImplEmitter& emitter, size_t particle, uint64_t
   // eval particle
   ps.life  = uint16_t(ps.life-dt);
   if(decl.flyCollDet==ParticleFx::Collision::None) {
-    ps.pos  += ps.dir*dtF;
+    ps.pos  += (ps.dir + windVelocity())*dtF;
     ps.dir  += decl.flyGravity*dtF;
     }
   else if(!tickCollision(ps,emitter,dtF)) {
@@ -414,6 +416,10 @@ void PfxBucket::tick(Block& sys, ImplEmitter& emitter, size_t particle, uint64_t
     tickTrail(ps,emitter,dt);
   }
 
+Vec3 PfxBucket::windVelocity() const {
+  return parent.wind.velocity()*decl.windStrength;
+  }
+
 bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
   if(ps.rest)
     return true;
@@ -421,7 +427,8 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
   const Vec3 origin = decl.useEmittersFOR ? emitter.pos : Vec3();
   if(ps.freeTime<=0) {
     const float t   = std::min(rayTime, float(ps.life)+dt);
-    const Vec3  way = ps.dir*t + decl.flyGravity*(0.5f*t*t);
+    ps.wind = windVelocity();
+    const Vec3  way = (ps.dir + ps.wind)*t + decl.flyGravity*(0.5f*t*t);
     const Vec3  at  = origin+ps.pos;
     if(way.quadLength()<1.f || (at-parent.viewerPos).quadLength()>CollisionRange*CollisionRange) {
       ps.freeTime = t;
@@ -442,7 +449,7 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
 
   ps.freeTime -= dt;
   if(!ps.willHit || ps.freeTime>0) {
-    ps.pos += ps.dir*dt;
+    ps.pos += (ps.dir + ps.wind)*dt;
     ps.dir += decl.flyGravity*dt;
     return true;
     }

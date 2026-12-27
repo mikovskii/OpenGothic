@@ -174,6 +174,7 @@ World::World(GameSession& game, std::string_view file, bool startup, std::functi
 
     wdynamic = wdynamicFut.get();
     wview->setPhysic(wdynamic.get());
+    wview->setOutdoor(world.world_bsp_tree.mode==zenkit::BspTreeType::OUTDOOR);
     world.world_mesh = zenkit::Mesh();
     loadProgress(70);
 

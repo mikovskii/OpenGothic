@@ -110,6 +110,7 @@ class PfxBucket {
       bool          willHit  = false;
       bool          rest     = false; // lies on the ground
       Tempest::Vec3 hitPos, hitNormal;
+      Tempest::Vec3 wind;             // stays the same on the checked way
 
       std::vector<Trail> trail;
 
@@ -144,6 +145,7 @@ class PfxBucket {
     void                        init     (Block& block, ImplEmitter& emitter, size_t particle);
     void                        finalize (size_t particle);
     void                        tick     (Block& sys, ImplEmitter& emitter, size_t particle, uint64_t dt);
+    Tempest::Vec3               windVelocity() const;
     bool                        tickCollision(ParState& ps, ImplEmitter& emitter, float dt);
     void                        tickTrail(ParState& ps, ImplEmitter& emitter, uint64_t dt);
 
@@ -176,5 +178,6 @@ class PfxBucket {
     static std::mt19937         rndEngine;
 
     friend class PfxEmitter;
+  friend class PfxObjects;
   };
 

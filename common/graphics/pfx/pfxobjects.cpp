@@ -7,6 +7,7 @@
 
 #include "pfxbucket.h"
 #include "particlefx.h"
+#include "gothic.h"
 
 using namespace Tempest;
 
@@ -43,7 +44,8 @@ void PfxObjects::tick(uint64_t ticks) {
   if(dt==0)
     return;
 
-  rays = 192;
+  tickWind(dt);
+  rays = 256;
   for(auto& i:bucket)
     i.tick(dt,viewerPos);
 
@@ -51,6 +53,21 @@ void PfxObjects::tick(uint64_t ticks) {
     i.buildSsbo();
 
   lastUpdate = ticks;
+  }
+
+void PfxObjects::tickWind(uint64_t dt) {
+  if(!scene.zWindEnabled || !outdoor) {
+    wind = GlobalWind();
+    return;
+    }
+  GlobalWind::Settings s;
+  s.cycle       = Gothic::settingsGetF("ENGINE","zWindCycleTime");
+  s.cycleVar    = Gothic::settingsGetF("ENGINE","zWindCycleTimeVar");
+  s.strength    = Gothic::settingsGetF("ENGINE","zWindStrength");
+  s.strengthVar = Gothic::settingsGetF("ENGINE","zWindStrengthVar");
+  s.angle       = Gothic::settingsGetF("ENGINE","zWindAngleVelo");
+  s.angleVar    = Gothic::settingsGetF("ENGINE","zWindAngleVeloVar");
+  wind.tick(float(dt)/1000.f,s,[](){ return PfxBucket::randf(); });
   }
 
 bool PfxObjects::isInPfxRange(const Vec3& pos) const {

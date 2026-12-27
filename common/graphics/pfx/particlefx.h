@@ -126,8 +126,7 @@ class ParticleFx final {
     float         mrkFadeSpeed         = 0.f;
     float         mrkSize              = 0.f;
 
-    std::string   flockMode;
-    float         flockStrength = 0;
+    float         windStrength = 0; // flockMode "WIND"
 
     bool          useEmittersFOR = true;
 

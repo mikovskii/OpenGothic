@@ -8,6 +8,7 @@
 
 #include "world/objects/pfxemitter.h"
 #include "graphics/visualobjects.h"
+#include "globalwind.h"
 
 class SceneGlobals;
 class ParticleFx;
@@ -25,6 +26,9 @@ class PfxObjects final {
     void       setViewerPos(const Tempest::Vec3& pos);
 
     void       setPhysic(const DynamicWorld* physic);
+
+    /// There is no wind in indoor worlds.
+    void       setOutdoor(bool v) { outdoor = v; }
 
     void       resetTicks();
     void       tick(uint64_t ticks);
@@ -44,6 +48,8 @@ class PfxObjects final {
       std::unique_ptr<ParticleFx> pfx;
       };
 
+    void                          tickWind(uint64_t dt);
+
     PfxBucket&                    getBucket(const ParticleFx& decl);
     PfxBucket&                    getBucket(const Material& mat, const zenkit::VirtualObject& vob);
 
@@ -57,6 +63,9 @@ class PfxObjects final {
 
     Tempest::Vec3                 viewerPos={};
     uint64_t                      lastUpdate=0;
+
+    GlobalWind                    wind;
+    bool                          outdoor = true;
 
     const DynamicWorld*           physic = nullptr;
     int                           rays   = 0; // left for collisions of particles in this frame

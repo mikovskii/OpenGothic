@@ -256,6 +256,10 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("ENGINE", "zWindEnabled",       1);
   defaults->set("ENGINE", "zWindCycleTime",     4);
   defaults->set("ENGINE", "zWindCycleTimeVar",  6);
+  defaults->set("ENGINE", "zWindStrength",      70);
+  defaults->set("ENGINE", "zWindStrengthVar",   40);
+  defaults->set("ENGINE", "zWindAngleVelo",     0.9f);
+  defaults->set("ENGINE", "zWindAngleVeloVar",  0.8f);
 
   defaults->set("KEYS", "keyEnd",         "0100");
   defaults->set("KEYS", "keyHeal",        "2300");
