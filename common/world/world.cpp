@@ -512,7 +512,13 @@ void World::updateAnimation(uint64_t dt) {
   }
 
 void World::resetPositionToTA() {
+  // part of loading: no need to spread the work over frames
   wobj.resetPositionToTA();
+  wobj.finishReset();
+  }
+
+void World::finishReset() {
+  wobj.finishReset();
   }
 
 std::unique_ptr<Npc> World::takeHero() {

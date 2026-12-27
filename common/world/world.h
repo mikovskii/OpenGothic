@@ -116,6 +116,7 @@ class World final {
 
     void                 updateAnimation(uint64_t dt);
     void                 resetPositionToTA();
+    void                 finishReset();
 
     auto                 takeHero() -> std::unique_ptr<Npc>;
     Npc*                 player() const { return npcPlayer; }

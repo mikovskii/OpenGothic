@@ -136,9 +136,10 @@ void WorldView::drawHiZ(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
   visuals.drawHiZ(cmd);
   }
 
-void WorldView::drawShadow(Tempest::Encoder<CommandBuffer>& cmd, uint8_t fId, uint8_t layer) {
-  visuals.drawShadow(cmd,layer);
-  pfxGroup.drawShadow(cmd,fId,layer);
+void WorldView::drawShadow(Tempest::Encoder<CommandBuffer>& cmd, uint8_t fId, uint8_t layer, DrawCommands::Part part) {
+  visuals.drawShadow(cmd,layer,part);
+  if(part!=DrawCommands::P_Fixed)
+    pfxGroup.drawShadow(cmd,fId,layer);
   }
 
 void WorldView::setRoofView(bool enabled, bool update, const Matrix4x4& m) {

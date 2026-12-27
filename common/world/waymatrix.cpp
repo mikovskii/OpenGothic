@@ -59,6 +59,12 @@ void WayMatrix::buildIndex() {
     }
 
   calculateLadderPoints();
+
+  nearestAny = NearestPoint();
+  nearestAny.reserve(indexPoints.size());
+  for(auto* i:indexPoints)
+    nearestAny.add(i->position());
+  nearestAny.build();
   }
 
 const WayPoint *WayMatrix::findWayPoint(const Vec3& at, const std::function<bool(const WayPoint&)>& filter) const {
@@ -93,21 +99,10 @@ const WayPoint *WayMatrix::findFreePoint(const Vec3& at, std::string_view name, 
   }
 
 const WayPoint *WayMatrix::findNextPoint(const Vec3& at) const {
-  const WayPoint* ret   = nullptr;
-  float           dist  = distanceThreshold;
-
-  dist*=dist;
-  for(auto pw:indexPoints){
-    auto& w  = *pw;
-    auto  dp = w.position()-at;
-    float l  = dp.quadLength();
-
-    if(l<dist && !w.isLocked()) {
-      ret  = &w;
-      dist = l;
-      }
-    }
-  return ret;
+  const size_t id = nearestAny.find(at,[&](size_t i) {
+    return !indexPoints[i]->isLocked();
+    },distanceThreshold*distanceThreshold);
+  return id==NearestPoint::npos ? nullptr : indexPoints[id];
   }
 
 void WayMatrix::addFreePoint(const Vec3& pos, const Vec3& dir, std::string_view name) {
@@ -135,9 +130,12 @@ const WayPoint &WayMatrix::startPoint() const {
   }
 
 const WayPoint& WayMatrix::deadPoint() const {
-  for(auto& i:indexPoints)
-    if(i->name=="TOT")
-      return *i;
+  const std::string_view name = "TOT";
+  auto it = std::lower_bound(indexPoints.begin(),indexPoints.end(),name,[](const WayPoint* a, std::string_view b){
+    return a->name<b;
+    });
+  if(it!=indexPoints.end() && (*it)->name==name)
+    return **it;
   static WayPoint p(Vec3(-1000,-1000,-1000),"TOT");
   return p;
   }

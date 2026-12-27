@@ -132,6 +132,7 @@ class Mem32 : public GuestMemory {
     Region*  implTranslate(ptr32_t address);
     Region*  translate(ptr32_t address);
     void     compactage();
+    void     mergeUnused(size_t i);
 
     void     memSyncRead(Type       t, const Region& rgn, ptr32_t address, uint32_t size);
     void     memSyncRead(Callback& cb, const Region& rgn, ptr32_t address, uint32_t size);

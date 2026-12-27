@@ -169,6 +169,28 @@ void checkMem32() {
   assert(memory.writeByte(0x6003,0x12) && value==0x12000017);
   }
 
+// Free blocks next to each other become one, in whatever order they were freed.
+void checkMem32Reuse() {
+  const int order[6][3] = {{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};
+  for(auto& o:order) {
+    Mem32 memory;
+    const uint32_t block[3] = {memory.alloc(8),memory.alloc(8),memory.alloc(8)};
+    const uint32_t tail     = memory.alloc(8);
+    assert(block[1]==block[0]+8 && block[2]==block[1]+8 && tail==block[2]+8);
+    for(int i:o)
+      memory.free(block[i]);
+    assert(memory.alloc(24)==block[0]);
+    assert(memory.alloc(8)==tail+8);
+    }
+
+  Mem32 memory;
+  const uint32_t a = memory.alloc(24), b = memory.alloc(8), tail = memory.alloc(8);
+  memory.free(b);
+  assert(memory.realloc(a,8)==a);
+  assert(memory.alloc(24)==a+8);
+  assert(memory.alloc(8)==tail+8);
+  }
+
 // MEM_CompareBytes from Ikarus, run at ship startup:
 // PUSHAD; MOV ESI,[p1]; MOV EDI,[p2]; MOV ECX,[n]; CLD; REPE CMPSB; SETZ [ret]; POPAD; RET
 void checkCompareBytes() {
@@ -277,6 +299,7 @@ int main() {
     }
   checkCalls(memory);
   checkMem32();
+  checkMem32Reuse();
   checkCompareBytes();
   std::cout << "Cpu32 byte comparison and named call diagnostics passed\n";
   }

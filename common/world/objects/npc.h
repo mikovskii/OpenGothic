@@ -112,6 +112,10 @@ class Npc final {
     void       stopDlgAnim();
     void       clearSpeed();
     bool       resetPositionToTA();
+    static const float ResetNearDist;
+    // Free place and B_RefreshAtInsert, that were put off by resetPositionToTA
+    bool       isResetPending() const { return resetPending; }
+    void       finishReset();
 
     void       setProcessPolicy(NpcProcessPolicy t);
     auto       processPolicy() const -> NpcProcessPolicy { return aiPolicy; }
@@ -633,6 +637,8 @@ class Npc final {
 
     // ai state
     uint64_t                       aniWaitTime=0;
+    bool                           resetPending=false;
+    Tempest::Vec3                  resetPos;
     uint64_t                       waitTime=0;
     uint64_t                       faiWaitTime=0;
     uint64_t                       outWaitTime=0;

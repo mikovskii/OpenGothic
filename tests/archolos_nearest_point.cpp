@@ -37,6 +37,9 @@ int main() {
             }
           }
         assert(index.find(at,filter)==ret);
+        // a limit leaves out points at this distance and farther
+        const float limit = float(range*range)*0.25f;
+        assert(index.find(at,filter,limit)==(dist<limit ? ret : NearestPoint::npos));
         }
       }
   std::puts("nearest point ok");

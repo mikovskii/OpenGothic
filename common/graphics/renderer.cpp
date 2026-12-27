@@ -455,6 +455,7 @@ void Renderer::resetShadowmap() {
 
   for(int i=0; i<Resources::ShadowLayers; ++i)
     Resources::recycle(std::move(shadowMap[i]));
+  Resources::recycle(std::move(shadow.fixed));
 
   const bool forceSm1 = (settings.giMethod==GiMethod::Probes || settings.giMethod==GiMethod::IrrC ||
                          settings.giMethod==GiMethod::Microrendering ||
@@ -1933,14 +1934,45 @@ void Renderer::drawUnderwater(Encoder<CommandBuffer>& cmd, const WorldView& wvie
   }
 
 void Renderer::drawShadowMap(Encoder<CommandBuffer>& cmd, uint8_t fId, WorldView& view) {
+  const bool hasSun = view.mainLight().dir().y > Camera::minShadowY;
   for(uint8_t i=0; i<Resources::ShadowLayers; ++i) {
     if(shadowMap[i].isEmpty())
       continue;
+    const bool saved = (i==1 && hasSun);
+    if(saved)
+      drawFixedShadow(cmd,fId,view);
+
     cmd.setDebugMarker(string_frm("ShadowMap #",i));
     cmd.setFramebuffer({}, {shadowMap[i], 0.f, Tempest::Preserve});
-    if(view.mainLight().dir().y > Camera::minShadowY)
-      view.drawShadow(cmd,fId,i);
+    if(saved) {
+      cmd.setBinding(0, shadow.fixed, Sampler::nearest());
+      cmd.setPipeline(shaders.shadowCopy);
+      cmd.draw(nullptr, 0, 3);
+      }
+    if(hasSun)
+      view.drawShadow(cmd, fId, i, saved ? DrawCommands::P_Moving : DrawCommands::P_All);
     }
+  }
+
+void Renderer::drawFixedShadow(Encoder<CommandBuffer>& cmd, uint8_t fId, WorldView& view) {
+  // Matrix of the far layer changes in steps, see Camera::mkViewShadow
+  const uint8_t  layer   = 1;
+  const auto     version = view.drawCommands().fixedVersion();
+  const auto&    matrix  = shadowMatrix[layer];
+  const bool     same    = std::memcmp(&matrix, &shadow.fixedMatrix, sizeof(matrix))==0;
+  if(!shadow.fixed.isEmpty() && same && version==shadow.fixedVersion)
+    return;
+
+  if(shadow.fixed.size()!=shadowMap[layer].size()) {
+    Resources::recycle(std::move(shadow.fixed));
+    shadow.fixed = Resources::device().zbuffer(shadowFormat, uint32_t(shadowMap[layer].w()), uint32_t(shadowMap[layer].h()));
+    }
+  shadow.fixedMatrix  = matrix;
+  shadow.fixedVersion = version;
+
+  cmd.setDebugMarker("ShadowMap fixed");
+  cmd.setFramebuffer({}, {shadow.fixed, 0.f, Tempest::Preserve});
+  view.drawShadow(cmd, fId, layer, DrawCommands::P_Fixed);
   }
 
 void Renderer::prepareRoofMap(WorldView& wview, const Camera& camera) {
@@ -2358,8 +2390,11 @@ void Renderer::prepareFog(Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview
     case VolumetricLQ:
       break;
     case VolumetricHQ: {
-      auto& occlusionLut = usesImage2d(sky.occlusionLut, TextureFormat::R32U, zbuffer.size());
-      if(settings.shadowMethod==ShadowMethod::VirtualShadowMap && !settings.pathTraceEnabled) {
+      const bool vsmFog       = settings.shadowMethod==ShadowMethod::VirtualShadowMap && !settings.pathTraceEnabled;
+      const bool half         = !vsmFog && isHighDensity(); // Retina: the ground fog is soft anyway
+      const Size size         = half ? Size((zbuffer.w()+1)/2, (zbuffer.h()+1)/2) : zbuffer.size();
+      auto&      occlusionLut = usesImage2d(sky.occlusionLut, TextureFormat::R32U, size);
+      if(vsmFog) {
         cmd.setFramebuffer({});
         cmd.setBinding(0, occlusionLut);
         cmd.setBinding(1, epipolar.epTrace);

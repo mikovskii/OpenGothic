@@ -82,7 +82,7 @@ class VisualObjects final {
     void drawTranslucent(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawWater      (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawGBuffer    (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
-    void drawShadow     (Tempest::Encoder<Tempest::CommandBuffer>& cmd, int layer);
+    void drawShadow     (Tempest::Encoder<Tempest::CommandBuffer>& cmd, int layer, DrawCommands::Part part);
     void drawRoofs      (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawVsm        (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawHiZ        (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
@@ -139,6 +139,7 @@ class VisualObjects final {
 
     void     startMMAnim(size_t i, std::string_view animName, float intensity, uint64_t timeUntil);
     void     setAsGhost(size_t i, bool g);
+    void     setCommand(size_t id, const Material& mat, bool swaying);
 
     void     notifyTlas(const Material& m, RtScene::Category cat);
     void     updateInstance(size_t id, Tempest::Matrix4x4* pos = nullptr);

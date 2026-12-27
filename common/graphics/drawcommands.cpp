@@ -55,6 +55,7 @@ DrawCommands::DrawCommands(VisualObjects& owner, DrawBuckets& buckets, DrawClust
   for(uint8_t v=0; v<SceneGlobals::V_Count; ++v) {
     views[v].viewport = SceneGlobals::VisCamera(v);
     }
+  touchFixed();
 
   if(vsmSupported) {
     Tempest::DispatchIndirectCommand cmd = {2000,1,1};
@@ -146,7 +147,12 @@ void DrawCommands::setBindings(Tempest::Encoder<CommandBuffer>& cmd, const DrawC
     }
   }
 
-uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId) {
+void DrawCommands::touchFixed() {
+  static std::atomic<uint64_t> version{0};
+  fixedVer = ++version;
+  }
+
+uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId, bool swaying) {
   const bool bindlessSys = Shaders::options().doBindless;
   const bool bindless    = bindlessSys && !m.hasFrameAnimation();
 
@@ -157,10 +163,15 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
   if(pMain==nullptr && pShadow==nullptr && pHiZ==nullptr)
     return uint16_t(-1);
 
+  const bool fixed = DrawCmd::isFixed(type,swaying);
+
   // bindless commands share one key: they do not depend on a bucket
   auto& ids = cmdByBucket[bindless ? 0xFFFFFFFF : bucketId];
   for(auto i:ids) {
     if(cmd[i].pMain!=pMain || cmd[i].pShadow!=pShadow || cmd[i].pHiZ!=pHiZ)
+      continue;
+    // different types can share pipelines
+    if(cmd[i].isFixed()!=fixed || cmd[i].swaying!=swaying)
       continue;
     return i;
     }
@@ -176,6 +187,7 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
   cx.bucketId    = bindless ? 0xFFFFFFFF : bucketId;
   cx.type        = type;
   cx.alpha       = m.alpha;
+  cx.swaying     = swaying;
   cmd.push_back(std::move(cx));
   cmdDurtyBit = true;
   return ret;
@@ -184,6 +196,8 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
 void DrawCommands::addClusters(uint16_t cmdId, uint32_t meshletCount) {
   cmdDurtyBit = true;
   cmd[cmdId].maxPayload += meshletCount;
+  if(cmd[cmdId].isFixed())
+    touchFixed();
   }
 
 void DrawCommands::commit(Encoder<CommandBuffer>& enc) {
@@ -455,7 +469,7 @@ void DrawCommands::drawHiZ(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
     }
   }
 
-void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, SceneGlobals::VisCamera viewId, Material::AlphaFunc func) {
+void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, SceneGlobals::VisCamera viewId, Material::AlphaFunc func, Part part) {
   struct Push { uint32_t firstMeshlet; uint32_t meshletCount; } push = {};
 
   auto b = std::lower_bound(ord.begin(), ord.end(), func, [](const DrawCmd* l, Material::AlphaFunc f){
@@ -472,6 +486,8 @@ void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, Sce
       continue;
 
     if(cx.maxPayload==0)
+      continue;
+    if(part!=P_All && cx.isFixed()!=(part==P_Fixed))
       continue;
     if(viewId==SceneGlobals::V_Roof && cx.type!=Landscape && cx.type!=Static)
       continue;

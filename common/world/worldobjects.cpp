@@ -124,6 +124,8 @@ void WorldObjects::load(Serialize &fin) {
   }
 
 void WorldObjects::save(Serialize &fout) {
+  finishReset();
+
   fout.setEntry("worlds/",fout.worldName(),"/version");
   fout.write(fout.version());
 
@@ -156,6 +158,8 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   auto passive=std::move(sndPerc);
   sndPerc.clear();
 
+  finishReset(40);
+
   bool needSort = false;
   for(size_t i=1; i<npcArr.size(); ++i) {
     auto& a = npcArr[i-1];
@@ -180,6 +184,11 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
     uint64_t d = (pl==&npc ? dtPlayer : dt);
     if(freeCam && pl==&npc)
       continue;
+    if(npc.isResetPending()) {
+      // far away and without a place yet: a moment later, not everybody in one frame
+      resetPending = true;
+      continue;
+      }
     npc.tick(d);
     }
 
@@ -1031,6 +1040,7 @@ void WorldObjects::passivePerceptionProcess(PerceptionMsg& msg, Npc& npc, Npc& p
   }
 
 void WorldObjects::resetPositionToTA() {
+  resetPending = true;
   for(auto& r:routines)
     r.curState = 0;
 
@@ -1071,6 +1081,35 @@ void WorldObjects::resetPositionToTA() {
         state = r.curState;
       }
     i->resetPositionToTA(state);
+    }
+  }
+
+void WorldObjects::finishReset(size_t maxFar) {
+  if(!resetPending)
+    return;
+
+  const auto pl     = owner.player();
+  const auto camera = Gothic::inst().camera();
+  const auto isUrgent = [&](const Npc& n) {
+    const float r = Npc::ResetNearDist;
+    if(!n.isAiQueueEmpty() || Gothic::inst().isNpcInDialog(n))
+      return true; // a script needs this character right now
+    return (pl!=nullptr && n.qDistTo(*pl)<r*r) || (camera!=nullptr && n.qDistTo(camera->originLwc())<r*r);
+    };
+
+  resetPending = false;
+  for(size_t i=0; i<npcArr.size(); ++i) { // scripts may add somebody
+    auto& n = *npcArr[i];
+    if(!n.isResetPending())
+      continue;
+    if(!isUrgent(n)) {
+      if(maxFar==0) {
+        resetPending = true;
+        continue;
+        }
+      --maxFar;
+      }
+    n.finishReset();
     }
   }
 

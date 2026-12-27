@@ -467,6 +467,15 @@ Matrix4x4 Camera::mkViewShadow(const Vec3& origin, const Vec3& lightDir, size_t 
   Vec3  ldir     = lightDir;
   float eps      = 0.005f;
 
+  if(layer>0) {
+    // The sun moves in steps of about 0.05 degree too: between them the map stays the same
+    constexpr float sunSteps = 1024.f;
+    ldir.x = std::round(ldir.x*sunSteps)/sunSteps;
+    ldir.y = std::round(ldir.y*sunSteps)/sunSteps;
+    ldir.z = std::round(ldir.z*sunSteps)/sunSteps;
+    ldir   = Vec3::normalize(ldir);
+    }
+
   if(std::abs(ldir.y)<eps) {
     float k = (1.f-eps*eps)/std::sqrt(ldir.x*ldir.x + ldir.z*ldir.z);
     ldir.y = (ldir.y<0) ? -eps : eps;

@@ -19,12 +19,12 @@ class NearestPoint final {
       }
 
     template<class F>
-    size_t find(const Tempest::Vec3& at, const F& filter) const {
+    size_t find(const Tempest::Vec3& at, const F& filter, float qDistMax = std::numeric_limits<float>::max()) const {
       size_t ret  = npos;
-      float  dist = std::numeric_limits<float>::max();
+      float  dist = qDistMax;
       auto   test = [&](const Record& r) {
         const float l = (r.pos-at).quadLength();
-        if(l>dist || (l==dist && r.id>=ret) || l==std::numeric_limits<float>::max())
+        if(l>dist || (l==dist && r.id>=ret) || l>=qDistMax)
           return;
         if(!filter(r.id))
           return;

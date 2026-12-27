@@ -95,6 +95,9 @@ void VisualObjects::Item::setWind(zenkit::AnimationType m, float intensity) {
   if(prev==m)
     return;
 
+  if((prev!=zenkit::AnimationType::NONE)!=(m!=zenkit::AnimationType::NONE))
+    owner->setCommand(id, obj.bucketId->mat, m!=zenkit::AnimationType::NONE);
+
   if(prev!=zenkit::AnimationType::NONE)
     owner->objectsWind.erase(id);
   if(m!=zenkit::AnimationType::NONE)
@@ -166,6 +169,8 @@ void VisualObjects::updateInstance(size_t id, Matrix4x4* pos) {
   d.animPtr = obj.animPtr;
   d.fatness = obj.fatness*0.5f;
   obj.objInstance.set(&d, 0, sizeof(d));
+  if(drawCmd[obj.cmdId].isFixed())
+    drawCmd.touchFixed();
 
   auto cId  = obj.clusterId;
   auto npos = Vec3(obj.pos[3][0], obj.pos[3][1], obj.pos[3][2]);
@@ -464,21 +469,26 @@ void VisualObjects::setAsGhost(size_t id, bool g) {
   if(obj.isGhost==g)
     return;
 
-  auto& bx  = *obj.bucketId;
-  auto& cx  = drawCmd[obj.cmdId];
-  auto  mat = bx.mat;
+  auto mat = obj.bucketId->mat;
+  mat.alpha   = g ? Material::Ghost : obj.alpha;
+  obj.isGhost = g;
+  setCommand(id, mat, obj.wind!=zenkit::AnimationType::NONE);
+  }
+
+void VisualObjects::setCommand(size_t id, const Material& material, bool swaying) {
+  auto&      obj  = objects[id];
+  auto&      bx   = *obj.bucketId;
+  const auto type = drawCmd[obj.cmdId].type;
+  const auto mat  = material; // material can be a part of the old bucket
 
   const uint32_t meshletCount = (obj.iboLen/PackedMesh::MaxInd);
   drawCmd.addClusters(obj.cmdId, -meshletCount);
-
-  mat.alpha   = g ? Material::Ghost : obj.alpha;
-  obj.isGhost = g;
 
   if(bx.staticMesh!=nullptr)
     obj.bucketId = bucketsMem.alloc(mat, *bx.staticMesh); else
     obj.bucketId = bucketsMem.alloc(mat, *bx.animMesh);
 
-  obj.cmdId = drawCmd.commandId(mat, cx.type, obj.bucketId.toInt());
+  obj.cmdId = drawCmd.commandId(mat, type, obj.bucketId.toInt(), swaying);
   drawCmd.addClusters(obj.cmdId, +meshletCount);
 
   const uint32_t numCluster = (obj.type==DrawCommands::Landscape ? meshletCount : 1);
@@ -663,11 +673,11 @@ void VisualObjects::drawGBuffer(Tempest::Encoder<CommandBuffer>& cmd) {
   drawCmd.drawCommon(cmd, SceneGlobals::V_Main, Material::AlphaTest);
   }
 
-void VisualObjects::drawShadow(Tempest::Encoder<Tempest::CommandBuffer>& cmd, int layer) {
+void VisualObjects::drawShadow(Tempest::Encoder<Tempest::CommandBuffer>& cmd, int layer, DrawCommands::Part part) {
   // return;
   auto view = SceneGlobals::VisCamera(SceneGlobals::V_Shadow0 + layer);
-  drawCmd.drawCommon(cmd, view, Material::Solid);
-  drawCmd.drawCommon(cmd, view, Material::AlphaTest);
+  drawCmd.drawCommon(cmd, view, Material::Solid, part);
+  drawCmd.drawCommon(cmd, view, Material::AlphaTest, part);
   }
 
 void VisualObjects::drawRoofs(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {

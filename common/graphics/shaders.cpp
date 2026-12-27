@@ -126,6 +126,16 @@ void Shaders::compileShaders() noexcept {
   ssaoBlur            = computeShader("ssao_blur.comp.sprv");
   ssaoUpsample        = computeShader("ssao_upsample.comp.sprv");
 
+  {
+  RenderState state;
+  state.setZTestMode    (RenderState::ZTestMode::Always);
+  state.setZWriteEnabled(true);
+  auto sh    = GothicShader::get("triangle.vert.sprv");
+  auto vs    = device.shader(sh.data,sh.len);
+  sh         = GothicShader::get("shadow_copy.frag.sprv");
+  auto fs    = device.shader(sh.data,sh.len);
+  shadowCopy = device.pipeline(Triangles,state,vs,fs);
+  }
   directLight      = postEffect("direct_light",    RenderState::ZTestMode::NoEqual);
   directLightSh    = postEffect("direct_light_sh", RenderState::ZTestMode::NoEqual);
   if(opts.doRayQuery && device.properties().descriptors.nonUniformIndexing)

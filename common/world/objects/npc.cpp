@@ -22,6 +22,8 @@
 
 using namespace Tempest;
 
+const float Npc::ResetNearDist = 5000.f;
+
 static std::string_view humansTorchOverlay = "_TORCH.MDS";
 
 std::string_view Npc::Routine::wayPointName() const {
@@ -520,15 +522,28 @@ bool Npc::resetPositionToTA() {
     }
   setPosition (at->position() );
   setDirection(at->direction());
-  owner.script().fixNpcPosition(*this,0,100);
 
   if(!isDead) {
     attachToPoint(at);
     invent.autoEquipWeapons(*this);
     }
 
-  owner.script().invokeRefreshAtInsert(*this);
+  // About 2000 characters move at once, the rest takes a while. Far away nobody sees them.
+  resetPending  = true;
+  resetPos      = position();
+  const auto pl = owner.player();
+  if(pl==nullptr || qDistTo(*pl)<ResetNearDist*ResetNearDist)
+    finishReset();
   return true;
+  }
+
+void Npc::finishReset() {
+  resetPending = false;
+  // somebody who has already gone somewhere must not be moved
+  const auto d = position()-resetPos;
+  if(d.x*d.x+d.z*d.z<=50.f*50.f && currentInteract==nullptr)
+    owner.script().fixNpcPosition(*this,0,100);
+  owner.script().invokeRefreshAtInsert(*this);
   }
 
 void Npc::stopDlgAnim() {

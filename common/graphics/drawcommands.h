@@ -2,6 +2,7 @@
 
 #include <Tempest/RenderPipeline>
 #include <Tempest/StorageBuffer>
+#include <atomic>
 #include <unordered_map>
 #include <vector>
 
@@ -35,6 +36,7 @@ class DrawCommands {
 
       // bindfull only
       uint32_t                       bucketId     = 0;
+      bool                           swaying      = false;
 
       bool                           isForwardShading() const;
       bool                           isShadowmapRequired() const;
@@ -42,6 +44,16 @@ class DrawCommands {
       bool                           isTextureInShadowPass() const;
       bool                           isBindless() const;
       bool                           isMeshShader() const;
+
+      // Never moves: can stay in a saved shadow map. Trees in the wind are not of this kind.
+      static bool                    isFixed(Type type, bool swaying) { return (type==Landscape || type==Static) && !swaying; }
+      bool                           isFixed() const { return isFixed(type,swaying); }
+      };
+
+    enum Part : uint8_t {
+      P_All,
+      P_Fixed,
+      P_Moving,
       };
 
     DrawCommands(VisualObjects& owner, DrawBuckets& buckets, DrawClusters& clusters, const SceneGlobals& scene);
@@ -51,14 +63,18 @@ class DrawCommands {
     size_t   maxMeshlets() const { return maxPayload; }
 
     void     commit(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
-    uint16_t commandId(const Material& m, Type type, uint32_t bucketId);
+    uint16_t commandId(const Material& m, Type type, uint32_t bucketId, bool swaying = false);
     void     addClusters(uint16_t cmdId, uint32_t meshletCount);
+
+    // Changes every time, when something fixed is added, removed or moved. Unique across worlds.
+    uint64_t fixedVersion() const { return fixedVer; }
+    void     touchFixed();
 
     void     visibilityPass(Tempest::Encoder<Tempest::CommandBuffer>& cmd, int pass);
     void     visibilityVsm(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
 
     void     drawHiZ(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
-    void     drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, SceneGlobals::VisCamera viewId, Material::AlphaFunc func);
+    void     drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, SceneGlobals::VisCamera viewId, Material::AlphaFunc func, Part part = P_All);
 
     void     drawVsm(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
 
@@ -127,6 +143,7 @@ class DrawCommands {
     std::vector<DrawCmd*>    ord;
     std::unordered_map<uint32_t,std::vector<uint16_t>> cmdByBucket;
     bool                     cmdDurtyBit = false;
+    std::atomic<uint64_t>    fixedVer{0};
     View                     views[SceneGlobals::V_Count];
 
     const bool               vsmSupported;

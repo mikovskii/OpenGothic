@@ -116,6 +116,7 @@ class Renderer final {
     void drawGBuffer      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId, WorldView& view);
     void drawGWater       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& view);
     void drawShadowMap    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId, WorldView& view);
+    void drawFixedShadow  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId, WorldView& view);
     void drawShadowResolve(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     bool isHighDensity    () const;
     bool isHalfResLights  () const;
@@ -208,6 +209,10 @@ class Renderer final {
 
     struct Shadow {
       Tempest::RenderPipeline* directLightPso = nullptr;
+      // far layer without anything that moves: is drawn only when something of it changes
+      Tempest::ZBuffer         fixed;
+      Tempest::Matrix4x4       fixedMatrix;
+      uint64_t                 fixedVersion = 0;
       } shadow;
 
     struct Lights {

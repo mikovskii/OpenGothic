@@ -37,8 +37,8 @@ bool testFrustrum(in vec3 at, in float R){
 void main(void) {
   LightSource light = lights[gl_InstanceIndex];
 
-  if(!testFrustrum(light.pos,light.range)) {
-    // skip invisible lights, make sure that they don't turn into FQS
+  if(light.color==vec3(0.0) || !testFrustrum(light.pos,light.range)) {
+    // skip black and invisible lights, make sure that they don't turn into FQS
     gl_Position = vec4(0.0,0.0,-1.0,1.0);
     cenPosition = vec4(0.0);
     color       = vec3(0.0);

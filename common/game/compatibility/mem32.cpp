@@ -275,15 +275,17 @@ Mem32::ptr32_t Mem32::alloc(uint32_t size, Type type, const char* comment) {
 void Mem32::free(ptr32_t address) {
   if(address==0)
     return;
-  for(size_t i=0; i<region.size(); ++i) {
-    if(region[i].address!=address)
-      continue;
-    if(region[i].status!=S_Pin)
-      std::free(region[i].real);
-    region[i].type   = Type::plain;
-    region[i].real   = nullptr;
-    region[i].status = S_Unused;
-    compactage();
+  // regions are sorted by address
+  const auto it = std::lower_bound(region.begin(),region.end(),address,[](const Region& r, ptr32_t ptr) {
+    return r.address<ptr;
+    });
+  if(it!=region.end() && it->address==address) {
+    if(it->status!=S_Pin)
+      std::free(it->real);
+    it->type   = Type::plain;
+    it->real   = nullptr;
+    it->status = S_Unused;
+    mergeUnused(size_t(it-region.begin()));
     return;
     }
   Log::e("mem_free: heap block wan't allocated by script: ", reinterpret_cast<void*>(uint64_t(address)));
@@ -336,6 +338,22 @@ auto Mem32::deref(ptr32_t address) -> std::tuple<void*, uint32_t> {
   const uint32_t size  = rgn.size - dAddr;
   memSyncRead(rgn.type, rgn, address, size);
   return {reinterpret_cast<uint8_t*>(rgn.real)+dAddr, size};
+  }
+
+void Mem32::mergeUnused(size_t i) {
+  // everything else is already merged: only neighbours of the block matter
+  const auto canMerge = [this](size_t a) {
+    return a+1<region.size() && region[a].status==S_Unused && region[a+1].status==S_Unused &&
+           region[a].address+region[a].size==region[a+1].address;
+    };
+  if(canMerge(i)) {
+    region[i].size += region[i+1].size;
+    region.erase(region.begin()+ptrdiff_t(i+1));
+    }
+  if(i>0 && canMerge(i-1)) {
+    region[i-1].size += region[i].size;
+    region.erase(region.begin()+ptrdiff_t(i));
+    }
   }
 
 void Mem32::compactage() {
@@ -501,7 +519,17 @@ Mem32::ptr32_t Mem32::realloc(ptr32_t address, uint32_t size) {
   }
 
 Mem32::Region* Mem32::implAllocAt(ptr32_t address, uint32_t size) {
-  for(size_t i=0; i<region.size(); ++i) {
+  size_t first = 0;
+  if(address!=0) {
+    // regions are sorted by address and don't overlap: only the last one that starts before can fit
+    const auto it = std::upper_bound(region.begin(),region.end(),address,[](ptr32_t ptr, const Region& r) {
+      return ptr<r.address;
+      });
+    if(it!=region.begin())
+      first = size_t(it-region.begin())-1;
+    }
+
+  for(size_t i=first; i<region.size(); ++i) {
     auto& rgn = region[i];
 
     if(address!=0) {
@@ -561,6 +589,7 @@ bool Mem32::implRealloc(ptr32_t address, uint32_t nsize) {
       Region frgn(address+nsize, rgn.size-nsize);
       rgn.size = nsize;
       region.insert(region.begin() + intptr_t(i + 1), frgn);
+      mergeUnused(i+1);
       return true;
       }
 

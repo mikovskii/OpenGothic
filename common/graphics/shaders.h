@@ -48,6 +48,7 @@ class Shaders {
     static bool isGi3Supported();
 
     Tempest::RenderPipeline  lights, lightsRq, lightsVsm;
+    Tempest::RenderPipeline  shadowCopy;
     Tempest::RenderPipeline  lightsRqHalf, lightsHalfDepth, lightsUpsample;
     Tempest::RenderPipeline  directLight,  directLightSh, directLightRq;
     Tempest::RenderPipeline  ambientLight, ambientLightSsao, ambientLightSurf;

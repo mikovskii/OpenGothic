@@ -135,8 +135,8 @@ vec4 fog(vec2 uv, float z) {
   return vec4(0);
 #else
   // every bit = one sample of shadowmap
-  const float occlusionScale = textureSize(depth,0).x/imageSize(occlusionLut).x;
-  const ivec2 coord          = ivec2(gl_FragCoord.xy/occlusionScale);
+  // the image can be smaller than the screen
+  const ivec2 coord          = ivec2(gl_FragCoord.xy*vec2(imageSize(occlusionLut))/vec2(textureSize(depth,0)));
   const uint  occlusion      = imageLoad(occlusionLut, coord).r;
   [[dont_unroll]]
   for(int i=0; i<steps; i++) {

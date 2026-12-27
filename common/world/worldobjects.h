@@ -144,6 +144,7 @@ class WorldObjects final {
     void           sendImmediatePerc(Npc& self, Npc& other, Npc& victim, Item* itm, int32_t perc);
 
     void           resetPositionToTA();
+    void           finishReset(size_t maxFar = size_t(-1));
 
   private:
     struct MobRoutine {
@@ -181,6 +182,7 @@ class WorldObjects final {
     std::vector<EffectState>           effects;
 
     std::vector<std::unique_ptr<Npc>>  npcArr;
+    bool                               resetPending = false; // somebody still waits for Npc::finishReset
     std::vector<std::unique_ptr<Npc>>  npcInvalid; // dead or invalid TA
     std::vector<std::unique_ptr<Npc>>  npcRemoved; // removed, but may have a dangling references in game
     std::vector<Npc*>                  npcNear;

@@ -62,6 +62,7 @@ class WayMatrix final {
 
     std::vector<WayPoint>  wayPoints;
     NearestPoint           nearest;
+    NearestPoint           nearestAny; // by indexPoints
     std::vector<WayPoint>  freePoints, startPoints;
     std::vector<WayPoint*> indexPoints;
 

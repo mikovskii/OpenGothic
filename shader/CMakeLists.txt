@@ -247,6 +247,7 @@ add_shader(light_rq.frag             lighting/light.frag -DRAY_QUERY)
 add_shader(light_rq_at.frag          lighting/light.frag -DRAY_QUERY -DRAY_QUERY_AT)
 add_shader(light_rq_at_half.frag     lighting/light.frag -DRAY_QUERY -DRAY_QUERY_AT -DHALF_RES)
 add_shader(light_half_depth.frag     lighting/light_half_depth.frag)
+add_shader(shadow_copy.frag          lighting/shadow_copy.frag)
 add_shader(light_upsample.frag       lighting/light_upsample.frag)
 add_shader(light_vsm.frag            lighting/light.frag -DVIRTUAL_SHADOW)
 
