@@ -29,6 +29,13 @@ float miePhase(float cosTheta) {
   return scale*num/denom;
   }
 
+// The light of the sun from behind the horizon is violet in the model of the atmosphere, the dusk has to be grey-blue.
+vec3 duskTone(vec3 color, vec3 sunDir) {
+  const float k    = 0.65*(1.0 - smoothstep(-0.12, 0.0, sunDir.y));
+  const float grey = dot(color, vec3(0.2125, 0.7154, 0.0721));
+  return mix(color, grey*vec3(0.86, 1.0, 1.32), k);
+  }
+
 float rayleighPhase(float cosTheta) {
   const float k = 3.0/(16.0*M_PI);
   return k*(1.0+cosTheta*cosTheta);

@@ -96,9 +96,9 @@ void raymarchScattering(vec3 pos, vec3 rayDir, vec3 sunDir, float tMax, int numS
     transmittance  *= transmittanceSmp;
 
 #if defined(SEPARABLE)
-    store(ivec3(gl_GlobalInvocationID.xy,i), scatteredDir, scatteredMs, transmittance);
+    store(ivec3(gl_GlobalInvocationID.xy,i), duskTone(scatteredDir,sunDir), duskTone(scatteredMs,sunDir), transmittance);
 #else
-    store(ivec3(gl_GlobalInvocationID.xy,i), scatteredLight, transmittance);
+    store(ivec3(gl_GlobalInvocationID.xy,i), duskTone(scatteredLight,sunDir), transmittance);
 #endif
     }
   }

@@ -73,6 +73,17 @@ vec3 textureLUT(sampler2D tex, vec3 pos, vec3 sunDir) {
   return texture(tex, uv).rgb;
   }
 
+// How bright the picture is. The light drops 100'000 times in half an hour after the sunset:
+// with a constant level dusk looks like a day and then turns into the night at once.
+float adaptation(float lum) {
+  const float dusk  = 20000.0;
+  const float level = pow(min(lum/dusk, 1.0), 0.234);
+  // rain takes the sun away from the scene, but not the light of the sky: without the sun it has to be darker as well
+  const float noSun = 1.0 - smoothstep(0.0, 0.25, scene.sunDir.y);
+  const float night = clamp(log(max(lum,0.1)/0.1)/log(100.0), 0.0, 1.0);
+  return level*mix(1.0, 0.35, scene.overcast*noSun*night);
+  }
+
 vec3 skyIrradiance() {
 #if 0
   return vec3(0.0005);
@@ -117,7 +128,7 @@ void main() {
     // after exposure: rain has to look darker
     scene.sunColor     = sunColor * clouds * (1.0 - 0.9*scene.overcast);
     scene.ambient      = ambient  * clouds * (1.0 - 0.3*scene.overcast);
-    scene.exposure     = 1.0 / clamp(lum*1.25, 1.0/maxExposure, 1.0/minExposure);
+    scene.exposure     = clamp(adaptation(lum)/(lum*1.25), minExposure, maxExposure);
     scene.luminanceMed = lum;
     }
   }

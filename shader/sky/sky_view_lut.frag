@@ -89,7 +89,7 @@ void main() {
   float groundDist  = rayIntersect(viewPos, rayDir, RPlanet);
   float tMax        = (groundDist < 0.0) ? atmoDist : groundDist;
 
-  vec3  sun  = raymarchScattering(viewPos, rayDir, sunDir, tMax);
+  vec3  sun  = duskTone(raymarchScattering(viewPos, rayDir, sunDir, tMax), scene.sunDir);
   vec3  moon = raymarchScattering(viewPos, rayDir, MoonDir, tMax) * scene.isNight * (moonInt);
   outColor = vec4(sun+moon, 1.0);
   }

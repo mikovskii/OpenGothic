@@ -316,7 +316,7 @@ vec3 raymarch(const vec2 src, const vec2 dst, const uint sliceId, const float fr
   const float tMax       = min(atmoDist, groundDist*viewDistanceScale);
   const float tSmMax     = min(atmoDist, groundDist);
 
-  return raymarchScattering(pix, sliceId, viewPos, rayDir, sunDir, tMax, pos0, tSmMax);
+  return duskTone(raymarchScattering(pix, sliceId, viewPos, rayDir, sunDir, tMax, pos0, tSmMax), sunDir);
   }
 
 void main() {
