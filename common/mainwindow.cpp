@@ -30,6 +30,7 @@
 #include "ui/safearea.h"
 #include "ui/videowidget.h"
 
+#include "utils/mousecapture.h"
 #include "utils/mouseutil.h"
 #include "utils/string_frm.h"
 #include "world/triggers/abstracttrigger.h"
@@ -132,6 +133,7 @@ MainWindow::MainWindow(Device& device)
   }
 
 MainWindow::~MainWindow() {
+  MouseCapture::set(false);
   GameMusic::inst().stopMusic();
   Gothic::inst().cancelLoading();
   Gothic::inst().dialogPartnerFn = {};
@@ -343,7 +345,7 @@ void MainWindow::resizeEvent(SizeEvent&) {
   if(auto camera = Gothic::inst().camera())
     camera->setViewport(swapchain.w(),swapchain.h());
 
-  if(SystemApi::isFullscreen(hwnd())) {
+  if(SystemApi::isFullscreen(hwnd()) && !MouseCapture::isSupported()) {
     setCursorPosition(Point(w()/2,h()/2));
     }
 
@@ -365,6 +367,11 @@ void MainWindow::metricsEvent(DisplayMetricsEvent& event) {
   }
 
 void MainWindow::mouseDownEvent(MouseEvent &event) {
+  if(MouseCapture::isSupported() && !MouseCapture::isCaptured() && Gothic::inst().isInGame()) {
+    // this click only returns to the game, the hero should not strike
+    mouseFree = false;
+    return;
+    }
   if(event.button==Event::ButtonRight)
     if(auto* world=Gothic::inst().world(); world!=nullptr && world->script().closeSpriteMap()) {
       spriteMapCloseMouse=true;
@@ -393,6 +400,10 @@ void MainWindow::mouseUpEvent(MouseEvent &event) {
   }
 
 void MainWindow::mouseDragEvent(MouseEvent &event) {
+  if(MouseCapture::isSupported()) {
+    processMouse(event,true);
+    return;
+    }
   const bool fs = SystemApi::isFullscreen(hwnd());
   if(!mouseP[Event::ButtonLeft] && !fs)
     return;
@@ -406,6 +417,13 @@ void MainWindow::mouseMoveEvent(MouseEvent &event) {
   }
 
 void MainWindow::processMouse(MouseEvent& event, bool enable) {
+  if(MouseCapture::isSupported()) {
+    dMouse += MouseCapture::eventDelta(hwnd());
+    if(std::abs(dMouse.x)+std::abs(dMouse.y)>4)
+      padActive = false;
+    return;
+    }
+
   auto center = Point(w()/2,h()/2);
   if(enable && event.pos()!=center && hasFocus()) {
     dMouse += (event.pos()-center);
@@ -413,6 +431,34 @@ void MainWindow::processMouse(MouseEvent& event, bool enable) {
       padActive = false;
     setCursorPosition(center);
     }
+  }
+
+void MainWindow::tickMouseCapture() {
+  if(!MouseCapture::isSupported())
+    return;
+
+  const bool focus = MouseCapture::isFocused(hwnd());
+  const bool fs    = SystemApi::isFullscreen(hwnd());
+  if(focus!=mouseFocused) {
+    mouseFocused = focus;
+    dMouse       = Point();
+    if(focus) {
+      // a click on the title is about to move the window
+      if(fs || MouseCapture::isInside(hwnd()))
+        mouseFree = false;
+      } else {
+      mouseFree = true;
+      clearInput(); // keys are released in other program
+      }
+    }
+  if(MouseCapture::isFreeRequested())
+    mouseFree = true;
+
+  const bool game = Gothic::inst().isInGame() && !rootMenu.isActive();
+  const bool capture = focus && !mouseFree && (game || fs);
+  if(capture && !MouseCapture::isCaptured())
+    setCursorPosition(Point(w()/2,h()/2)); // clicks have to stay inside of the window
+  MouseCapture::set(capture);
   }
 
 void MainWindow::tickMouse(uint64_t dt) {
@@ -443,7 +489,8 @@ void MainWindow::tickMouse(uint64_t dt) {
   dpScaled *= mul;
 
   static float psMax = 720.f;
-  const float  dtF   = float(dt)/1000.f;
+  // one event has movement of the whole displayed frame, but the game is ticked more often
+  const float  dtF   = std::max(float(dt)/1000.f, 1.f/60.f);
   dpScaled.x = std::clamp(dpScaled.x, -(psMax*dtF), psMax*dtF);
   dpScaled.y = std::clamp(dpScaled.y, -(psMax*dtF), psMax*dtF);
 
@@ -671,7 +718,7 @@ void MainWindow::focusEvent(FocusEvent &event) {
     return;
   dMouse = Point();
 
-  if(SystemApi::isFullscreen(hwnd()))
+  if(SystemApi::isFullscreen(hwnd()) && !MouseCapture::isSupported())
     setCursorPosition(Point(w()/2,h()/2));
   }
 
@@ -1001,6 +1048,7 @@ uint64_t MainWindow::tick() {
   if(dt<5)
     return 0;
   lastTick  = time;
+  tickMouseCapture();
   GameMusic::inst().tick();
 
   auto st = Gothic::inst().checkLoading();

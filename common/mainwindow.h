@@ -96,6 +96,7 @@ class MainWindow : public Tempest::Window {
 
     void processMouse(Tempest::MouseEvent& event, bool enable);
     void tickMouse(uint64_t dt);
+    void tickMouseCapture();
 
     // see mainwindow_gamepad.cpp
     struct PadEvent {
@@ -208,6 +209,8 @@ class MainWindow : public Tempest::Window {
     Tempest::Event::KeyType   spriteMapCloseKey=Tempest::Event::K_NoKey;
     bool                      spriteMapCloseMouse=false;
     Tempest::Point            dMouse;
+    bool                      mouseFocused=false;
+    bool                      mouseFree=true; // till a click into the window
     PlayerControl             player;
     uint64_t                  lastTick=0;
 
