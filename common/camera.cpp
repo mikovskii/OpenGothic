@@ -440,22 +440,30 @@ Matrix4x4 Camera::mkViewShadowVsm(const Vec3& cameraPos, const Vec3& ldir) const
   }
 
 Matrix4x4 Camera::viewShadow(const Vec3& lightDir, size_t layer) const {
-  auto  vp       = viewProj();
-  float rotation = (angles.y-90);
-  // if(layer==0)
-  //   return viewShadowVsm(cameraPos,rotation,vp,lightDir);
-  return mkViewShadow(inter.target,rotation,vp,lightDir,layer);
+  return mkViewShadow(Vec3(),lightDir,layer);
   }
 
 Matrix4x4 Camera::viewShadowLwc(const Tempest::Vec3& lightDir, size_t layer) const {
-  auto  vp       = viewProjLwc();
-  float rotation = (angles.y-90);
-  // if(layer==0)
-  //   return viewShadowVsm(cameraPos-origin,rotation,vp,lightDir);
-  return mkViewShadow(inter.target-origin,rotation,vp,lightDir,layer);
+  return mkViewShadow(origin,lightDir,layer);
   }
 
-Matrix4x4 Camera::mkViewShadow(const Vec3& cameraPos, float rotation, const Tempest::Matrix4x4& viewProj, const Vec3& lightDir, size_t layer) const {
+Matrix4x4 Camera::mkViewShadow(const Vec3& origin, const Vec3& lightDir, size_t layer) const {
+  // A map that follows every move of the camera has a new grid of texels each frame, and edges
+  // of the shadows shimmer. So the map turns and moves only in steps.
+  constexpr float rotationStep = 15.f;
+  constexpr float targetStep   = 400.f;
+  constexpr float widthStep    = 256.f;
+
+  float rotation  = std::round((angles.y-90)/rotationStep)*rotationStep;
+  Vec3  target    = inter.target;
+  if(layer>0) {
+    // projective map: texels have different size, only position of the map can be aligned
+    target.x = std::round(target.x/targetStep)*targetStep;
+    target.y = std::round(target.y/targetStep)*targetStep;
+    target.z = std::round(target.z/targetStep)*targetStep;
+    }
+
+  const Vec3 cameraPos = target-origin;
   Vec3  ldir     = lightDir;
   float eps      = 0.005f;
 
@@ -472,7 +480,9 @@ Matrix4x4 Camera::mkViewShadow(const Vec3& cameraPos, float rotation, const Temp
     case 0: {
       smWidth = 1024.f;
       smDepth = 5120;
-      Vec4 center = {cameraPos.x, cameraPos.y, cameraPos.z, 1.f};
+      const auto viewProj = viewProjLwc();
+      const Vec3 pos      = inter.target-this->origin;
+      Vec4 center = {pos.x, pos.y, pos.z, 1.f};
       viewProj.project(center);
       // avoid division by zero in free-camera
       if(std::abs(center.w) > 0.001f) {
@@ -484,6 +494,8 @@ Matrix4x4 Camera::mkViewShadow(const Vec3& cameraPos, float rotation, const Temp
         vp.project(l);
         vp.project(r);
         smWidth = std::max((r - l).length(), smWidth);
+        // camera of a scene can be far from the hero: without the limit the whole island gets into the map
+        smWidth = std::min(std::ceil(smWidth/widthStep)*widthStep, 5120.f);
         }
       // smWidth = 0;
       break;
@@ -572,6 +584,18 @@ Matrix4x4 Camera::mkViewShadow(const Vec3& cameraPos, float rotation, const Temp
 
     proj.mul(view);
     view = proj;
+    }
+
+  if(layer==0) {
+    // align texels of the map to the world
+    const float texel = 2.f/float(shadowMapSize);
+    Vec3 zero = Vec3()-origin;
+    view.project(zero);
+    Matrix4x4 snap;
+    snap.identity();
+    snap.translate(std::round(zero.x/texel)*texel-zero.x, std::round(zero.y/texel)*texel-zero.y, 0.f);
+    snap.mul(view);
+    view = snap;
     }
 
   return view;

@@ -10,6 +10,7 @@
 
 #include <functional>
 
+#include "camera.h"
 #include "worldview.h"
 #include "shaders.h"
 
@@ -87,7 +88,8 @@ class Renderer final {
     void prepareRoofMap   (WorldView& wview, const Camera& camera);
     void drawRoofMap      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
     void drawBlood        (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
-    void drawWetSurfaces  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool gloss);
+    void prepareWetGloss  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
+    void drawWetSurfaces  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool gloss, bool prepare = false);
 
     void prepareSky       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
     void prepareSSAO      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
@@ -156,7 +158,7 @@ class Renderer final {
     void togglePathtrace();
 
     struct Settings {
-      const uint32_t shadowResolution   = 2048;
+      const uint32_t shadowResolution   = Camera::shadowMapSize;
       bool           swrEnabled         = false;
       bool           swrtEnabled        = false;
       bool           pathTraceEnabled   = false;
@@ -242,6 +244,7 @@ class Renderer final {
       static constexpr uint32_t dim   = 2048;
       Tempest::ZBuffer          map;
       Tempest::StorageBuffer    lights;
+      Tempest::Attachment       gloss;           // reflections of wet surfaces in half resolution
       Tempest::Vec3             center;
       Tempest::Matrix4x4        view;
       uint64_t                  time   = 0;

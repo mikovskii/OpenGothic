@@ -54,6 +54,7 @@ class Shaders {
     Tempest::RenderPipeline  groundFog, groundFogBlur, groundFogApply;
     Tempest::RenderPipeline  bloodMask, blood;
     Tempest::RenderPipeline  wetSurface, wetSurfaceGloss, wetSurfaceGlossRq;
+    Tempest::RenderPipeline  wetSurfaceGlossHalf, wetSurfaceGlossRqHalf, wetUpsample;
     Tempest::RenderPipeline  drawDbgNumber;
 
     Tempest::ComputePipeline copyBuf;

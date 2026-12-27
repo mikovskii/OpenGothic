@@ -5,6 +5,9 @@
 #include "lighting/rt/rt_common.glsl"
 #include "scene.glsl"
 #include "common.glsl"
+#if defined(HALF_RES)
+#include "lighting/light_half.glsl"
+#endif
 
 // Wet surfaces in the rain. First pass darkens the albedo, second one (GLOSS) adds the reflections
 // of the sky and of the lamps.
@@ -172,13 +175,17 @@ vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view, float alpha) {
 #endif
 
 void main() {
+#if defined(HALF_RES)
+  const ivec2 frag = halfToFull(ivec2(gl_FragCoord.xy), textureSize(zbuffer,0));
+#else
   const ivec2 frag = ivec2(gl_FragCoord.xy);
+#endif
   const float z    = texelFetch(zbuffer, frag, 0).r;
   if(z==1.0)
     discard;
 
   const vec3 normal = normalFetch(gbufNormal, frag);
-  const vec4 pos4   = scene.viewProjectInv*vec4((gl_FragCoord.xy*scene.screenResInv)*2.0-1.0, z, 1.0);
+  const vec4 pos4   = scene.viewProjectInv*vec4(((vec2(frag)+0.5)*scene.screenResInv)*2.0-1.0, z, 1.0);
   const vec3 pos    = pos4.xyz/pos4.w;
 
   const float up  = smoothstep(-0.2, 0.7, normal.y);
@@ -196,6 +203,10 @@ void main() {
   if((int(diff.a*255.0+0.5) & ((1 << 2) | (1 << 4)))!=0)
     discard; // leaves and grass have no plain surface, people should not shine
 
+  const float film = max(smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5), puddle);
+  if(film*up<=0.01)
+    discard; // only darker, the first pass has done it
+
   const vec3 view = normalize(pos - scene.camPos);
   const vec3 ring = ripples(pos, up)*mix(0.4, 1.0, puddle); // rings are seen mostly in puddles
   vec3       bump = normalize(mix(normal, vec3(0,1,0), puddle));
@@ -206,25 +217,29 @@ void main() {
   refl   = normalize(refl);
 
   const float cosV    = clamp(-dot(view,bump), 0.0, 1.0);
-  const float film    = max(smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5), puddle);
   // rough ground is not a mirror even at grazing angles
   const float fresnel = mix(0.015 + 0.40*pow(1.0-cosV, 4.5), 0.10 + 0.65*pow(1.0-cosV, 2.5), puddle);
   // water stays in patches and in the dark hollows of the texture, the rest is only darker
   const float lum     = dot(diff.rgb, vec3(0.2125, 0.7154, 0.0721));
   const float patches = noise(pos.xz*0.013)*0.6 + noise(pos.xz*0.05)*0.4;
   const float water   = max(smoothstep(0.35, 0.7, patches + (0.25-lum)*0.5), puddle);
-  const float vis     = rayToSky(pos + normal*10.0, refl, 0.5);
+  const float gloss   = fresnel*mix(0.15, 1.0, water);
+  // the ray is the most expensive part: nobody sees the difference in a weak reflection
+  const float vis     = gloss*film*up>0.006 ? rayToSky(pos + normal*10.0, refl, 0.5) : 0.5;
 
   vec3 sky = textureSkyLUT(skyLUT, vec3(0,RPlanet,0), refl, scene.sunDir) * scene.GSunIntensity * scene.exposure;
   sky *= mix(mix(0.12, 0.35, puddle), 1.0, vis) * (1.0+scene.overcast); // under clouds the reflection is all the light there is
 
-  vec3 ret = sky*(fresnel*mix(0.15, 1.0, water) + 0.22*ring.z); // crests of the rings catch the light
-  if(film*up>0.01)
-    ret += lampReflections(pos, normal, bump, -view, mix(0.24, 0.17, puddle))*mix(0.45, 1.0, water);
+  vec3 ret = sky*(gloss + 0.22*ring.z); // crests of the rings catch the light
+  ret += lampReflections(pos, normal, bump, -view, mix(0.24, 0.17, puddle))*mix(0.45, 1.0, water);
+#if defined(HALF_RES)
+  outColor = vec4(ret*film*up, puddle); // the texture is applied in wet_upsample.frag
+#else
   // bright and dark places of the texture stay visible in the glint
   const vec3 paint = diff.rgb/max(lum,0.02) * mix(0.35, 1.5, smoothstep(0.02, 0.35, lum));
   ret *= mix(vec3(1), paint, mix(0.75, 0.2, puddle)); // murky water hides the ground
   outColor = vec4(ret*film*up, 0.0);
+#endif
 #else
   const float dark = clamp(wet*(0.8+0.4*spots), 0.0, 1.0);
   vec3 clr = vec3(mix(1.0, 0.62, dark));

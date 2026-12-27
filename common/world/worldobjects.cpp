@@ -453,14 +453,34 @@ bool WorldObjects::execTriggerEvent(const TriggerEvent& e) {
   return emitted;
   }
 
+static uint32_t animationPeriod(float quadDist) {
+  if(quadDist<6000.f*6000.f)
+    return 1;
+  if(quadDist<12000.f*12000.f)
+    return 2;
+  if(quadDist<25000.f*25000.f)
+    return 4;
+  return 8;
+  }
+
 void WorldObjects::updateAnimation(uint64_t dt) {
   static bool doAnim=true;
   if(!doAnim)
     return;
   if(dt==0)
     return;
-  Workers::parallelTasks(npcArr,[dt](std::unique_ptr<Npc>& i){
-    i->updateAnimation(dt);
+  // All characters of the world are here, most of them are too far to see every step.
+  const auto camera = Gothic::inst().camera();
+  const auto pl     = owner.player();
+  const auto cpos   = camera!=nullptr ? camera->originLwc() : (pl!=nullptr ? pl->position() : Vec3());
+  const auto ppos   = pl!=nullptr ? pl->position() : cpos;
+  const auto frame  = animFrame++;
+  Workers::parallelTasks(npcArr,[=](std::unique_ptr<Npc>& i){
+    const auto     pos    = i->position();
+    const float    dist   = std::min((pos-cpos).quadLength(),(pos-ppos).quadLength());
+    const uint32_t period = animationPeriod(dist);
+    if((frame+uint32_t(i->handle().id))%period==0)
+      i->updateAnimation(dt*period);
     });
   interactiveObj.parallelFor([dt](Interactive& i){
     i.updateAnimation(dt);

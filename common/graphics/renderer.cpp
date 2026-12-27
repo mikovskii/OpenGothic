@@ -745,6 +745,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
   prepareMicrorendering(cmd, wview);
   prepareSurfels(cmd, wview);
   prepareLights (cmd, wview);
+  prepareWetGloss(cmd, wview);
 
   drawClouds(cmd, wview);
   cmd.setFramebuffer({{sceneLinear, Tempest::Discard, Tempest::Preserve}}, {zbuffer, Tempest::Readonly});
@@ -1947,6 +1948,7 @@ void Renderer::prepareRoofMap(WorldView& wview, const Camera& camera) {
   if(!enabled) {
     roof.update = false;
     Resources::recycle(std::move(roof.map));
+    Resources::recycle(std::move(roof.gloss));
     wview.setRoofView(false,false,roof.view);
     return;
     }
@@ -1981,6 +1983,20 @@ void Renderer::drawRoofMap(Encoder<CommandBuffer>& cmd, WorldView& wview) {
   wview.drawRoofs(cmd);
   }
 
+void Renderer::prepareWetGloss(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
+  if(roof.map.isEmpty() || !isHighDensity()) {
+    Resources::recycle(std::move(roof.gloss));
+    return;
+    }
+  const Size size = Size((zbuffer.w()+1)/2, (zbuffer.h()+1)/2);
+  if(roof.gloss.size()!=size) {
+    Resources::recycle(std::move(roof.gloss));
+    roof.gloss = Resources::device().attachment(TextureFormat::RGBA16F, uint32_t(size.w), uint32_t(size.h));
+    }
+  cmd.setFramebuffer({{roof.gloss, Vec4(0), Tempest::Preserve}});
+  drawWetSurfaces(cmd, wview, true, true);
+  }
+
 void Renderer::drawBlood(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   if(wview.blood().isEmpty())
     return;
@@ -1989,9 +2005,23 @@ void Renderer::drawBlood(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   wview.blood().draw(cmd, wview.sceneGlobals(), zbuffer, gbufNormal);
   }
 
-void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wview, bool gloss) {
+void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wview, bool gloss, bool prepare) {
   if(roof.map.isEmpty())
     return;
+
+  // the glints are wide and weak: half of the resolution is enough on high-density screens
+  const bool half = gloss && !roof.gloss.isEmpty();
+  if(half && !prepare) {
+    cmd.setDebugMarker("WetSurfaces-upsample");
+    cmd.setBinding(0, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
+    cmd.setBinding(1, gbufDiffuse, Sampler::nearest());
+    cmd.setBinding(2, gbufNormal,  Sampler::nearest());
+    cmd.setBinding(3, zbuffer,     Sampler::nearest());
+    cmd.setBinding(4, roof.gloss,  Sampler::nearest());
+    cmd.setPipeline(shaders.wetUpsample);
+    cmd.draw(nullptr, 0, 3);
+    return;
+    }
 
   struct Push {
     Vec3  center;
@@ -2033,7 +2063,9 @@ void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wvi
     }
   if(gloss)
     cmd.setBinding(12, roof.lights);
-  cmd.setPipeline(rq ? shaders.wetSurfaceGlossRq : gloss ? shaders.wetSurfaceGloss : shaders.wetSurface);
+  if(half)
+    cmd.setPipeline(rq ? shaders.wetSurfaceGlossRqHalf : shaders.wetSurfaceGlossHalf); else
+    cmd.setPipeline(rq ? shaders.wetSurfaceGlossRq : gloss ? shaders.wetSurfaceGloss : shaders.wetSurface);
   cmd.draw(nullptr, 0, 3);
   }
 

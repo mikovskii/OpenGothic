@@ -27,7 +27,10 @@ static void bitSet(std::vector<uint32_t>& b, size_t id) {
   static_assert(sizeof(std::atomic<uint32_t>)==sizeof(uint32_t));
   auto& bits = b[id/32];
   id %= 32;
-  reinterpret_cast<std::atomic<uint32_t>&>(bits).fetch_or(1u << id, std::memory_order_relaxed);
+  auto& at = reinterpret_cast<std::atomic<uint32_t>&>(bits);
+  // many threads come here: don't write, if there is nothing to change
+  if((at.load(std::memory_order_relaxed) & (1u << id))==0)
+    at.fetch_or(1u << id, std::memory_order_relaxed);
   }
 
 static bool bitAt(std::vector<uint32_t>& b, size_t id) {

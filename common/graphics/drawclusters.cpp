@@ -184,8 +184,12 @@ void DrawClusters::markClusters(size_t id, size_t count) {
   for(size_t i=0; i<count; ++i) {
     static_assert(sizeof(std::atomic<uint32_t>)==sizeof(uint32_t));
     auto& bits = clustersDurty[id/32];
-    reinterpret_cast<std::atomic<uint32_t>&>(bits).fetch_or(1u << (id%32), std::memory_order_relaxed);
+    auto& at   = reinterpret_cast<std::atomic<uint32_t>&>(bits);
+    // many threads come here: don't write, if there is nothing to change
+    if((at.load(std::memory_order_relaxed) & (1u << (id%32)))==0)
+      at.fetch_or(1u << (id%32), std::memory_order_relaxed);
     id++;
     }
-  clustersDurtyBit.store(true);
+  if(!clustersDurtyBit.load(std::memory_order_relaxed))
+    clustersDurtyBit.store(true);
   }

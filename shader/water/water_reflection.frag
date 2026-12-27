@@ -88,7 +88,9 @@ vec3 ssr(vec3 orig, vec3 start, vec3 refl, const float depth, vec3 sky) {
   vec2 uv       = orig.xy*0.5+vec2(0.5);
   vec2 uvAlt    = uv;
   bool found    = false;
+  bool behind   = false;
   int  occluded = 0;
+  int  hidden   = 0;
 
   for(int i=1; i<=SSR_STEPS; ++i) {
     const float t   = (float(i+off)/SSR_STEPS);
@@ -98,11 +100,11 @@ vec3 ssr(vec3 orig, vec3 start, vec3 refl, const float depth, vec3 sky) {
 
     const vec2  p        = pos.xy*0.5+vec2(0.5);
     const float smpDepth = textureLod(zbuffer,p,0).r + ZBias;
-    if(smpDepth==1.0)
-      continue;
-
-    if(smpDepth > pos.z)
+    if(smpDepth==1.0 || smpDepth>pos.z) {
+      behind = false;
+      hidden = 0;
       continue; // futher away, than expected
+      }
 
     vec4  hit4   = scene.viewProjectInv*vec4(pos.xy,smpDepth,1.0);
     vec3  hit    = /*normalize*/(hit4.xyz/hit4.w - start);
@@ -111,11 +113,48 @@ vec3 ssr(vec3 orig, vec3 start, vec3 refl, const float depth, vec3 sky) {
     if(angCos<0.0) {
       // screen-space data is occluded
       occluded++;
+      hidden++;
       uvAlt = p;
       continue;
       }
 
-    uv    = p;
+    if(behind)
+      continue; // still behind of the same object
+
+    if(hidden>=3) {
+      // The ray went behind of this surface somewhere in the back of a pole near the camera:
+      // exact place isn't on the screen, but color of the surface is good enough
+      uv    = p;
+      found = true;
+      break;
+      }
+
+    // Find where exactly the ray went behind the surface. If it's far behind, the ray only passed
+    // in the background of a rope or a mast: such hits look like a grain, that shimmers with the camera
+    float t0  = max(float(i-1+off)/SSR_STEPS, 0.0), t1 = t;
+    vec3  at  = pos;
+    float smp = smpDepth;
+    for(int r=0; r<6; ++r) {
+      const float tm = (t0+t1)*0.5;
+      const vec3  pm = mix(orig,dest,tm*tm);
+      const float zm = textureLod(zbuffer,pm.xy*0.5+vec2(0.5),0).r;
+      if(zm<1.0 && zm<=pm.z) {
+        t1  = tm;
+        at  = pm;
+        smp = zm;
+        } else {
+        t0  = tm;
+        }
+      }
+    const vec4  a4   = scene.viewProjectInv*vec4(at.xy,at.z,1.0);
+    const vec4  s4   = scene.viewProjectInv*vec4(at.xy,smp, 1.0);
+    const float dist = length(s4.xyz/s4.w - start);
+    if(length(a4.xyz/a4.w - s4.xyz/s4.w) > 50.0+0.05*dist) {
+      behind = true;
+      continue;
+      }
+
+    uv    = at.xy*0.5+vec2(0.5);
     found = true;
     break;
     }

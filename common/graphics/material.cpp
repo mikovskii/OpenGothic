@@ -11,7 +11,8 @@ static Tempest::Color toColor(zenkit::Color v) {
   }
 
 Material::Material(const zenkit::Material& m, bool enableAlphaTest) {
-  tex = Resources::loadTexture(m.texture);
+  // few textures of the mod have no mips (fence, bush, ropes): without them they shimmer at a distance
+  tex = Resources::loadTexture(m.texture, true);
   if(tex==nullptr) {
     if(!m.texture.empty()) {
       tex = Resources::loadTexture("DEFAULT.TGA");

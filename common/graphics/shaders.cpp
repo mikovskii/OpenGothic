@@ -143,6 +143,10 @@ void Shaders::compileShaders() noexcept {
   wetSurfaceGloss    = wetSurfaceShader("wet_surface_gloss", RenderState::BlendMode::One,      RenderState::BlendMode::One);
   if(opts.doRtScene && opts.doRayQuery)
     wetSurfaceGlossRq = wetSurfaceShader("wet_surface_gloss_rq", RenderState::BlendMode::One, RenderState::BlendMode::One);
+  wetSurfaceGlossHalf = wetSurfaceShader("wet_surface_gloss_half", RenderState::BlendMode::One, RenderState::BlendMode::Zero);
+  if(!wetSurfaceGlossRq.isEmpty())
+    wetSurfaceGlossRqHalf = wetSurfaceShader("wet_surface_gloss_rq_half", RenderState::BlendMode::One, RenderState::BlendMode::Zero);
+  wetUpsample        = wetSurfaceShader("wet_upsample", RenderState::BlendMode::One, RenderState::BlendMode::One);
   drawDbgNumber      = postEffect("draw_dbg_number", RenderState::ZTestMode::Always);
 
   irradiance         = computeShader("irradiance.comp.sprv");
