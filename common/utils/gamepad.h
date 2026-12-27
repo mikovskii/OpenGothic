@@ -56,7 +56,7 @@ enum class Command : uint8_t {
   // one shot
   LockLeft, LockRight,
   Cancel, Sneak, Weapon, DrawMelee, DrawRanged, DrawMagic, PrevSpell, NextSpell,
-  TargetLock, PrevTarget, NextTarget,
+  TargetLock, PrevTarget, NextTarget, ClosestTarget,
   OpenMenu, OpenInventory, OpenJournal, OpenStatus, OpenMap, QuickSave, QuickLoad,
   // a key of the keyboard, assigned by the player
   Key,
@@ -141,6 +141,9 @@ inline float attackScore(float distance, float angle, bool stick) {
     return -1;
   return distance/range + angle/180.f*(stick ? 2.f : 0.5f);
   }
+
+/// How far an enemy can be locked, and where the lock ends.
+constexpr float LockRange = 1500.f, LockHoldRange = 2000.f;
 
 /// An enemy so close keeps the weapon in the hands of the hero.
 inline bool isThreatNear(float distance, float height) { return distance<1500.f && std::abs(height)<500.f; }
@@ -280,6 +283,8 @@ inline Command command(Context ctx, Button b, Button held, bool locked) {
     return Command::PrevTarget;
   if(locked && b==RightRight)
     return Command::NextTarget;
+  if(locked && b==RightDown)
+    return Command::ClosestTarget;
 
   if(ctx==Context::Melee) {
     switch(b) {

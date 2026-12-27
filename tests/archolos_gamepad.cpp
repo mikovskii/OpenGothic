@@ -27,6 +27,8 @@ int main() {
   assert(command(Context::Ranged,l1,none,false)==Command::PrevTarget);
   assert(command(Context::Melee,RightRight,none,false)==Command::None);
   assert(command(Context::Melee,RightRight,none,true )==Command::NextTarget);
+  assert(command(Context::Melee,RightDown, none,false)==Command::None);
+  assert(command(Context::Melee,RightDown, none,true )==Command::ClosestTarget);
 
   // screens
   assert(command(Context::Inventory,Button::DpadUp,none,false)==Command::Up);

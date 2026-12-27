@@ -54,6 +54,8 @@ class PlayerControl final {
     void  toggleTargetLock();
     bool  hasTargetLock() const { return targetLock; }
     void  switchTarget(bool right);
+    /// Chooses the closest enemy, also behind the hero. Keeps the target if there is none.
+    void  closestTarget();
     /// @param dir zero for the last used spell, otherwise previous or next one
     void  drawSpell(int dir);
     void  drawSpellSlot(uint8_t slot);
@@ -199,6 +201,8 @@ class PlayerControl final {
     void           toggleWalkMode();
     void           toggleSneakMode();
     void           moveFocus(FocusAction act);
+    bool           canLock(Npc& pl, Npc& npc) const;
+    bool           isLockHeld() const;
     Focus          findFocus(const Focus* prev) const;
 
     void           clrDraw();

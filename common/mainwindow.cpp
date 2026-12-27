@@ -762,6 +762,9 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
     drawBar(p,barHp, w()/2,std::max(world->script().focusBarY(h()),margins().top), hp, AlignHCenter|AlignTop);
     }
 
+  if(focus.npc!=nullptr && player.hasTargetLock())
+    paintTargetLock(p,*focus.npc,vp);
+
   const int foc = Gothic::settingsGetI("GAME","highlightMeleeFocus");
   if(focus.npc!=nullptr  &&
      (foc==1 || foc==3) &&
@@ -804,6 +807,40 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
   if(auto pl = focus.interactive){
     pl->marchInteractives(p,vp,w(),h());
     }*/
+  }
+
+void MainWindow::paintTargetLock(Painter& p, const Npc& npc, const Matrix4x4& vp) {
+  if(lockImg.isEmpty()) {
+    // a white spark with a blue halo
+    constexpr int size = 64;
+    Pixmap pm(size,size,TextureFormat::RGBA8);
+    auto*  px = reinterpret_cast<uint8_t*>(pm.data());
+    for(int y=0; y<size; ++y)
+      for(int x=0; x<size; ++x, px+=4) {
+        const float dx   = (float(x)+0.5f)/(size/2)-1.f, dy = (float(y)+0.5f)/(size/2)-1.f;
+        const float len  = std::min(std::sqrt(dx*dx+dy*dy),1.f);
+        const float halo = (1.f-len)*(1.f-len);
+        const float core = std::clamp((0.42f-len)/0.2f,0.f,1.f);
+        px[0] = uint8_t(255.f*std::min(core+0.40f*halo,1.f));
+        px[1] = uint8_t(255.f*std::min(core+0.45f*halo,1.f));
+        px[2] = uint8_t(255.f*std::min(core+halo,1.f));
+        px[3] = 255;
+        }
+    lockImg = Resources::loadTexturePm(pm);
+    }
+
+  // the root bone goes with the body in attacks and falls
+  auto pw  = 1.f;
+  auto pos = npc.mapBone("BIP01");
+  vp.project(pos.x,pos.y,pos.z,pw);
+  if(pw<=0.f)
+    return;
+  pos /= pw;
+
+  const int sz = int(18.f*Gothic::interfaceScale(this));
+  const int x  = int((0.5f*pos.x+0.5f)*float(w())), y = int((0.5f*pos.y+0.5f)*float(h()));
+  p.setBrush(Brush(lockImg,Painter::Add));
+  p.drawRect(x-sz/2,y-sz/2,sz,sz, 0,0,lockImg.w(),lockImg.h());
   }
 
 void MainWindow::paintFocus(Painter& p, Rect rect) {

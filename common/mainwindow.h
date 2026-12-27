@@ -71,6 +71,7 @@ class MainWindow : public Tempest::Window {
 
     void paintFocus     (Tempest::Painter& p, const Focus& fc, const Tempest::Matrix4x4& vp);
     void paintFocus     (Tempest::Painter& p, Tempest::Rect rect);
+    void paintTargetLock(Tempest::Painter& p, const Npc& npc, const Tempest::Matrix4x4& vp);
 
     Tempest::Rect drawBar(Tempest::Painter& p, const Tempest::Texture2d *bar, int x, int y, float v, Tempest::AlignFlag flg);
     float statusBarScale() const;
@@ -187,6 +188,7 @@ class MainWindow : public Tempest::Window {
     const Tempest::Texture2d* barMana=nullptr;
 
     const Tempest::Texture2d* focusImg=nullptr;
+    Tempest::Texture2d        lockImg;
 
     const Tempest::Texture2d* saveback=nullptr;
 

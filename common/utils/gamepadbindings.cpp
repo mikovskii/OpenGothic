@@ -43,7 +43,7 @@ constexpr CommandName worldCommands[] = {
   {"PrevSpell",Command::PrevSpell}, {"NextSpell",Command::NextSpell},
   {"Attack",Command::Attack}, {"AttackLeft",Command::AttackLeft}, {"AttackRight",Command::AttackRight},
   {"Block",Command::Block}, {"Aim",Command::Aim},
-  {"ToggleTargetLock",Command::TargetLock}, {"PrevTarget",Command::PrevTarget}, {"NextTarget",Command::NextTarget},
+  {"ToggleTargetLock",Command::TargetLock}, {"PrevTarget",Command::PrevTarget}, {"NextTarget",Command::NextTarget}, {"ClosestTarget",Command::ClosestTarget},
   {"QuickUp",Command::Quick0}, {"QuickRight",Command::Quick1}, {"QuickDown",Command::Quick2}, {"QuickLeft",Command::Quick3},
   {"NextQuickSet",Command::NextSet},
   {"Menu",Command::OpenMenu}, {"Inventory",Command::OpenInventory}, {"Journal",Command::OpenJournal},

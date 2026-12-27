@@ -57,7 +57,7 @@
 
 - Под водой герой плывёт туда, куда наклонён левый стик относительно камеры, вверх и вниз тоже. □ / X — погружаться, ✕ / A — всплывать, если рядом нет предмета. Камера свободная.
 - В ближнем бою без захвата цели герой бежит в любую сторону, камера свободная. Удар и блок доворачивают героя к врагу: со стиком — к врагу в этой стороне, без стика — к ближайшему, не дальше пяти метров. Если врага там нет, удар идёт по стику. Сами выбираются только враждебные NPC и тот, кто уже в фокусе.
-- R3 захватывает цель: герой держится к ней лицом, стик двигает вперёд, назад и вбок.
+- R3 захватывает цель, без фокуса — ближайшего врага. На ней горит огонёк, герой держится к ней лицом, левый стик двигает вперёд, назад и вбок. Правый стик влево и вправо меняет цель, вниз выбирает ближайшую. После победы захват переходит на следующего врага.
 - Лук и магия работают как раньше: герой смотрит туда же, куда камера.
 
 - Камера поворачивается без задержки и не ограничена поворотом героя. Вниз она уходит до 40°, под водой до 75°. У препятствия приближается сразу, отходит плавно. Код: `Camera::tickOrbit`.
@@ -106,7 +106,7 @@ R3=None
 
 Кнопки: `FaceDown` (✕/A), `FaceRight` (○/B), `FaceLeft` (□/X), `FaceUp` (△/Y), `L1`, `R1`, `L2`, `R2`, `L3`, `R3`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `Start`, `Select`, `Touchpad`, `RightStickUp`, `RightStickDown`, `RightStickLeft`, `RightStickRight`. Сочетания начинаются с L1, R1, L2 или R2, без пробелов вокруг `+`. `Hold+` в начале строки задаёт действие при удержании: `Hold+Touchpad=Map`, `Hold+L1+Select=QuickLoad`. Работает во всех секциях, кроме `Inventory` и `Loot`. Если для кнопки есть только строка без `Hold+`, она срабатывает сразу, а стандартное удержание отключается.
 
-Действия в мире и в бою: `Interact`, `PutAwayAndInteract`, `Jump`, `Sneak`, `CancelInteraction`, `Weapon`, `DrawMelee`, `DrawRanged`, `DrawMagic`, `PrevSpell`, `NextSpell`, `Attack`, `AttackLeft`, `AttackRight`, `Block`, `Aim`, `ToggleTargetLock`, `PrevTarget`, `NextTarget`, `QuickUp`, `QuickRight`, `QuickDown`, `QuickLeft`, `NextQuickSet`, `Menu`, `Inventory`, `Journal`, `Character`, `Map`, `QuickSave`, `QuickLoad`.
+Действия в мире и в бою: `Interact`, `PutAwayAndInteract`, `Jump`, `Sneak`, `CancelInteraction`, `Weapon`, `DrawMelee`, `DrawRanged`, `DrawMagic`, `PrevSpell`, `NextSpell`, `Attack`, `AttackLeft`, `AttackRight`, `Block`, `Aim`, `ToggleTargetLock`, `PrevTarget`, `NextTarget`, `ClosestTarget`, `QuickUp`, `QuickRight`, `QuickDown`, `QuickLeft`, `NextQuickSet`, `Menu`, `Inventory`, `Journal`, `Character`, `Map`, `QuickSave`, `QuickLoad`.
 
 Действия в инвентаре: `Up`, `Down`, `Left`, `Right`, `Accept`, `Back`, `DropItem`, `TakeStack`, `SwitchSide`, `TakeAll`, `PrevCategory`, `NextCategory`, `PrevEquipSet`, `NextEquipSet`, `QuickAccess`.
 

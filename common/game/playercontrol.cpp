@@ -365,7 +365,57 @@ void PlayerControl::setPadMove(float forward, float side, std::optional<float> h
   }
 
 void PlayerControl::toggleTargetLock() {
+  if(!targetLock && (currentFocus.npc==nullptr || currentFocus.npc->isDead()))
+    closestTarget();
   targetLock = !targetLock && currentFocus.npc!=nullptr;
+  }
+
+static bool isMelee(WeaponState ws) {
+  return ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H;
+  }
+
+bool PlayerControl::canLock(Npc& pl, Npc& npc) const {
+  auto& sc = pl.world().script();
+  // bows and spells have their own range
+  if(!isMelee(pl.weaponState()))
+    return !npc.isDown() && sc.personAttitude(npc,pl)==ATT_HOSTILE && pl.world().testFocusNpc(&npc);
+  return !npc.isDown() && (npc.position()-pl.position()).length()<=Gamepad::LockRange &&
+         sc.personAttitude(npc,pl)==ATT_HOSTILE && sc.canFocusNpc(npc) && pl.canSeeNpc(npc,true);
+  }
+
+bool PlayerControl::isLockHeld() const {
+  // the focus of melee ends in a few steps, an enemy goes back farther
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  auto c  = Gothic::inst().camera();
+  if(!targetLock || pl==nullptr || !isMelee(pl->weaponState()) || pl->isDown() || pl->interactive()!=nullptr || (c!=nullptr && c->isCutscene()))
+    return false;
+  return (currentFocus.npc->position()-pl->position()).length()<=Gamepad::LockHoldRange &&
+         w->script().canFocusNpc(*currentFocus.npc);
+  }
+
+void PlayerControl::closestTarget() {
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  if(pl==nullptr || pl->weaponState()==WeaponState::NoWeapon)
+    return;
+  Npc*  best = nullptr;
+  float dist = 0;
+  for(uint32_t i=0; i<w->npcCount(); ++i) {
+    auto npc = w->npcById(i);
+    if(npc==nullptr || npc==pl)
+      continue;
+    const float d = (npc->position()-pl->position()).quadLength();
+    if((best!=nullptr && d>=dist) || !canLock(*pl,*npc))
+      continue;
+    best = npc;
+    dist = d;
+    }
+  if(best==nullptr)
+    return;
+  currentFocus     = Focus();
+  currentFocus.npc = best;
+  setTarget(best);
   }
 
 void PlayerControl::switchTarget(bool right) {
@@ -448,13 +498,19 @@ void PlayerControl::tickFocus() {
     auto pl = w!=nullptr ? w->player() : nullptr;
     // the focus could be gone together with the npc
     currentFocus = w!=nullptr ? w->validateFocus(currentFocus) : Focus();
+    // the lock goes on to the next enemy after a victory
+    if(currentFocus.npc==nullptr || currentFocus.npc->isDown())
+      closestTarget();
     if(pl==nullptr || pl->weaponState()==WeaponState::NoWeapon || currentFocus.npc==nullptr || currentFocus.npc->isDead())
       targetLock = false;
     cacheFocus |= targetLock;
     }
 
   auto previous = currentFocus.npc;
-  currentFocus = findFocus(&currentFocus);
+  if(!isLockHeld()) {
+    currentFocus = findFocus(&currentFocus);
+    targetLock   = targetLock && currentFocus.npc==previous;
+    }
   setTarget(currentFocus.npc);
 
   // Both edges of a short click can arrive before the next simulation tick.
@@ -606,7 +662,7 @@ void PlayerControl::moveFocus(FocusAction act) {
     if(std::abs(p.x)>1.f || std::abs(p.y)>1.f || p.z<0.f)
       continue;
 
-    if(!w->testFocusNpc(npc))
+    if(!w->testFocusNpc(npc) && !(targetLock && canLock(*w->player(),*npc)))
       continue;
 
     if(act==ActLeft && p.x<pos.x && (next==nullptr || npos.x<p.x)) {

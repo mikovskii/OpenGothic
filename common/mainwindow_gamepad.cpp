@@ -381,6 +381,7 @@ void MainWindow::padCommand(Command cmd) {
     case Command::TargetLock:  player.toggleTargetLock();  break;
     case Command::PrevTarget:  player.switchTarget(false); break;
     case Command::NextTarget:  player.switchTarget(true);  break;
+    case Command::ClosestTarget: player.closestTarget();   break;
 
     case Command::OpenMenu:      openScreen(KeyCodec::Escape);    break;
     case Command::OpenInventory: openScreen(KeyCodec::Inventory); break;
