@@ -410,8 +410,8 @@ Item *World::itmById(uint32_t id) {
   return nullptr;
   }
 
-void World::runEffect(Effect&& e) {
-  wobj.runEffect(std::move(e));
+void World::runEffect(Effect&& e, uint64_t minTime) {
+  wobj.runEffect(std::move(e),minTime);
   }
 
 void World::stopEffect(const VisualFx& root) {
@@ -481,6 +481,7 @@ PfxEmitter World::addPfxView(const zenkit::VirtualObject& vob) {
 
 void World::updateAnimation(uint64_t dt) {
   wobj.updateAnimation(dt);
+  wview->blood().tick(dt);
   // Scripts and saves change the weather at once, the picture and the sound follow in two seconds.
   const float target = rain.weight(Rain::skyTime(game.time()));
   const float step   = float(dt)*0.0005f;
@@ -982,6 +983,67 @@ void World::addWeaponHitEffect(Npc& src, const Bullet* srcArrow, Npc& reciver) {
   if(src.isMonster())
     addHitEffect("JA",armor,"MAM",pos); else
     addHitEffect("FI",armor,"MAM",pos);
+  }
+
+void World::addBlood(Npc& src, Npc& reciver, int32_t damage) {
+  // Gothic2.exe 0x66f84c, oCNpc::OnDamage_Effects_Start
+  const int32_t detail = Gothic::settingsGetI("GAME","bloodDetail");
+  if(detail<=0 || damage<=0 || reciver.isImmortal() || &src==&reciver)
+    return;
+
+  auto&        gv = script().guildVal();
+  const size_t g  = reciver.guild();
+  if(g>=zenkit::IGuildValues::count || gv.blood_disabled[g]!=0)
+    return;
+
+  // 0x6a5580: people have no values in the scripts, the engine has its own
+  const int32_t    maxDist = gv.blood_max_distance[g]!=0 ? gv.blood_max_distance[g] : 1000;
+  const int32_t    amount  = gv.blood_amount[g]!=0       ? gv.blood_amount[g]       : 10;
+  const bool       flow    = gv.blood_flow[g]!=0;
+  std::string_view emitter = gv.blood_emitter[g].empty() ? "PFX_BLOOD"        : std::string_view(gv.blood_emitter[g]);
+  std::string_view texture = gv.blood_texture[g].empty() ? "ZBLOODSPLAT2.TGA" : std::string_view(gv.blood_texture[g]);
+
+  const auto  center = reciver.centerPosition();
+  Tempest::Vec3 away = center-src.centerPosition();
+  away.y = 0;
+  away   = away.length()>1.f ? Tempest::Vec3::normalize(away) : Tempest::Vec3(1,0,0);
+
+  if(Gothic::inst().loadParticleFx(emitter,true)!=nullptr) {
+    const auto side = Tempest::Vec3(-away.z,0,away.x);
+    const auto at   = center - away*20.f + Tempest::Vec3(0,20,0);
+    Tempest::Matrix4x4 pos;
+    pos.identity();
+    pos.set(0,0, away.x); pos.set(0,1, away.y); pos.set(0,2, away.z);
+    pos.set(2,0, side.x); pos.set(2,1, side.y); pos.set(2,2, side.z);
+    pos.set(3,0, at.x);   pos.set(3,1, at.y);   pos.set(3,2, at.z);
+    Effect e(addPfxView(emitter), "");
+    e.setObjMatrix(pos);
+    e.setActive(true);
+    runEffect(std::move(e),150); // PFX_BLOOD has no duration
+    }
+  if(detail<2)
+    return;
+
+  auto constant = [this](std::string_view name, int32_t def) {
+    auto* sym = script().getVm().find_symbol_by_name(name);
+    const int32_t v = sym!=nullptr && sym->type()==zenkit::DaedalusDataType::INT ? sym->get_int() : 0;
+    return v>0 ? v : def;
+    };
+  static const float minSize = 22.f, maxSize = 200.f;
+  const int32_t dmg  = std::min(damage, constant("BLOOD_DAMAGE_MAX",200));
+  const float   size = 100.f*float(amount*dmg)/float(constant("BLOOD_SIZE_DIVISOR",1000)); // a script unit is a meter
+  auto rnd = [this](float a, float b) { return a+(b-a)*float(script().rand(1000))/999.f; };
+
+  // a wall behind
+  const auto wall = physic()->ray(center, center+away*float(std::min(maxDist,250)));
+  if(wall.hasCol && std::abs(wall.n.y)<0.5f)
+    wview->blood().add(wall.v, wall.n, std::clamp(size*rnd(0.7f,1.f),minSize,maxSize*0.6f), texture, false);
+
+  // the ground
+  const auto side = Tempest::Vec3(-away.z,0,away.x);
+  const auto land = physic()->landRay(center + away*rnd(10,70) + side*rnd(-40,40), 1000);
+  if(land.hasCol && land.n.y>0.5f)
+    wview->blood().add(land.v, land.n, std::clamp(size*rnd(0.9f,1.1f),minSize,maxSize), texture, flow && detail>=3);
   }
 
 void World::addLandHitEffect(ItemMaterial src, zenkit::MaterialGroup reciver, const Tempest::Matrix4x4& pos, float volumeMul) {

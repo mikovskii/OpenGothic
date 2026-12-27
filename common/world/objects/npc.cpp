@@ -2247,6 +2247,9 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const Col
     hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,bonus);
   if(!isSpell && !isDown() && hitResult.hasHit)
     owner.addWeaponHitEffect(other,b,*this);
+  const int32_t wounds = (1<<zenkit::DamageType::EDGE) | (1<<zenkit::DamageType::POINT) | (1<<zenkit::DamageType::BLUNT);
+  if(hitResult.value>0 && (damageType&wounds)!=0)
+    owner.addBlood(other,*this,hitResult.value);
   if(!isSpell && b==nullptr && hitResult.hasHit && other.isPlayer())
     Gothic::inst().onFightFeedback(false);
 

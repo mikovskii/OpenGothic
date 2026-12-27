@@ -96,7 +96,7 @@ class World final {
     int32_t              guildOfRoom(const Tempest::Vec3& pos);
     int32_t              guildOfRoom(std::string_view portalName);
 
-    void                 runEffect(Effect&& e);
+    void                 runEffect(Effect&& e, uint64_t minTime=0);
     void                 stopEffect(const VisualFx& vfx);
 
     GlobalFx             addGlobalEffect(std::string_view what, uint64_t len, const std::string* argv, size_t argc);
@@ -194,6 +194,7 @@ class World final {
     Sound                addDlgSound(const Tempest::Sound& snd, const Tempest::Vec3& pos, float range);
     bool                 enableMusicZone(std::string_view name, bool enabled);
 
+    void                 addBlood          (Npc& src, Npc& reciver, int32_t damage);
     void                 addWeaponHitEffect(Npc& src, const Bullet* srcArrow, Npc& reciver);
     void                 addWeaponBlkEffect(ItemMaterial src, ItemMaterial reciver, const Tempest::Matrix4x4& pos);
     void                 addLandHitEffect  (ItemMaterial src, zenkit::MaterialGroup reciver, const Tempest::Matrix4x4& pos,

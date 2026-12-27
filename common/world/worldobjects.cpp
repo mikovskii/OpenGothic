@@ -607,12 +607,12 @@ void WorldObjects::disableCollizionZone(CollisionZone& z) {
       }
   }
 
-void WorldObjects::runEffect(Effect&& ex) {
+void WorldObjects::runEffect(Effect&& ex, uint64_t minTime) {
   ex.setBullet(nullptr,owner);
 
   EffectState e;
   e.eff       = std::move(ex);
-  e.timeUntil = owner.tickCount()+e.eff.effectPrefferedTime();
+  e.timeUntil = owner.tickCount()+std::max(e.eff.effectPrefferedTime(),minTime);
   effects.push_back(std::move(e));
   }
 

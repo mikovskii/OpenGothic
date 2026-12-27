@@ -11,6 +11,7 @@
 #include "graphics/mesh/protomesh.h"
 #include "graphics/pfx/pfxobjects.h"
 #include "graphics/pfx/rainfx.h"
+#include "graphics/pfx/bloodfx.h"
 #include "graphics/pfx/lightningfx.h"
 #include "graphics/sky/sky.h"
 #include "lightsource.h"
@@ -63,6 +64,9 @@ class WorldView {
     /// returns volume of the thunder
     float tickLightning(uint64_t dt, const Tempest::Vec3& eye, bool enabled);
     bool updateRtScene();
+
+    BloodFx&       blood()       { return bloodFx; }
+    const BloodFx& blood() const { return bloodFx; }
 
     void  setWetness(float v) { wet = v; }
     float wetness() const { return wet; }
@@ -128,6 +132,7 @@ class WorldView {
     PfxObjects    pfxGroup;
     RainFx        rainFx;
     LightningFx   lightningFx;
+    BloodFx       bloodFx;
     Landscape     land;
     float         wet = 0;
     float         puddle = 0;

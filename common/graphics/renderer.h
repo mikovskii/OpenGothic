@@ -86,6 +86,7 @@ class Renderer final {
 
     void prepareRoofMap   (WorldView& wview, const Camera& camera);
     void drawRoofMap      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
+    void drawBlood        (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawWetSurfaces  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool gloss);
 
     void prepareSky       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);

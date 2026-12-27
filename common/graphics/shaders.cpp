@@ -137,6 +137,8 @@ void Shaders::compileShaders() noexcept {
   groundFog          = postEffect("ground_fog");
   groundFogBlur      = postEffect("ground_fog_blur");
   groundFogApply     = fogShader("ground_fog_apply");
+  bloodMask          = bloodShader("blood_mask", RenderState::BlendMode::DstColor, RenderState::BlendMode::Zero);
+  blood              = bloodShader("blood",      RenderState::BlendMode::One,      RenderState::BlendMode::One);
   wetSurface         = wetSurfaceShader("wet_surface",       RenderState::BlendMode::DstColor, RenderState::BlendMode::Zero);
   wetSurfaceGloss    = wetSurfaceShader("wet_surface_gloss", RenderState::BlendMode::One,      RenderState::BlendMode::One);
   if(opts.doRtScene && opts.doRayQuery)
@@ -866,6 +868,24 @@ RenderPipeline Shaders::reflectionShader(std::string_view name, bool hasMeshlets
     sh = GothicShader::get("water_reflection.mesh.sprv");
     vs = device.shader(sh.data,sh.len);
     }
+
+  return device.pipeline(Triangles, state, vs, fs);
+  }
+
+RenderPipeline Shaders::bloodShader(std::string_view name, RenderState::BlendMode src, RenderState::BlendMode dst) {
+  auto& device = Resources::device();
+
+  RenderState state;
+  state.setBlendSource  (src);
+  state.setBlendDest    (dst);
+  state.setZTestMode    (RenderState::ZTestMode::Always);
+  state.setZWriteEnabled(false);
+  state.setCullFaceMode (RenderState::CullMode::Front); // the camera can be inside of the box
+
+  auto sh = GothicShader::get("blood.vert.sprv");
+  auto vs = device.shader(sh.data,sh.len);
+  sh      = GothicShader::get(string_frm(name,".frag.sprv"));
+  auto fs = device.shader(sh.data,sh.len);
 
   return device.pipeline(Triangles, state, vs, fs);
   }

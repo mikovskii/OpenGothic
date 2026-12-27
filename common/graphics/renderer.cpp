@@ -726,6 +726,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
 
   drawShadowMap(cmd, fId, wview);
   drawRoofMap(cmd, wview);
+  drawBlood(cmd, wview);
   drawWetSurfaces(cmd, wview, false);
   prepareEpipolar(cmd, wview);
 
@@ -1978,6 +1979,14 @@ void Renderer::drawRoofMap(Encoder<CommandBuffer>& cmd, WorldView& wview) {
   cmd.setDebugMarker("RoofMap");
   cmd.setFramebuffer({}, {roof.map, 0.f, Tempest::Preserve});
   wview.drawRoofs(cmd);
+  }
+
+void Renderer::drawBlood(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
+  if(wview.blood().isEmpty())
+    return;
+  cmd.setDebugMarker("Blood");
+  cmd.setFramebuffer({{gbufDiffuse, Tempest::Preserve, Tempest::Preserve}});
+  wview.blood().draw(cmd, wview.sceneGlobals(), zbuffer, gbufNormal);
   }
 
 void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wview, bool gloss) {
