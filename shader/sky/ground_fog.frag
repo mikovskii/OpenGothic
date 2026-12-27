@@ -6,10 +6,12 @@
 #include "scene.glsl"
 #include "common.glsl"
 
-// Fog above the low ground and fog of the zones, in half resolution. Shadows of trees make the sun shafts.
+// Fog above the low ground and fog of the zones, in 1/3 of the resolution. Shadows of trees make the sun shafts.
 // GROUND_FOG_BLUR removes the noise of the ray march, GROUND_FOG_APPLY spreads the result over the full resolution.
 
 layout(location = 0) out vec4 outColor;
+
+const int FogScale = 3; // same as in Renderer::drawGroundFog
 
 #if defined(GROUND_FOG_BLUR)
 layout(binding = 0) uniform sampler2D fogHalf;
@@ -44,15 +46,16 @@ void main() {
   const ivec2 at   = ivec2(gl_FragCoord.xy);
   const ivec2 size = textureSize(fogHalf,0);
   const float z    = linearDepth(texelFetch(zbuffer,at,0).r, scene.clipInfo);
+  const vec2  f    = vec2(at%FogScale)/float(FogScale);
 
   vec4  sum = vec4(0);
   float w   = 0;
   for(int i=0; i<4; ++i) {
-    // half resolution keeps even pixels
     const ivec2 d  = ivec2(i&1,i>>1);
-    const ivec2 p  = min(at/2 + d*(at&1), size-1);
+    const ivec2 p  = min(at/FogScale + d, size-1);
+    const vec2  k  = mix(1.0-f, f, vec2(d));
     const float zi = texelFetch(fogDepth,p,0).r;
-    const float wi = 1.0/(0.001 + abs(zi-z)/min(z,zi));
+    const float wi = (k.x*k.y+0.001)/(0.001 + abs(zi-z)/min(z,zi));
     sum += texelFetch(fogHalf,p,0)*wi;
     w   += wi;
     }
@@ -80,8 +83,9 @@ layout(push_constant, std430) uniform Push {
 layout(binding = 2) uniform sampler2D textureSm1;
 layout(binding = 3, std430) readonly buffer Map { vec2 cells[]; };
 layout(binding = 4) uniform texture2D irradiance;
+layout(binding = 5) uniform sampler2D cloudsNoise; // g - pattern, which repeats without seams
 
-const float FogHeight = 450.0;
+const float FogHeight = 360.0;
 const float FogDist   = 30000.0;
 const float FogMax    = 1.0/2600.0; // extinction per centimeter in the thickest place
 const float Albedo    = 2.5;        // white is brighter than one, see textureAlbedo
@@ -89,21 +93,6 @@ const float Albedo    = 2.5;        // white is brighter than one, see textureAl
 vec2 cellAt(ivec2 p) {
   p = clamp(p, ivec2(0), push.dim-1);
   return cells[p.y*push.dim.x + p.x];
-  }
-
-float hash(vec3 p) {
-  p  = fract(p*0.1031);
-  p += dot(p, p.zyx+31.32);
-  return fract((p.x+p.y)*p.z);
-  }
-
-float noise(vec3 p) {
-  const vec3 i = floor(p);
-  const vec3 f = smoothstep(vec3(0), vec3(1), fract(p));
-  const vec4 a = vec4(hash(i),             hash(i+vec3(1,0,0)), hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)));
-  const vec4 b = vec4(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)));
-  const vec4 m = mix(a,b,f.z);
-  return mix(mix(m.x,m.y,f.x), mix(m.z,m.w,f.x), f.y);
   }
 
 float groundFog(vec3 pos) {
@@ -124,9 +113,10 @@ float groundFog(vec3 pos) {
   const float v    = exp(-max(h,0.0)/FogHeight) * smoothstep(-700.0, -300.0, h);
   if(v<0.01)
     return 0;
-  const vec3  wind = vec3(1,0,0.6)*float(scene.tickCount32%6000000u)*0.0002;
-  const float n    = noise(pos*vec3(1,2,1)/600.0 - wind*0.2);
-  return cell.y*v*smoothstep(0.15, 0.75, n)*1.3;
+  const vec2  wind = vec2(1.0,0.6)*float(scene.tickCount32%6000000u)*0.024;
+  // skewed by the height, so one layer of the pattern is enough
+  const float n    = textureLod(cloudsNoise, (pos.xz - wind + pos.y*vec2(0.9,0.5))/15600.0, 0).g;
+  return cell.y*v*smoothstep(0.25, 0.72, n)*1.3;
   }
 
 float sunVisibility(vec3 pos) {
@@ -137,13 +127,17 @@ float sunVisibility(vec3 pos) {
   return textureLod(textureSm1, sh.xy*0.5+0.5, 0).r<sh.z ? 1.0 : 0.0;
   }
 
+vec3 grey(vec3 c, float k) {
+  return mix(c, vec3(dot(c, vec3(0.2125, 0.7154, 0.0721))), k);
+  }
+
 float phase(float c, float g) {
   return (1.0-g*g)/(4.0*M_PI*pow(max(1.0+g*g-2.0*g*c, 0.001), 1.5));
   }
 
 void main() {
   const ivec2 full  = textureSize(zbuffer,0);
-  const ivec2 at    = min(ivec2(gl_FragCoord.xy)*2, full-1);
+  const ivec2 at    = min(ivec2(gl_FragCoord.xy)*FogScale, full-1);
   const float depth = texelFetch(zbuffer,at,0).r;
   const vec2  ndc   = (vec2(at)+0.5)/vec2(full)*2.0-1.0;
 
@@ -159,17 +153,18 @@ void main() {
   const float jitter = (float(((bx&1)<<3) | ((px.y&1)<<2) | (bx&2) | ((px.y&2)>>1))+0.5)/16.0;
 
   const float cosSun   = dot(view, scene.sunDir);
-  const vec3  sun      = scene.sunColor*(phase(cosSun,0.6)*0.7 + phase(cosSun,0.0)*0.3) * (1.0-0.8*scene.overcast);
+  // The sun only lifts the fog a little: a bright white wall does not fit to the gloomy game.
+  const vec3  sun      = grey(scene.sunColor, 0.4)*(phase(cosSun,0.45)*0.35 + phase(cosSun,0.0)*0.25) * (1.0-0.8*scene.overcast);
   // light of the sky from all sides
   vec3 skyLight = vec3(0);
   for(int i=0; i<6; ++i)
     skyLight += texelFetch(irradiance, ivec2(i%3,i/3), 0).rgb/6.0;
-  const vec3  ambient  = scene.ambient + skyLight*0.8 + NightAmbient*Fd_Lambert*0.35;
-  const vec3  zoneTint = mix(vec3(1), push.zoneColor, push.zoneTint);
+  const vec3  ambient  = grey(scene.ambient + skyLight*0.8, 0.4) + NightAmbient*Fd_Lambert*0.35;
+  const vec3  zoneTint = mix(vec3(1), grey(push.zoneColor, 0.25), push.zoneTint);
   // without fadeOutSky the zone hides only the horizon
   const float zoneExt  = push.zone * (isSky ? max(push.zoneSky, 1.0-smoothstep(0.0,0.35,view.y)) : 1.0);
 
-  const int steps = 12;
+  const int steps = 10;
   const float len = min(dist,FogDist);
 
   vec3  light = vec3(0);

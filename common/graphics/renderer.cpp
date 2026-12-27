@@ -955,7 +955,8 @@ void Renderer::drawGroundFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, cons
     return;
     }
 
-  const int w = (sceneLinear.w()+1)/2, h = (sceneLinear.h()+1)/2;
+  const int scale = 3; // FogScale in ground_fog.frag
+  const int w = (sceneLinear.w()+scale-1)/scale, h = (sceneLinear.h()+scale-1)/scale;
   if(groundFog.raw.w()!=w || groundFog.raw.h()!=h) {
     Resources::recycle(std::move(groundFog.raw));
     Resources::recycle(std::move(groundFog.blur));
@@ -999,6 +1000,7 @@ void Renderer::drawGroundFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, cons
     cmd.setBinding(3, scene.uboGlobal[SceneGlobals::V_Main]); else // not read
     cmd.setBinding(3, map.cells);
   cmd.setBinding(4, sky.irradianceLut);
+  cmd.setBinding(5, sky.cloudsNoise, Sampler::bilinear());
   cmd.setPipeline(shaders.groundFog);
   cmd.draw(nullptr, 0, 3);
 
