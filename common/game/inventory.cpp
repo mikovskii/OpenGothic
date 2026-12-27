@@ -303,14 +303,17 @@ void Inventory::delItem(Item *it, size_t count, Npc& owner) {
   // unequip, if have to
   unequip(it,owner);
 
-  // clear slots
+  // clear slots: scripts of the workbenches take away the tool, that is still in the hand
   for(size_t i=0;i<mdlSlots.size();)
     if(mdlSlots[i].item==it) {
+      owner.clearSlotItem(mdlSlots[i].slot);
       mdlSlots[i] = std::move(mdlSlots.back());
       mdlSlots.pop_back();
       } else {
       ++i;
       }
+  if(stateSlot.item==it)
+    implPutState(owner,0,stateSlot.slot);
   sorted=false;
 
   for(size_t i=0;i<items.size();++i)
@@ -705,7 +708,7 @@ void Inventory::putCurrentToSlot(Npc& owner, std::string_view slot) {
     implPutState(owner,size_t(stateItem),slot);
   }
 
-void Inventory::putToSlot(Npc& owner, size_t cls, std::string_view slot) {
+void Inventory::putToSlot(Npc& owner, size_t cls, std::string_view slot, bool created) {
   clearSlot(owner,slot,false);
 
   Item* it=findByClass(cls);
@@ -722,8 +725,9 @@ void Inventory::putToSlot(Npc& owner, size_t cls, std::string_view slot) {
       }
   mdlSlots.emplace_back();
   MdlSlot& sl = mdlSlots.back();
-  sl.slot = slot;
-  sl.item = it;
+  sl.slot    = slot;
+  sl.item    = it;
+  sl.created = created;
   auto  vitm   = owner.world().addView(it->handle());
   owner.setSlotItem(std::move(vitm),slot);
   }
@@ -750,6 +754,17 @@ bool Inventory::clearSlot(Npc& owner, std::string_view slot, bool remove) {
     implPutState(owner,0,stateSlot.slot);
     }
   return count>0;
+  }
+
+void Inventory::clearHands(Npc& owner) {
+  // no more events of the animation: tools of the workbench go away, own items stay in the inventory
+  while(!mdlSlots.empty()) {
+    const auto sl = mdlSlots.back();
+    mdlSlots.pop_back();
+    owner.clearSlotItem(sl.slot);
+    if(sl.created)
+      delItem(sl.item,1,owner);
+    }
   }
 
 void Inventory::putAmmunition(Npc& owner, size_t cls, std::string_view slot) {

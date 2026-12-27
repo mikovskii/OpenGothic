@@ -2439,7 +2439,7 @@ void Npc::tickTimedEvt(Animation::EvCount& ev) {
     switch(i.def) {
       case zenkit::MdsEventType::ITEM_CREATE: {
         if(auto it = invent.addItem(i.item,1,world())) {
-          invent.putToSlot(*this,it->clsId(),i.slot[0]);
+          invent.putToSlot(*this,it->clsId(),i.slot[0],true);
           }
         break;
         }
@@ -2464,7 +2464,7 @@ void Npc::tickTimedEvt(Animation::EvCount& ev) {
           invent.clearSlot(*this,"",true);
           }
         if(auto it = invent.addItem(i.item,1,world())) {
-          invent.putToSlot(*this,it->clsId(),i.slot[0]);
+          invent.putToSlot(*this,it->clsId(),i.slot[0],true);
           }
         break;
         }
@@ -4636,7 +4636,11 @@ bool Npc::setInteraction(Interactive *id, bool quick) {
     return true;
 
   if(currentInteract!=nullptr) {
-    return currentInteract->detach(*this,quick);
+    if(!currentInteract->detach(*this,quick))
+      return false;
+    if(quick)
+      invent.clearHands(*this);
+    return true;
     }
 
   if(id==nullptr)

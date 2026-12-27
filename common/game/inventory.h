@@ -132,7 +132,8 @@ class Inventory final {
     bool    hasStateItem() const;
 
     void   putCurrentToSlot(Npc& owner, std::string_view slot);
-    void   putToSlot       (Npc& owner, size_t cls, std::string_view slot);
+    void   putToSlot       (Npc& owner, size_t cls, std::string_view slot, bool created=false);
+    void   clearHands      (Npc& owner);
     bool   clearSlot       (Npc& owner, std::string_view slot, bool remove);
     void   putAmmunition   (Npc& owner, size_t cls, std::string_view slot);
     bool   putState        (Npc& owner, size_t cls, int state);
@@ -145,7 +146,8 @@ class Inventory final {
   private:
     struct MdlSlot final {
       std::string slot;
-      Item*       item = nullptr;
+      Item*       item    = nullptr;
+      bool        created = false; // by an animation, not an own item of the npc
       };
 
     void   implLoad(Npc *owner, World &world, Serialize& s);
