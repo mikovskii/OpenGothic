@@ -24,6 +24,7 @@ layout(binding = 7) uniform sampler2D textureDayL1;
 layout(binding = 8) uniform sampler2D textureNightL0;
 layout(binding = 9) uniform sampler2D textureNightL1;
 layout(binding = 10) uniform sampler2D textureRain;
+layout(binding = 11) uniform sampler2D cloudsHalf;
 
 layout(location = 0) out vec4 outColor;
 
@@ -84,7 +85,7 @@ vec3 sky(vec2 uv, vec3 sunDir) {
   return lum;
   }
 
-vec3 applyClouds(vec3 skyColor) {
+vec3 applyClouds(vec3 skyColor, vec4 volume) {
   const vec2 inPos = (2.0*gl_FragCoord.xy)*scene.screenResInv - 1.0;
 
   float night    = scene.isNight;
@@ -94,7 +95,7 @@ vec3 applyClouds(vec3 skyColor) {
   return applyClouds(skyColor, skyLUT, plPos, scene.sunDir, viewDir, night,
                      scene.cloudsDir.xy, scene.cloudsDir.zw,
                      textureDayL1,textureDayL0, textureNightL1,textureNightL0,
-                     scene.overcast, textureRain);
+                     scene.overcast, textureRain, volume);
   }
 
 void main() {
@@ -111,14 +112,15 @@ void main() {
   vec3  lum = sky(uv, sunDir) - maxFog;
   float tr  = 1.0;
   // Clouds
-  lum = applyClouds(lum);
+  const vec4 cld = textureLod(cloudsHalf, uv, 0);
+  lum = applyClouds(lum, vec4(cld.rgb/(scene.GSunIntensity*scene.exposure), cld.a));
   lum = lum * scene.GSunIntensity;
 
   // Halo of the moon
   {
     const float c = max(dot(view,MoonDir), 0.0);
     const float g = 0.30*pow(c,350.0) + 0.07*pow(c,30.0);
-    lum += vec3(0.85,0.93,1.0)*g*GMoonIntensity*scene.isNight*max(1.0-scene.overcast*1.5, 0.0);
+    lum += vec3(0.85,0.93,1.0)*g*GMoonIntensity*scene.isNight*max(1.0-scene.overcast*1.5, 0.0)*mix(0.3, 1.0, cld.a);
   }
 
   lum *= scene.exposure;

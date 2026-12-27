@@ -141,6 +141,7 @@ void SceneGlobals::setSky(const Sky& s) {
   uboGlobalCpu.lightAmb      = s.ambientLight();
   uboGlobalCpu.cloudsDir[0]  = s.cloudsOffset(0, tickCount);
   uboGlobalCpu.cloudsDir[1]  = s.cloudsOffset(1, tickCount);
+  uboGlobalCpu.cloudTime     = float(double(tickCount%(1u<<27))/1000.0);
   uboGlobalCpu.isNight       = s.isNight();
   uboGlobalCpu.overcast      = s.overcast();
   uboGlobalCpu.exposure      = 1;

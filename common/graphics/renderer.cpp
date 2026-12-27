@@ -560,6 +560,15 @@ void Renderer::prepareSky(Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldVi
   cmd.setPipeline(shaders.skyViewLut);
   cmd.draw(nullptr, 0, 3);
 
+  if(sky.cloudsNoise.isEmpty()) {
+    sky.cloudsNoise = Resources::device().attachment(TextureFormat::RGBA16F, 1024, 1024);
+    const Vec2 sizeInv = Vec2(1.f/1024.f, 1.f/1024.f);
+    cmd.setFramebuffer({{sky.cloudsNoise, Tempest::Discard, Tempest::Preserve}});
+    cmd.setPushData(&sizeInv, sizeof(sizeInv));
+    cmd.setPipeline(shaders.cloudsNoise);
+    cmd.draw(nullptr, 0, 3);
+    }
+
   sz = Vec2(float(sky.viewCldLut.w()), float(sky.viewCldLut.h()));
   cmd.setFramebuffer({{sky.viewCldLut, Tempest::Discard, Tempest::Preserve}});
   cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
@@ -569,6 +578,8 @@ void Renderer::prepareSky(Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldVi
   cmd.setBinding(4, *wview.sky().cloudsNight().lay[0], Sampler::trillinear());
   cmd.setBinding(5, *wview.sky().cloudsNight().lay[1], Sampler::trillinear());
   cmd.setBinding(6, wview.sky().cloudsRain(), Sampler::trillinear());
+  cmd.setBinding(7, sky.transLut, sky.sampler);
+  cmd.setBinding(8, sky.cloudsNoise, Sampler::bilinear());
   cmd.setPushData(&sz, sizeof(sz));
   cmd.setPipeline(shaders.skyViewCldLut);
   cmd.draw(nullptr, 0, 3);
@@ -734,6 +745,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
   prepareSurfels(cmd, wview);
   prepareLights (cmd, wview);
 
+  drawClouds(cmd, wview);
   cmd.setFramebuffer({{sceneLinear, Tempest::Discard, Tempest::Preserve}}, {zbuffer, Tempest::Readonly});
   drawShadowResolve(cmd, wview);
   drawAmbient(cmd, wview);
@@ -1068,6 +1080,9 @@ void Renderer::drawSunMoon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const 
   cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
   cmd.setBinding(1, isSun ? wview.sky().sunImage() : wview.sky().moonImage());
   cmd.setBinding(2, sky.transLut, sky.sampler);
+  if(sky.clouds.isEmpty())
+    cmd.setBinding(3, Resources::fallbackBlack(), Sampler::nearest()); else
+    cmd.setBinding(3, sky.clouds, Sampler::bilinear(ClampMode::ClampToEdge));
   cmd.setPushData(push);
   cmd.setPipeline(shaders.sun);
   cmd.draw(nullptr, 0, 6);
@@ -2149,6 +2164,31 @@ void Renderer::drawLightVolumes(Encoder<CommandBuffer>& cmd, const WorldView& wv
   cmd.draw(nullptr,ibo, 0,ibo.size(), 0,wview.lights().size());
   }
 
+void Renderer::drawClouds(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
+  if(sky.quality==PathTrace) {
+    Resources::recycle(std::move(sky.clouds));
+    return;
+    }
+
+  const int w = (sceneLinear.w()+1)/2, h = (sceneLinear.h()+1)/2;
+  if(sky.clouds.w()!=w || sky.clouds.h()!=h) {
+    Resources::recycle(std::move(sky.clouds));
+    sky.clouds = Resources::device().attachment(TextureFormat::RGBA16F,uint32_t(w),uint32_t(h));
+    }
+
+  auto&      scene   = wview.sceneGlobals();
+  const Vec2 sizeInv = Vec2(1.f/float(w), 1.f/float(h));
+  cmd.setDebugMarker("Clouds");
+  cmd.setFramebuffer({{sky.clouds, Tempest::Discard, Tempest::Preserve}});
+  cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
+  cmd.setBinding(1, sky.transLut, sky.sampler);
+  cmd.setBinding(2, sky.viewLut,  sky.sampler);
+  cmd.setBinding(3, sky.cloudsNoise, Sampler::bilinear());
+  cmd.setPushData(&sizeInv, sizeof(sizeInv));
+  cmd.setPipeline(shaders.clouds);
+  cmd.draw(nullptr, 0, 3);
+  }
+
 void Renderer::drawSky(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   auto& scene = wview.sceneGlobals();
 
@@ -2178,6 +2218,7 @@ void Renderer::drawSky(Encoder<CommandBuffer>& cmd, const WorldView& wview) {
   cmd.setBinding(8, *wview.sky().cloudsNight().lay[0], Sampler::trillinear());
   cmd.setBinding(9, *wview.sky().cloudsNight().lay[1], Sampler::trillinear());
   cmd.setBinding(10, wview.sky().cloudsRain(), Sampler::trillinear());
+  cmd.setBinding(11, sky.clouds, Sampler::bilinear(ClampMode::ClampToEdge));
   cmd.setPipeline(skyShader);
   cmd.draw(nullptr, 0, 3);
   }
@@ -3032,6 +3073,7 @@ void Renderer::drawPathtrace(Tempest::Encoder<Tempest::CommandBuffer>& cmd, Worl
 
   prepareFog(cmd,wview);
 
+  drawClouds(cmd, wview);
   cmd.setFramebuffer({{sceneLinear, Tempest::Discard, Tempest::Preserve}}, {zbuffer, Tempest::Readonly});
   cmd.setDebugMarker("Sky");
   drawSky(cmd,wview);

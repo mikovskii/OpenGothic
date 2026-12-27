@@ -41,6 +41,7 @@ struct SceneDesc {
   float overcast;
   float waterWaves; // 0 - flat water
   float haze;       // of the distance, [0..1]
+  float cloudTime;  // seconds
   };
 
 struct LightSource {

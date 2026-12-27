@@ -200,7 +200,7 @@ void main_frag() {
   // Far land fades into the sky behind it.
   if(!isSky && scene.haze>0.0) {
     const float dist = length(project(scene.viewProjectLwcInv, vec3(inPos,dMax)))*0.01; // meters
-    const float h    = scene.haze*0.85*(1.0-exp(-max(dist-60.0, 0.0)/450.0));
+    const float h    = scene.haze*mix(0.85, 0.98, smoothstep(800.0, 3000.0, dist))*(1.0-exp(-max(dist-60.0, 0.0)/450.0));
     const vec3  hor  = normalize(vec3(view.x, max(view.y,0.03), view.z));
     const vec3  clr  = textureSkyLUT(skyLUT, vec3(0,RPlanet+scene.plPosY,0), hor, sunDir);
     lum  = mix(lum, clr, h);

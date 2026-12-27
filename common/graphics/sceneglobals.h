@@ -125,6 +125,8 @@ class SceneGlobals final {
       float                           overcast      = 0;
       float                           waterWaves    = 1;
       float                           haze          = 0;
+      float                           cloudTime     = 0;
+      float                           padd0[3]      = {};
       };
 
     Tempest::UniformBuffer<UboGlobal> uboGlobalPf[Resources::MaxFramesInFlight][V_Count];

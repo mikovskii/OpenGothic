@@ -119,6 +119,7 @@ class Renderer final {
     void prepareLights    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawLights       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawLightVolumes (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view, const Tempest::RenderPipeline& pso);
+    void drawClouds       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawSky          (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawAmbient      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawTonemapping  (Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
@@ -227,6 +228,8 @@ class Renderer final {
 
       bool                   lutIsInitialized = false;
       Tempest::Attachment    transLut, multiScatLut, viewLut, viewCldLut;
+      Tempest::Attachment    clouds;      // half resolution
+      Tempest::Attachment    cloudsNoise; // drawn once
       Tempest::StorageImage  cloudsLut, fogLut3D, fogLut3DMs;
       Tempest::StorageImage  occlusionLut, irradianceLut;
       } sky;

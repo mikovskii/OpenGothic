@@ -48,7 +48,7 @@ vec3 applyClouds(vec3 skyColor, in sampler2D skyLUT, vec3 plPos, vec3 sunDir, ve
                  vec2 dxy0, vec2 dxy1,
                  in sampler2D dayL1,   in sampler2D dayL0,
                  in sampler2D nightL1, in sampler2D nightL0,
-                 float overcast, in sampler2D rain) {
+                 float overcast, in sampler2D rain, vec4 volume) {
   float L = rayIntersect(plPos, view, RClouds);
   // TODO: http://killzone.dl.playstation.net/killzone/horizonzerodawn/presentations/Siggraph15_Schneider_Real-Time_Volumetric_Cloudscapes_of_Horizon_Zero_Dawn.pdf
   // fake cloud scattering inspired by Henyey-Greenstein model
@@ -59,10 +59,15 @@ vec3 applyClouds(vec3 skyColor, in sampler2D skyLUT, vec3 plPos, vec3 sunDir, ve
   lum += textureSkyLUT(skyLUT, plPos, vec3( view.x, view.y*0.0,-view.z), sunDir);
   //return lum;
 
-  vec4 cloud = clouds((plPos + view*L)*0.01, nightPhase, lum,
+  // The layers of the original game are high above the grey clouds. At the horizon they would turn into equal stripes.
+  const float high = smoothstep(0.03, 0.35, view.y);
+  // sky of the game is gloomy, not of a resort
+  skyColor = mix(skyColor, vec3(dot(skyColor, vec3(0.2125, 0.7154, 0.0721)))*vec3(0.94,1.0,1.06), 0.3*(1.0-nightPhase));
+
+  vec4 cloud = clouds((plPos + view*L)*0.01, nightPhase, lum*high,
                       dxy0, dxy1,
                       dayL1,dayL0, nightL1,nightL0);
-  vec3 ret = skyColor + cloud.rgb * cloud.a;
+  vec3 ret = (skyColor + cloud.rgb * cloud.a)*volume.a + volume.rgb;
 
   if(overcast>0.0) {
     vec3 cloudsAt = normalize((plPos + view*L)*0.01);

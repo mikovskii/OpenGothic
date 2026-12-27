@@ -149,6 +149,8 @@ void Shaders::compileShaders() noexcept {
   skyMultiScattering = postEffect("sky_multi_scattering");
   skyViewLut         = postEffect("sky_view_lut");
   skyViewCldLut      = postEffect("sky_view_clouds_lut");
+  clouds             = postEffect("clouds");
+  cloudsNoise        = postEffect("clouds_noise");
 
   fogViewLut3d       = computeShader("fog_view_lut.comp.sprv");
   fogViewLutSep      = computeShader("fog_view_lut_sep.comp.sprv");

@@ -23,6 +23,10 @@ layout(binding  = 3) uniform sampler2D textureDayL1;
 layout(binding  = 4) uniform sampler2D textureNightL0;
 layout(binding  = 5) uniform sampler2D textureNightL1;
 layout(binding  = 6) uniform sampler2D textureRain;
+layout(binding  = 7) uniform sampler2D transLUT;
+layout(binding  = 8) uniform sampler2D cloudsNoise;
+
+#include "sky/clouds_painted.glsl"
 
 layout(location = 0) out vec4 outColor;
 
@@ -33,7 +37,8 @@ vec3 applyClouds(vec3 skyColor, vec3 refl) {
   return applyClouds(skyColor, skyLUT, plPos, scene.sunDir, refl, night,
                      scene.cloudsDir.xy, scene.cloudsDir.zw,
                      textureDayL1,textureDayL0, textureNightL1,textureNightL0,
-                     scene.overcast, textureRain);
+                     scene.overcast, textureRain,
+                     cloudsPainted(plPos, refl));
   }
 
 void main() {
