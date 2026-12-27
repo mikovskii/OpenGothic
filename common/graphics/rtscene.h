@@ -5,6 +5,8 @@
 #include <Tempest/StorageBuffer>
 #include <Tempest/Texture2d>
 
+#include <map>
+#include <tuple>
 #include <vector>
 
 class Material;
@@ -54,7 +56,22 @@ class RtScene {
       std::vector<RtObjectDesc>        rtDesc;
       };
 
+    struct GeometryId {
+      const void* vbo       = nullptr;
+      const void* ibo       = nullptr;
+      size_t      iboOffset = 0;
+      size_t      iboSize   = 0;
+      bool operator == (const GeometryId&) const = default;
+      };
+
+    struct LandscapeBlas {
+      Tempest::AccelerationStructure blas;
+      std::vector<GeometryId>        geom; // what the structure was built from
+      };
+
     struct Build {
+      using BucketId = std::tuple<const void*,const void*,const void*>; // texture, vertices, indices
+      std::map<BucketId,uint32_t>                buckets;
       std::vector<const Tempest::Texture2d*>     tex;
       std::vector<const Tempest::StorageBuffer*> vbo;
       std::vector<const Tempest::StorageBuffer*> ibo;
@@ -67,11 +84,11 @@ class RtScene {
       };
 
     uint32_t aquireBucketId(const Material& mat, const StaticMesh& mesh);
-    void     addInstance(const BuildBlas& build, Tempest::AccelerationStructure& blas, Tempest::RtInstanceFlags flags);
+    void     addInstance(BuildBlas& build, LandscapeBlas& land, Tempest::RtInstanceFlags flags);
 
     Build                          build;
-    Tempest::AccelerationStructure blasStaticOpaque;
-    Tempest::AccelerationStructure blasStaticAt;
+    LandscapeBlas                  blasStaticOpaque;
+    LandscapeBlas                  blasStaticAt;
 
     mutable bool                   needToUpdate = true;
   };

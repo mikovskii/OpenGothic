@@ -28,12 +28,9 @@ bool RtScene::isUpdateRequired() const {
   }
 
 uint32_t RtScene::aquireBucketId(const Material& mat, const StaticMesh& mesh) {
-  for(size_t i=build.tex.size(); i>0; ) {
-    --i;
-    if(mat.tex!=build.tex[i] || &mesh.vbo!=build.vbo[i] || &mesh.ibo!=build.ibo[i])
-      continue;
-    return uint32_t(i);
-    }
+  const auto it = build.buckets.try_emplace(Build::BucketId(mat.tex,&mesh.vbo,&mesh.ibo), uint32_t(build.tex.size()));
+  if(!it.second)
+    return it.first->second;
   build.tex.push_back(mat.tex);
   build.vbo.push_back(&mesh.vbo);
   build.ibo.push_back(&mesh.ibo);
@@ -93,16 +90,24 @@ void RtScene::addInstance(const Matrix4x4& pos, const AccelerationStructure& bla
   build.rtDesc.push_back(desc);
   }
 
-void RtScene::addInstance(const BuildBlas& ctx, Tempest::AccelerationStructure& blas, RtInstanceFlags flags) {
-  auto& device = Resources::device();
-  blas = device.blas(ctx.geom);
+void RtScene::addInstance(BuildBlas& ctx, LandscapeBlas& land, RtInstanceFlags flags) {
+  // Any new static object rebuilds the scene, but the landscape is the same: its structure takes about 50 ms.
+  std::vector<GeometryId> geom;
+  geom.reserve(ctx.geom.size());
+  for(auto& i:ctx.geom)
+    geom.push_back({i.vbo, i.ibo, i.iboOffset, i.iboSize});
+  if(geom!=land.geom) {
+    Resources::recycle(std::move(land.blas));
+    land.blas = Resources::device().blas(ctx.geom);
+    land.geom = std::move(geom);
+    }
 
   Tempest::RtInstance ix;
   ix.mat   = Matrix4x4::mkIdentity();
   ix.id    = uint32_t(build.rtDesc.size());
   ix.flags = ix.flags | flags;
   ix.flags = ix.flags | RtInstanceFlags::CullFlip;
-  ix.blas  = &blas;
+  ix.blas  = &land.blas;
   build.inst.push_back(ix);
 
   build.rtDesc.insert(build.rtDesc.end(), ctx.rtDesc.begin(), ctx.rtDesc.end());
@@ -110,9 +115,6 @@ void RtScene::addInstance(const BuildBlas& ctx, Tempest::AccelerationStructure& 
 
 void RtScene::buildTlas() {
   needToUpdate = false;
-
-  Resources::recycle(std::move(blasStaticOpaque));
-  Resources::recycle(std::move(blasStaticAt));
 
   addInstance(build.staticOpaque, blasStaticOpaque, Tempest::RtInstanceFlags::Opaque);
   addInstance(build.staticAt, blasStaticAt, Tempest::RtInstanceFlags::NonOpaque);
