@@ -2,10 +2,12 @@
 #extension GL_ARB_separate_shader_objects : enable
 #extension GL_GOOGLE_include_directive    : enable
 
+#include "lighting/rt/rt_common.glsl"
 #include "scene.glsl"
 #include "common.glsl"
 
-// Wet surfaces in the rain. First pass darkens the albedo, second one (GLOSS) adds the reflection of the sky.
+// Wet surfaces in the rain. First pass darkens the albedo, second one (GLOSS) adds the reflections
+// of the sky and of the lamps.
 // The roof map is a depth map rendered straight from above: it keeps floors dry under roofs
 // and tells, if a reflected ray hits a building instead of the sky.
 
@@ -16,6 +18,7 @@ layout(push_constant, std430) uniform Push {
   float roofSize;    // half of the width
   float roofDepth;
   float wetness;
+  uint  numLights;
   } push;
 
 layout(binding = 0, std140) uniform UboScene {
@@ -27,45 +30,12 @@ layout(binding = 3) uniform sampler2D  roofMap;
 #if defined(GLOSS)
 layout(binding = 4) uniform sampler2D  gbufDiffuse;
 layout(binding = 5) uniform sampler2D  skyLUT;
+layout(binding = 12, std430) readonly buffer SsboLighting {
+  LightSource lights[]; // the nearest ones
+  };
 #endif
 
-vec3 roofPos(vec3 pos) {
-  const vec3 d = pos - push.roofCenter;
-  return vec3(vec2(d.x,d.z)/push.roofSize*0.5+0.5, d.y/push.roofDepth+0.5);
-  }
-
-// Part of the sky above the point, that is not covered: 1 is open air.
-float openSky(vec3 pos, vec3 normal) {
-  const float bias  = 30.0/push.roofDepth;
-  // walls are looked up in front of them: a wall is always under its own top
-  const vec3  p     = roofPos(pos + vec3(normal.x,0,normal.z)*35.0);
-  const vec2  edge  = abs(p.xy-0.5)*2.0;
-  const float fade  = smoothstep(0.85, 0.98, max(edge.x,edge.y));
-  if(fade>=1.0)
-    return 1.0;
-
-  const vec2  texel = 1.0/vec2(textureSize(roofMap,0));
-  float open = 0;
-  for(int i=0; i<4; ++i) {
-    const vec2 uv = p.xy + (vec2(i&1,i>>1)*3.0-1.5)*texel;
-    const vec2 m  = fract(uv/texel - 0.5);
-    const vec4 s  = step(textureGather(roofMap,uv), vec4(p.z+bias));
-    const vec2 r  = mix(s.wz, s.xy, m.y);
-    open += mix(r.x, r.y, m.x);
-    }
-  return mix(open/4.0, 1.0, fade);
-  }
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453);
-  }
-
-float noise(vec2 p) {
-  const vec2 i = floor(p);
-  const vec2 f = smoothstep(0.0, 1.0, fract(p));
-  return mix(mix(hash(i),           hash(i+vec2(1,0)), f.x),
-             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-  }
+#include "lighting/wet_common.glsl"
 
 #if defined(GLOSS)
 // Same map as a height field: 1, if the ray reaches the sky.
@@ -81,6 +51,95 @@ float rayToSky(vec3 pos, vec3 dir, float jitter) {
     len *= 1.6;
     }
   return vis;
+  }
+#endif
+
+#if defined(GLOSS)
+// A lamp behind a wall or a roof has no reflection.
+bool isHidden(vec3 pos, vec3 dir, float dist) {
+#if defined(RAY_QUERY)
+  const float rayDistance = dist*0.97 - 10.0; // the light can be inside of the lamp
+  if(rayDistance<=0)
+    return false;
+  rayQueryEXT rayQuery;
+  rayQueryInitializeEXT(rayQuery, topLevelAS, RayFlagsShadow, CM_ShadowCaster, pos, 0.0, dir, rayDistance);
+  rayQueryProceedShadow(rayQuery);
+  return rayQueryGetIntersectionTypeEXT(rayQuery, true)!=gl_RayQueryCommittedIntersectionNoneEXT;
+#else
+  for(int i=1; i<=8; ++i) {
+    const float t = dist*float(i)/9.0;
+    if(dist-t<150.0)
+      break; // lamps hang under eaves
+    const vec3 p = roofPos(pos+dir*t);
+    if(textureLod(roofMap,p.xy,0).r > p.z+20.0/push.roofDepth)
+      return true;
+    }
+  return false;
+#endif
+  }
+
+// GGX, alpha is the roughness of a thin film of water
+vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view) {
+  const float alpha = 0.11;
+  const float a2    = alpha*alpha;
+  const float NdotV = max(dot(bump,view), 0.05);
+  // the reflection is closer to the viewer, than the ground lit by the lamp
+  const float reach = 1.8;
+
+  vec3 ret = vec3(0);
+  for(uint i=0; i<push.numLights; ++i) {
+    const LightSource light = lights[i];
+    const vec3  l     = light.pos - pos;
+    const float dist2 = dot(l,l);
+    const float edge2 = dist2/(light.range*light.range*reach*reach);
+    if(edge2>=1.0 || dot(l,normal)<=0.0)
+      continue;
+
+    const float dist  = sqrt(dist2);
+    const vec3  ldir  = l/dist;
+    const vec3  h     = normalize(ldir+view);
+    const float NdotL = dot(bump,ldir);
+    const float NdotH = dot(bump,h);
+    if(NdotL<=0.0 || NdotH<0.8)
+      continue;
+
+    const float d       = NdotH*NdotH*(a2-1.0)+1.0;
+    const float D       = a2/(M_PI*d*d);
+    const float V       = 0.5/max(mix(2.0*NdotL*NdotV, NdotL+NdotV, alpha), 0.001);
+    const float fresnel = 0.03 + 0.97*pow(1.0-max(dot(h,view),0.0), 5.0);
+    const float fade    = 1.0-edge2*edge2;
+    const float factor  = max(edge2*reach*reach, 0.05);
+
+    const vec3 clr = light.color * (NdotL*D*V*fresnel*fade*fade/factor) * max(1.0,scene.exposure) * 0.7;
+    if(max(clr.r,max(clr.g,clr.b))<0.002 || isHidden(pos+2.0*normal, ldir, dist))
+      continue;
+    ret += clr;
+    }
+  return ret;
+  }
+
+vec3 wetPos(ivec2 at) {
+  const float z = texelFetch(zbuffer, at, 0).r;
+  const vec4  p = scene.viewProjectInv*vec4(((vec2(at)+0.5)*scene.screenResInv)*2.0-1.0, z, 1.0);
+  return p.xyz/p.w;
+  }
+
+float wetHeight(ivec2 at) {
+  return dot(texelFetch(gbufDiffuse, at, 0).rgb, vec3(0.2125, 0.7154, 0.0721));
+  }
+
+vec3 relief(ivec2 frag, vec3 pos, vec3 normal) {
+  // about a centimeter of the ground: steps of 8-bit colors are visible as a grid in a single pixel
+  const float dist = length(pos-scene.camPos);
+  const int   k    = clamp(int(1000.0/max(dist,1.0)+0.5), 1, 5);
+  const ivec2 mx   = textureSize(zbuffer,0)-ivec2(1);
+  const ivec2 x0   = max(frag-ivec2(k,0), ivec2(0)), x1 = min(frag+ivec2(k,0), mx);
+  const ivec2 y0   = max(frag-ivec2(0,k), ivec2(0)), y1 = min(frag+ivec2(0,k), mx);
+  const vec3  dx   = wetPos(x1)-wetPos(x0);
+  const vec3  dy   = wetPos(y1)-wetPos(y0);
+  if(max(length(dx),length(dy))>0.04*dist+4.0)
+    return normal; // edge of an object
+  return reliefNormal(normal, dx, dy, wetHeight(x1)-wetHeight(x0), wetHeight(y1)-wetHeight(y0));
   }
 #endif
 
@@ -109,11 +168,15 @@ void main() {
     discard; // leaves and grass have no plain surface, people should not shine
 
   const vec3 view = normalize(pos - scene.camPos);
-  vec3       refl = reflect(view, normal);
+  const vec3 ring = ripples(pos, up);
+  vec3       bump = relief(frag, pos, normal);
+  bump.xz += ring.xy;
+  bump     = normalize(bump);
+  vec3       refl = reflect(view, bump);
   refl.y = max(refl.y, 0.02);
   refl   = normalize(refl);
 
-  const float cosV    = clamp(-dot(view,normal), 0.0, 1.0);
+  const float cosV    = clamp(-dot(view,bump), 0.0, 1.0);
   const float film    = smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5);
   const float fresnel = 0.03 + 0.97*pow(1.0-cosV, 4.0);
   const float vis     = rayToSky(pos + normal*10.0, refl, interleavedGradientNoise(gl_FragCoord.xy));
@@ -123,7 +186,10 @@ void main() {
 
   // keeps the pattern of the ground visible under the reflection
   const float detail = 0.4 + 1.2*dot(diff.rgb, vec3(0.2125, 0.7154, 0.0721));
-  outColor = vec4(sky*fresnel*film*up*detail, 0.0);
+  vec3 ret = sky*(fresnel*detail + 0.12*ring.z); // crests of the rings catch the light
+  if(film*up>0.01)
+    ret += lampReflections(pos, normal, bump, -view);
+  outColor = vec4(ret*film*up, 0.0);
 #else
   const float dark = clamp(wet*(0.8+0.4*spots), 0.0, 1.0);
   outColor = vec4(vec3(mix(1.0, 0.68, dark)), 1.0);

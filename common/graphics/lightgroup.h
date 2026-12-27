@@ -9,6 +9,7 @@
 
 class DbgPainter;
 class SceneGlobals;
+class Frustrum;
 class World;
 
 class LightGroup final {
@@ -50,6 +51,8 @@ class LightGroup final {
     void   tick(uint64_t time);
     bool   updateLights();
     auto&  lightsSsbo() const { return lightSourceSsbo; }
+    // Copy of the nearest lights with a reflection on the screen, they fade out before the distance. Returns count of the lights.
+    size_t nearestLights(const Tempest::Vec3& eye, const Frustrum& view, float distance, size_t max, Tempest::StorageBuffer& ssbo) const;
 
     void   prepareGlobals(Tempest::Encoder<Tempest::CommandBuffer> &cmd, uint8_t fId);
 

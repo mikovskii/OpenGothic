@@ -231,6 +231,7 @@ add_shader(ambient_light_surf.frag   lighting/ambient_light.frag -DSSAO -DSURFEL
 
 add_shader(wet_surface.frag         lighting/wet_surface.frag)
 add_shader(wet_surface_gloss.frag   lighting/wet_surface.frag -DGLOSS)
+add_shader(wet_surface_gloss_rq.frag lighting/wet_surface.frag -DGLOSS -DRAY_QUERY -DRAY_QUERY_AT)
 
 add_shader(light.vert                lighting/light.vert)
 add_shader(light.frag                lighting/light.frag)

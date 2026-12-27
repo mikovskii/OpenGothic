@@ -234,6 +234,7 @@ class Renderer final {
       static constexpr float    depth = 100000;
       static constexpr uint32_t dim   = 2048;
       Tempest::ZBuffer          map;
+      Tempest::StorageBuffer    lights;
       Tempest::Vec3             center;
       Tempest::Matrix4x4        view;
       uint64_t                  time   = 0;

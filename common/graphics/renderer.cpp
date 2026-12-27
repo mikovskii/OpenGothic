@@ -1892,11 +1892,14 @@ void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wvi
     float size    = 0;
     float depth   = 0;
     float wetness = 0;
+    uint32_t numLights = 0;
     } push;
   push.center  = roof.center;
   push.size    = roof.size;
   push.depth   = roof.depth;
   push.wetness = wview.wetness();
+  if(gloss)
+    push.numLights = uint32_t(wview.lights().nearestLights(wview.sceneGlobals().originLwc, wview.sceneGlobals().frustrum[SceneGlobals::V_Main], 5000, 64, roof.lights));
 
   cmd.setDebugMarker(gloss ? "WetSurfaces-gloss" : "WetSurfaces");
   if(!gloss)
@@ -1910,7 +1913,19 @@ void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wvi
     cmd.setBinding(4, gbufDiffuse,    Sampler::nearest(ClampMode::ClampToEdge));
     cmd.setBinding(5, sky.viewCldLut, sky.sampler);
     }
-  cmd.setPipeline(gloss ? shaders.wetSurfaceGloss : shaders.wetSurface);
+  const bool rq = gloss && !shaders.wetSurfaceGlossRq.isEmpty() && requiresRtScene();
+  if(rq) {
+    auto& rtScene = wview.sceneGlobals().rtScene;
+    cmd.setBinding(6, rtScene.tlas);
+    cmd.setBinding(7, Sampler::bilinear());
+    cmd.setBinding(8, rtScene.tex);
+    cmd.setBinding(9, rtScene.vbo);
+    cmd.setBinding(10,rtScene.ibo);
+    cmd.setBinding(11,rtScene.rtDesc);
+    }
+  if(gloss)
+    cmd.setBinding(12, roof.lights);
+  cmd.setPipeline(rq ? shaders.wetSurfaceGlossRq : gloss ? shaders.wetSurfaceGloss : shaders.wetSurface);
   cmd.draw(nullptr, 0, 3);
   }
 

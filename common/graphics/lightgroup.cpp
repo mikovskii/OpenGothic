@@ -336,6 +336,35 @@ bool LightGroup::updateLights() {
   return false;
   }
 
+size_t LightGroup::nearestLights(const Vec3& eye, const Frustrum& view, float distance, size_t max, StorageBuffer& ssbo) const {
+  std::vector<std::pair<float,LightSsbo>> found;
+  for(auto& i:lightSourceData) {
+    if(i.range<=0)
+      continue;
+    const float dist = (i.pos-eye).length();
+    if(dist>=distance || !view.testPoint(i.pos,i.range*1.8f))
+      continue;
+    found.emplace_back(dist,i);
+    }
+  std::sort(found.begin(),found.end(),[](auto& l, auto& r) { return l.first<r.first; });
+  if(found.size()>max) {
+    // the first light that doesn't fit sets the distance: nothing pops up
+    distance = found[max].first;
+    found.resize(max);
+    }
+
+  std::vector<LightSsbo> ret(found.size());
+  for(size_t i=0; i<ret.size(); ++i) {
+    ret[i] = found[i].second;
+    ret[i].color = ret[i].color*std::clamp((distance-found[i].first)/(distance*0.2f),0.f,1.f);
+    }
+  Resources::recycle(std::move(ssbo));
+  if(ret.empty())
+    ret.emplace_back(); // the shader needs a buffer
+  ssbo = Resources::device().ssbo(BufferHeap::Upload, ret);
+  return found.size();
+  }
+
 void LightGroup::prepareGlobals(Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId) {
   std::vector<Path>      patchBlock;
   std::vector<LightSsbo> patchData;
