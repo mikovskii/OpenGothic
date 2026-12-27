@@ -733,7 +733,8 @@ bool Inventory::clearSlot(Npc& owner, std::string_view slot, bool remove) {
   const bool all = slot.empty();
   for(size_t i=0;i<mdlSlots.size();)
     if(all || mdlSlots[i].slot==slot) {
-      owner.clearSlotItem(slot);
+      // by the name of the slot: scripts have own things on the body, like a quiver
+      owner.clearSlotItem(mdlSlots[i].slot);
       auto last = mdlSlots[i].item;
       mdlSlots[i] = mdlSlots.back();
       mdlSlots.pop_back();
