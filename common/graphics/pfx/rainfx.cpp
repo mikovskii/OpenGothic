@@ -20,6 +20,11 @@ static const float  Bottom       = -1000.f;
 static const float  SkyHeight    = 15000.f;
 static const float  Speed        = 1500.f;  // per second
 static const float  DropLength   = 230.f;
+static const size_t MaxEaves     = 512;
+static const int    EaveRays     = 10;      // per frame, about
+static const float  EaveRadius   = 1400.f;
+static const float  EaveHeight   = 170.f;   // lower things are tables and fences
+static const float  Gravity      = 981.f;
 static const float  DropWidth    = 8.f;     // of the texture, the streak itself is ten times thinner
 
 RainFx::RainFx(const SceneGlobals& scene) : scene(scene) {
@@ -49,21 +54,132 @@ float RainFx::groundAt(const Vec3& at, const DynamicWorld& physic) {
   return y;
   }
 
-bool RainFx::spawn(Drop& d, const Vec3& eye, const DynamicWorld& physic, bool allowRay) {
+RainFx::Cell& RainFx::cellAt(int x, int z) {
   if(cells.empty())
     cells.resize(size_t(GridSize*GridSize));
+  return cells[size_t((z&(GridSize-1))*GridSize + (x&(GridSize-1)))];
+  }
 
+bool RainFx::updateCell(Cell& c, int x, int z, float eyeY, const DynamicWorld& physic) {
+  if(c.valid && c.x==x && c.z==z)
+    return false;
+  const float px = (float(x)+randf(0,1))*CellSize;
+  const float pz = (float(z)+randf(0,1))*CellSize;
+  c = {x,z,true,px,pz,groundAt(Vec3(px,eyeY,pz),physic),false};
+  return true;
+  }
+
+int RainFx::addEave(const Cell& a, const Cell& b, float eyeY, const DynamicWorld& physic) {
+  const Cell& hi = a.ground>b.ground ? a : b;
+  const Cell& lo = a.ground>b.ground ? b : a;
+  if(hi.ground-lo.ground<EaveHeight)
+    return 0;
+
+  // the edge is somewhere between two points
+  int   rays = 0;
+  float in   = 0, out = 1, top = hi.ground, bottom = lo.ground;
+  for(int i=0; i<4; ++i) {
+    const float m = (in+out)*0.5f;
+    const float g = groundAt(Vec3(hi.px+(lo.px-hi.px)*m, eyeY, hi.pz+(lo.pz-hi.pz)*m), physic);
+    ++rays;
+    if(hi.ground-g<EaveHeight*0.5f) {
+      in  = m;
+      top = g;
+      } else {
+      out    = m;
+      bottom = g;
+      }
+    }
+
+  // a roof is hollow from below, a rock or a wall is not
+  const Vec3  dir = Vec3(lo.px-hi.px,0,lo.pz-hi.pz);
+  const float len = std::max(std::hypot(dir.x,dir.z),1.f);
+  const Vec3  at  = Vec3(hi.px,0,hi.pz) + dir*in - dir*(12.f/len);
+  const auto  sub = physic.landRay(Vec3(at.x,top-45.f,at.z), top-bottom+200.f);
+  ++rays;
+  if(!sub.hasCol || std::abs(sub.v.y-bottom)>100.f)
+    return rays;
+
+  Eave e;
+  e.pos    = Vec3(hi.px,0,hi.pz) + dir*out;
+  e.pos.y  = top-8.f;
+  e.ground = bottom;
+  e.rank   = randf(0.05f,1.f);
+  e.wait   = randf(0,1.5f);
+  e.x      = a.x;
+  e.z      = a.z;
+  eaves.push_back(e);
+  return rays;
+  }
+
+void RainFx::findEaves(const Vec3& eye, const DynamicWorld& physic) {
+  const int    r    = int(EaveRadius/CellSize);
+  const size_t side = size_t(r*2+1);
+  const int    cx   = int(std::floor(eye.x/CellSize)), cz = int(std::floor(eye.z/CellSize));
+  int rays = 0;
+  for(int i=0; i<256 && rays<EaveRays && eaves.size()<MaxEaves; ++i) {
+    eaveScan = (eaveScan+1)%(side*side);
+    const int x = cx-r+int(eaveScan%side), z = cz-r+int(eaveScan/side);
+    auto& c = cellAt(x,z);
+    if(c.valid && c.x==x && c.z==z && c.eaves)
+      continue;
+    auto& nx = cellAt(x+1,z);
+    auto& nz = cellAt(x,z+1);
+    rays += updateCell(c, x,  z,  eye.y,physic);
+    rays += updateCell(nx,x+1,z,  eye.y,physic);
+    rays += updateCell(nz,x,  z+1,eye.y,physic);
+    c.eaves = true;
+    rays += addEave(c,nx,eye.y,physic);
+    rays += addEave(c,nz,eye.y,physic);
+    }
+  }
+
+void RainFx::tickEaves(float t, const Vec3& eye, float weight, const DynamicWorld& physic) {
+  // roofs give the water back slowly
+  drip = weight>0.2f ? std::min(drip+t/8.f,1.f) : std::max(drip-t/90.f,0.f);
+  if(drip<=0) {
+    for(auto& c:cells)
+      c.eaves = false;
+    eaves.clear();
+    return;
+    }
+
+  findEaves(eye,physic);
+  for(size_t i=0; i<eaves.size();) {
+    auto& e = eaves[i];
+    if(std::abs(e.pos.x-eye.x)>EaveRadius*1.4f || std::abs(e.pos.z-eye.z)>EaveRadius*1.4f) {
+      auto& c = cellAt(e.x,e.z);
+      if(c.x==e.x && c.z==e.z)
+        c.eaves = false; // to be found again
+      eaves[i] = eaves.back();
+      eaves.pop_back();
+      continue;
+      }
+    ++i;
+    if(e.fall>=0) {
+      e.fall += t;
+      if(e.pos.y-0.5f*Gravity*e.fall*e.fall<=e.ground) {
+        e.fall = -1;
+        e.wait = randf(0.2f,1.4f)*(2.f-drip);
+        }
+      continue;
+      }
+    e.wait -= t;
+    if(e.wait<=0 && e.rank<=drip)
+      e.fall = 0;
+    }
+  }
+
+bool RainFx::spawn(Drop& d, const Vec3& eye, const DynamicWorld& physic, bool allowRay) {
   const float px  = eye.x+randf(-Radius,Radius);
   const float pz  = eye.z+randf(-Radius,Radius);
   const int   cx  = int(std::floor(px/CellSize));
   const int   cz  = int(std::floor(pz/CellSize));
-  auto&       c   = cells[size_t((cz&(GridSize-1))*GridSize + (cx&(GridSize-1)))];
+  auto&       c   = cellAt(cx,cz);
   const bool  ray = !c.valid || c.x!=cx || c.z!=cz;
-  if(ray) {
-    if(!allowRay)
-      return false;
-    c = {cx,cz,true,px,pz,groundAt(Vec3(px,eye.y,pz),physic)};
-    }
+  if(ray && !allowRay)
+    return false;
+  updateCell(c,cx,cz,eye.y,physic);
 
   d.pos    = Vec3(c.px, eye.y+randf(Top*0.5f,Top), c.pz);
   d.ground = c.ground;
@@ -76,7 +192,7 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
   const float t = float(std::min<uint64_t>(dt,100))/1000.f;
 
   visible = false;
-  if(weight<=0 && drops.empty())
+  if(weight<=0 && drops.empty() && drip<=0)
     return false;
 
   init(drop,"SKYRAIN.TGA");
@@ -118,6 +234,8 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
     ++i;
     }
 
+  tickEaves(t,eye,weight,physic);
+
   const float light = 1.f-0.75f*night;
   auto color = [light](float a) {
     const uint8_t v    = uint8_t(std::clamp(a*light,0.f,1.f)*255.f);
@@ -142,6 +260,20 @@ bool RainFx::tick(uint64_t dt, const Vec3& eye, float weight, float night, const
     drop.cpu.push_back(v);
     }
 
+  for(auto& e:eaves) {
+    if(e.fall<0)
+      continue;
+    const float dist = std::hypot(e.pos.x-eye.x, e.pos.z-eye.z);
+    const float len  = std::clamp(Gravity*e.fall*0.05f, 10.f, 36.f);
+    PfxBucket::PfxState v;
+    v.pos   = e.pos - Vec3(0,0.5f*Gravity*e.fall*e.fall,0) + Vec3(0,len*0.5f,0);
+    v.size  = Vec3(DropWidth*2.6f,len,0);
+    v.dir   = Vec3(0,-1,0);
+    v.color = color(0.8f*std::clamp((dist-30.f)/150.f,0.f,1.f)*std::clamp((EaveRadius-dist)/400.f,0.f,1.f));
+    v.bits0 = (1u<<1) | (2u<<4);
+    drop.cpu.push_back(v);
+    }
+
   visible = !drop.cpu.empty();
   return covered;
   }
@@ -157,7 +289,7 @@ void RainFx::preFrameUpdate(uint8_t fId) {
       gpu = Resources::device().ssbo(BufferHeap::Upload,b.cpu); else
       gpu.update(b.cpu);
     };
-  upload(drop,MaxDrops);
+  upload(drop,MaxDrops+MaxEaves+4);
   }
 
 void RainFx::drawTranslucent(Encoder<CommandBuffer>& cmd, uint8_t fId) {
