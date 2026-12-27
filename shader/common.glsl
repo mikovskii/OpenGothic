@@ -15,6 +15,12 @@ const float IorWater = 1.0 / 1.52; // air / water
 const float IorAir   = 1.52;       // water /air
 const vec3  WaterAlbedo = vec3(0.8,0.9,1.0);
 
+// Water of the game is painted, not clear: the ground is seen only near the shore.
+// len is a length of the way under water, in centimeters
+float waterMurk(float len) {
+  return 0.75*(1.0-exp(-max(len-20.0,0.0)/250.0));
+  }
+
 // in vanilla game night time attenuated as rgb{18 16 60}
 const float GMoonIntensity = 0.36;
 // ... which looks violet here, so it's closer to the neutral moon light, with the same brightness

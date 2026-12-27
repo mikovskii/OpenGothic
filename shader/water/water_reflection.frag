@@ -4,6 +4,7 @@
 
 #include "scene.glsl"
 #include "common.glsl"
+#include "lighting/tonemapping.glsl"
 
 layout(location = 0) out vec4 outColor;
 
@@ -163,8 +164,15 @@ vec3 ssr(vec3 orig, vec3 start, vec3 refl, const float depth, vec3 sky) {
   if(!found)
     uv = uvAlt;
 
-  const vec3  reflection = textureLod(sceneColor,uv,0).rgb;
-  const float att        = smoothstep(0, 0.1, uv.y);
+  // Water of Gothic is murky, it's not a mirror: far reflections are soft and pale
+  const float far        = smoothstep(500.0, 8000.0, length(start-scene.camPos));
+  const vec2  blur       = vec2(0.0012, 0.0035)*far;
+  vec3        reflection = textureLod(sceneColor,uv,0).rgb*0.28;
+  reflection += textureLod(sceneColor,uv+vec2( blur.x, blur.y),0).rgb*0.18;
+  reflection += textureLod(sceneColor,uv+vec2(-blur.x, blur.y),0).rgb*0.18;
+  reflection += textureLod(sceneColor,uv+vec2( blur.x,-blur.y),0).rgb*0.18;
+  reflection += textureLod(sceneColor,uv+vec2(-blur.x,-blur.y),0).rgb*0.18;
+  const float att        = smoothstep(0, 0.1, uv.y)*mix(0.85, 0.6, far);
 
   if(found)
     return mix(sky,reflection,att);
@@ -235,6 +243,14 @@ void main() {
 
   vec3 r = reflection(scr.xyz/scr.w,start,refl,depth,sky) * WaterAlbedo * f;
   // vec3  r = reflection(scr,start,refl,depth,sky);
+
+  if(!underWater) {
+    // painted texture of the water, lit by the sky
+    const vec4  bottom4 = scene.viewProjectInv*vec4(fragCoord, texelFetch(zbuffer, ivec2(gl_FragCoord.xy), 0).r, 1.0);
+    const float murk    = waterMurk(length(bottom4.xyz/bottom4.w - start));
+    const vec3  light   = textureSkyLUT(skyLUT, vec3(0,RPlanet,0), vec3(0,1,0), scene.sunDir) * scene.GSunIntensity * scene.exposure;
+    r += textureAlbedo(diff.rgb)*light*(1.0-f)*murk*2.0;
+    }
 
   outColor = vec4(r, 0.0);
   //outColor = vec4(sky, 0.0);

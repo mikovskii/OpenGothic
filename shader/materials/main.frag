@@ -320,7 +320,8 @@ vec4 waterShading(vec4 t, const vec3 normal) {
     }
 
   const vec4 back  = underWaterColorDepth(normal);
-  const vec3 color = waterScatter(back.rgb, normal, back.a) * (1.0-f);
+  // painted surface is added in water_reflection.frag
+  const vec3 color = waterScatter(back.rgb, normal, back.a) * (1.0-f) * (1.0-waterMurk(back.a));
   // color = waterColor(color,normal) * WaterAlbedo ;
   return vec4(color,1);
   }
