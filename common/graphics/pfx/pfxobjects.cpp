@@ -21,6 +21,10 @@ void PfxObjects::setViewerPos(const Vec3& pos) {
   viewerPos = pos;
   }
 
+void PfxObjects::setPhysic(const DynamicWorld* p) {
+  physic = p;
+  }
+
 void PfxObjects::resetTicks() {
   lastUpdate = size_t(-1);
   }
@@ -39,6 +43,7 @@ void PfxObjects::tick(uint64_t ticks) {
   if(dt==0)
     return;
 
+  rays = 192;
   for(auto& i:bucket)
     i.tick(dt,viewerPos);
 

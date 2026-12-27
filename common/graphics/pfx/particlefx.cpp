@@ -76,7 +76,7 @@ ParticleFx::ParticleFx(const zenkit::IParticleEffect& src, std::string_view name
   lspPartVar          = src.lsp_part_var;
 
   flyGravity          = Parser::loadVec3(src.fly_gravity_s);
-  flyCollDet          = src.fly_colldet_b!=0;
+  flyCollDet          = src.fly_colldet_b<=0 ? Collision::None : Collision(std::min<int32_t>(src.fly_colldet_b,4));
 
   visMaterial         = Material(src);
   visOrientation      = loadOrientation(src.vis_orientation_s);

@@ -105,6 +105,12 @@ class PfxBucket {
       uint16_t      life=0, maxLife=1;
       Tempest::Vec3 pos, dir;
 
+      // the way ahead is checked by one ray for many frames
+      float         freeTime = 0;     // till the hit or the next ray
+      bool          willHit  = false;
+      bool          rest     = false; // lies on the ground
+      Tempest::Vec3 hitPos, hitNormal;
+
       std::vector<Trail> trail;
 
       float         lifeTime() const;
@@ -138,6 +144,7 @@ class PfxBucket {
     void                        init     (Block& block, ImplEmitter& emitter, size_t particle);
     void                        finalize (size_t particle);
     void                        tick     (Block& sys, ImplEmitter& emitter, size_t particle, uint64_t dt);
+    bool                        tickCollision(ParState& ps, ImplEmitter& emitter, float dt);
     void                        tickTrail(ParState& ps, ImplEmitter& emitter, uint64_t dt);
 
     void                        implTickCommon(uint64_t dt, const Tempest::Vec3& viewPos);
@@ -159,6 +166,7 @@ class PfxBucket {
 
     uint64_t                    maxTrlTime = 0;
     size_t                      blockSize = 0;
+    float                       rayTime   = 0; // length of the checked way
 
     std::vector<ParState>       particles;
     std::vector<ImplEmitter>    impl;

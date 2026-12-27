@@ -6,9 +6,12 @@
 #include "graphics/shaders.h"
 #include "pfxobjects.h"
 #include "particlefx.h"
+#include "physics/dynamicworld.h"
 #include "world/objects/npc.h"
 
 using namespace Tempest;
+
+static constexpr float CollisionRange = 3000.f;
 
 static uint64_t ppsDiff(const ParticleFx& decl, bool loop, uint64_t time0, uint64_t time1) {
   if(time1<=time0)
@@ -43,6 +46,10 @@ PfxBucket::PfxBucket(const ParticleFx &decl, PfxObjects& parent, const SceneGlob
   blockSize        = size_t(reserve);
   if(blockSize==0)
     blockSize=1;
+
+  // the straight ray stays within 10 cm of the curved way
+  const float g = decl.flyGravity.length();
+  rayTime = g>0 ? std::clamp(std::sqrt(80.f/g),100.f,2000.f) : 2000.f;
 
   for(size_t i=0; i<Resources::MaxFramesInFlight; ++i) {
     auto& item = this->item[i];
@@ -392,11 +399,79 @@ void PfxBucket::tick(Block& sys, ImplEmitter& emitter, size_t particle, uint64_t
 
   // eval particle
   ps.life  = uint16_t(ps.life-dt);
-  ps.pos  += ps.dir*dtF;
-  ps.dir  += decl.flyGravity*dtF;
+  if(decl.flyCollDet==ParticleFx::Collision::None) {
+    ps.pos  += ps.dir*dtF;
+    ps.dir  += decl.flyGravity*dtF;
+    }
+  else if(!tickCollision(ps,emitter,dtF)) {
+    ps.life = 0;
+    sys.count--;
+    finalize(particle+sys.offset);
+    return;
+    }
 
   if(maxTrlTime!=0)
     tickTrail(ps,emitter,dt);
+  }
+
+bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
+  if(ps.rest)
+    return true;
+
+  const Vec3 origin = decl.useEmittersFOR ? emitter.pos : Vec3();
+  if(ps.freeTime<=0) {
+    const float t   = std::min(rayTime, float(ps.life)+dt);
+    const Vec3  way = ps.dir*t + decl.flyGravity*(0.5f*t*t);
+    const Vec3  at  = origin+ps.pos;
+    if(way.quadLength()<1.f || (at-parent.viewerPos).quadLength()>CollisionRange*CollisionRange) {
+      ps.freeTime = t;
+      ps.willHit  = false;
+      }
+    else if(parent.physic!=nullptr && parent.rays>0) {
+      --parent.rays;
+      const auto hit = parent.physic->ray(at,at+way);
+      ps.willHit  = hit.hasCol;
+      ps.freeTime = t;
+      if(hit.hasCol) {
+        ps.hitPos    = hit.v;
+        ps.hitNormal = hit.n;
+        ps.freeTime  = t*std::clamp((hit.v-at).length()/way.length(),0.f,1.f);
+        }
+      }
+    }
+
+  ps.freeTime -= dt;
+  if(!ps.willHit || ps.freeTime>0) {
+    ps.pos += ps.dir*dt;
+    ps.dir += decl.flyGravity*dt;
+    return true;
+    }
+
+  ps.pos      = ps.hitPos + ps.hitNormal - origin;
+  ps.freeTime = 0;
+  ps.willHit  = false;
+  switch(decl.flyCollDet) {
+    case ParticleFx::Collision::None:
+      break;
+    case ParticleFx::Collision::Bounce:
+    case ParticleFx::Collision::Boost: {
+      const float k = decl.flyCollDet==ParticleFx::Collision::Bounce ? 0.6f : 1.6f;
+      ps.dir = (ps.dir - ps.hitNormal*(2.f*Vec3::dotProduct(ps.dir,ps.hitNormal)))*k;
+      // too slow to leave the ground again
+      if(k<1.f && ps.hitNormal.y>0.6f && ps.dir.length()<0.03f && decl.flyGravity.y<0) {
+        ps.dir  = Vec3();
+        ps.rest = true;
+        }
+      break;
+      }
+    case ParticleFx::Collision::Stop:
+      ps.dir  = Vec3();
+      ps.rest = true;
+      break;
+    case ParticleFx::Collision::Destroy:
+      return false;
+    }
+  return true;
   }
 
 void PfxBucket::tickTrail(ParState& ps, ImplEmitter& emitter, uint64_t dt) {

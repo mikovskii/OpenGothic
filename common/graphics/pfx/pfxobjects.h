@@ -13,6 +13,7 @@ class SceneGlobals;
 class ParticleFx;
 class PfxBucket;
 class WorldView;
+class DynamicWorld;
 
 class PfxObjects final {
   public:
@@ -22,6 +23,8 @@ class PfxObjects final {
     static constexpr const float viewRage = 4000.f;
 
     void       setViewerPos(const Tempest::Vec3& pos);
+
+    void       setPhysic(const DynamicWorld* physic);
 
     void       resetTicks();
     void       tick(uint64_t ticks);
@@ -55,6 +58,10 @@ class PfxObjects final {
     Tempest::Vec3                 viewerPos={};
     uint64_t                      lastUpdate=0;
 
+    const DynamicWorld*           physic = nullptr;
+    int                           rays   = 0; // left for collisions of particles in this frame
+
   friend class PfxEmitter;
+  friend class PfxBucket;
   friend class TrlObjects;
   };

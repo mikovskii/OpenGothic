@@ -45,6 +45,15 @@ class ParticleFx final {
       Walk
       };
 
+    // Gothic2.exe 0x5af8fc
+    enum class Collision:uint8_t {
+      None    = 0,
+      Bounce  = 1, // keeps 60% of the speed
+      Boost   = 2, // 160%
+      Stop    = 3,
+      Destroy = 4,
+      };
+
     enum class Orientation:uint8_t {
       None,
       Velocity,
@@ -93,7 +102,7 @@ class ParticleFx final {
     float         lspPartVar          = 0.f;
 
     Tempest::Vec3 flyGravity;
-    bool          flyCollDet = false;
+    Collision     flyCollDet = Collision::None;
 
     Material      visMaterial;
     Orientation   visOrientation        = Orientation::None;
