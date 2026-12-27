@@ -149,9 +149,10 @@ int main(int argc, char** argv) {
   assert(slots[row("MENUITEM_GRA_SIGHT_CHOICE")].handle->text[0]=="\xEE\xF2\xEA\xEB|\xE2\xEA\xEB");
   fill("MENU_OPT_EXT");
   assert(Archolos::updateOptionRows(slots,IMenu::item_count));
-  assert(items()==2+2*4);
+  assert(items()==2+2*5);
   assert(option("MENUITEM_EXT_FFT","","ENGINE","zWaterAniEnabled")==1600);
-  assert(option("MENUITEM_EXT_RADIALFOG","","RENDERER_D3D","zFogRadial")==3550);
+  assert(option("MENUITEM_EXT_RADIALFOG","","RENDERER_D3D","zFogRadial")==4200);
+  assert(option("MENUITEM_EXT_AMBIENTPFX","\xCE\xF0\xE5","VIDEO","fireHalo")==2900);
   fill("MENU_OPT_AUDIO");
   assert(Archolos::updateOptionRows(slots,IMenu::item_count));
   assert(items()==2+2*4);

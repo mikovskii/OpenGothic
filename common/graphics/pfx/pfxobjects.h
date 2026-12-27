@@ -38,6 +38,15 @@ class PfxObjects final {
 
     void       drawGBuffer    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId);
     void       drawShadow     (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId, int layer);
+    struct Flame {
+      Tempest::Vec3 pos;
+      float         size  = 0;
+      Tempest::Vec3 color = {};
+      float         phase = 0;
+      };
+    // The nearest burning fires, they fade out before the particles disappear.
+    void       flames(std::vector<Flame>& out, size_t max);
+
     void       drawTranslucent(Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t fId);
 
   private:

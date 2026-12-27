@@ -277,6 +277,7 @@ bool WorldView::updateLights(const gtime gameTime) {
 
 bool WorldView::tickRain(uint64_t dt, const Vec3& eye, float weight, const DynamicWorld& physic) {
   gSky.setOvercast(weight);
+  rainWeight = weight;
   return rainFx.tick(dt,eye,weight,gSky.isNight(),physic);
   }
 

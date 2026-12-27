@@ -132,6 +132,7 @@ class Renderer final {
     void drawUnderwater   (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawFog          (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawGroundFog    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
+    void drawFireHalo     (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
     void drawSunMoon      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawSunMoon      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool isSun);
 
@@ -169,6 +170,7 @@ class Renderer final {
       bool           zCloudShadowScale  = false;
       bool           wetSurfaces        = true;
       bool           groundFog          = true;
+      bool           fireHalo           = true;
       bool           zFogRadial         = false;
 
       bool           zWaterAniEnabled   = true;
@@ -259,6 +261,8 @@ class Renderer final {
     struct {
       Tempest::Attachment     raw, blur, depth; // half resolution
       } groundFog;
+
+    Tempest::StorageBuffer fireHalo;
 
     struct SSAO {
       Tempest::TextureFormat    aoFormat = Tempest::TextureFormat::R8;

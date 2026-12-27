@@ -73,6 +73,7 @@ class WorldView {
 
     void  setWetness(float v) { wet = v; }
     float wetness() const { return wet; }
+    float rain()    const { return rainWeight; }
     void  setPuddles(float v) { puddle = v; }
     float puddles() const { return puddle; }
 
@@ -83,6 +84,7 @@ class WorldView {
       uint32_t               w = 0, h = 0;
       };
     void          setFogMap(const GroundFogMap& m);
+    void          flames(std::vector<PfxObjects::Flame>& out, size_t max) { pfxGroup.flames(out,max); }
     void          setFog(const FogState& f) { fogState = f; }
     const FogState& fog() const { return fogState; }
     const FogMap& fogMap() const { return groundFog; }
@@ -134,6 +136,7 @@ class WorldView {
     MeshObjects   objGroup;
     PfxObjects    pfxGroup;
     RainFx        rainFx;
+    float         rainWeight = 0;
     LightningFx   lightningFx;
     BloodFx       bloodFx;
     Landscape     land;

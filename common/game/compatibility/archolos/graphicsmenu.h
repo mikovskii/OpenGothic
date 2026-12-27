@@ -25,6 +25,9 @@ inline const OptionRow optionRows[] = {
   {"MENUITEM_GRA_SIGHT", "VIDEO", "groundFog",
    {"Ground fog", "Fog in hollows and woods, thick at dawn and after the rain."},
    {"\xD2\xF3\xEC\xE0\xED \xF3 \xE7\xE5\xEC\xEB\xE8", "\xD2\xF3\xEC\xE0\xED \xE2 \xED\xE8\xE7\xE8\xED\xE0\xF5 \xE8 \xEB\xE5\xF1\xF3: \xE3\xF3\xF1\xF2\xEE\xE9 \xED\xE0 \xF0\xE0\xF1\xF1\xE2\xE5\xF2\xE5 \xE8 \xEF\xEE\xF1\xEB\xE5 \xE4\xEE\xE6\xE4\xFF."}},
+  {"MENUITEM_EXT_AMBIENTPFX", "VIDEO", "fireHalo",
+   {"Fire glow", "Soft glow around torches and campfires, wide in the fog."},
+   {"\xCE\xF0\xE5\xEE\xEB\xFB \xF3 \xEE\xE3\xED\xE5\xE9", "\xCC\xFF\xE3\xEA\xE8\xE9 \xF1\xE2\xE5\xF2 \xE2\xEE\xEA\xF0\xF3\xE3 \xF4\xE0\xEA\xE5\xEB\xEE\xE2 \xE8 \xEA\xEE\xF1\xF2\xF0\xEE\xE2, \xE2 \xF2\xF3\xEC\xE0\xED\xE5 \xF8\xE8\xF0\xE5."}},
   {"MENUITEM_GRA_SKY_EFFECTS", "ENGINE", "zCloudShadowScale",
    {"Ambient occlusion", "Soft shadows in corners and under objects."},
    {"\xC7\xE0\xF2\xE5\xED\xE5\xED\xE8\xE5", "\xCC\xFF\xE3\xEA\xE8\xE5 \xF2\xE5\xED\xE8 \xE2 \xF3\xE3\xEB\xE0\xF5 \xE8 \xEF\xEE\xE4 \xEF\xF0\xE5\xE4\xEC\xE5\xF2\xE0\xEC\xE8."}},
@@ -43,7 +46,7 @@ inline const OptionRow optionRows[] = {
 inline const std::string_view unusedRows[] = {
   "MENUITEM_GRA_TEXQUAL", "MENUITEM_GRA_MODEL_DETAIL", "MENUITEM_VOB_SIGHT",
   "MENUITEM_EXT_WATERFADE", "MENUITEM_EXT_CLOUDSHADOW", // moved to the graphics options, see above
-  "MENUITEM_EXT_AMBIENTVOBS", "MENUITEM_EXT_AMBIENTPFX",
+  "MENUITEM_EXT_AMBIENTVOBS",
   "MENUITEM_AUDIO_SPEEKER", "MENUITEM_AUDIO_REVERB", "MENUITEM_AUDIO_SAMPLERATE",
   "MENUITEM_GAME_INTERACTFOCUS", "MENUITEM_GAME_ITEM_SWELL", "MENUITEM_GAME_STEPBACKFOCUS",
   };

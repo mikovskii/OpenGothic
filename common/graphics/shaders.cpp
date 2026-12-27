@@ -147,6 +147,19 @@ void Shaders::compileShaders() noexcept {
   groundFog          = postEffect("ground_fog");
   groundFogBlur      = postEffect("ground_fog_blur");
   groundFogApply     = fogShader("ground_fog_apply");
+  {
+  RenderState state;
+  state.setCullFaceMode (RenderState::CullMode::NoCull);
+  state.setZTestMode    (RenderState::ZTestMode::Always);
+  state.setZWriteEnabled(false);
+  state.setBlendSource  (RenderState::BlendMode::One);
+  state.setBlendDest    (RenderState::BlendMode::One);
+  auto sh  = GothicShader::get("fire_halo.vert.sprv");
+  auto vs  = device.shader(sh.data,sh.len);
+  sh       = GothicShader::get("fire_halo.frag.sprv");
+  auto fs  = device.shader(sh.data,sh.len);
+  fireHalo = device.pipeline(Triangles,state,vs,fs);
+  }
   bloodMask          = bloodShader("blood_mask", RenderState::BlendMode::DstColor, RenderState::BlendMode::Zero);
   blood              = bloodShader("blood",      RenderState::BlendMode::One,      RenderState::BlendMode::One);
   wetSurface         = wetSurfaceShader("wet_surface",       RenderState::BlendMode::DstColor, RenderState::BlendMode::Zero);

@@ -66,6 +66,7 @@ class PfxBucket {
     ImplEmitter&                get(size_t id) { return impl[id]; }
     void                        tick(uint64_t dt, const Tempest::Vec3& viewPos);
     void                        buildSsbo();
+    void                        flames(std::vector<PfxObjects::Flame>& out) const;
 
     enum UboLinkpackage : uint8_t {
       L_Scene    = 0,

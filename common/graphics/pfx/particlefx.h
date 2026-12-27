@@ -63,6 +63,7 @@ class ParticleFx final {
     using KeyList = std::vector<float>;
 
     std::string   dbgName;
+    bool          isFlame             = false; // fire of torches, fireplaces and campfires
 
     float         ppsValue            = 0;
     KeyList       ppsScaleKeys;

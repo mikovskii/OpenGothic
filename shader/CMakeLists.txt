@@ -285,6 +285,8 @@ add_shader(fog3d_hq.frag             sky/fog.frag -DVOLUMETRIC)
 add_shader(fog_epipolar.frag         sky/fog_epipolar.frag)
 add_shader(fog.frag                  sky/fog.frag)
 add_shader(ground_fog.frag           sky/ground_fog.frag)
+add_shader(fire_halo.vert            sky/fire_halo.vert)
+add_shader(fire_halo.frag            sky/fire_halo.frag)
 add_shader(ground_fog_blur.frag      sky/ground_fog.frag -DGROUND_FOG_BLUR)
 add_shader(ground_fog_apply.frag     sky/ground_fog.frag -DGROUND_FOG_APPLY)
 #

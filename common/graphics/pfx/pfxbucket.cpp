@@ -868,3 +868,21 @@ void PfxBucket::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const 
   cmd.setPipeline(*pso);
   cmd.draw(nullptr, 0, 6, 0, itm.pfxGpu.byteSize()/sizeof(PfxState));
   }
+
+void PfxBucket::flames(std::vector<PfxObjects::Flame>& out) const {
+  // particles fly up from the emitter
+  const float rise   = decl.velAvg*decl.lspPartAvg;
+  const bool  candle = decl.isDecal();
+  const float height = std::max({decl.visSizeStart.x,decl.visSizeStart.y,rise});
+  const float size   = candle ? std::clamp(height,12.f,40.f) : std::clamp(height,40.f,90.f);
+  for(auto& i:impl) {
+    if(i.st!=S_Active || (i.block==size_t(-1) && !candle))
+      continue;
+    PfxObjects::Flame f;
+    f.pos   = i.pos + Vec3(0,candle ? 0.f : size*0.4f,0);
+    f.size  = size;
+    f.color = Vec3(1.f,0.5f,0.18f)*(candle ? 0.7f : 1.f);
+    f.phase = std::fmod(std::abs(i.pos.x+i.pos.z),6.28f);
+    out.push_back(f);
+    }
+  }

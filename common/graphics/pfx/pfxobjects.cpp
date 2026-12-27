@@ -133,3 +133,47 @@ PfxBucket& PfxObjects::getBucket(const Material& mat, const zenkit::VirtualObjec
   return getBucket(*e.pfx);
   }
 
+
+void PfxObjects::flames(std::vector<Flame>& out, size_t max) {
+  std::lock_guard<std::recursive_mutex> guard(sync);
+  std::vector<Flame> all;
+  for(auto& i:bucket)
+    if(i.decl.isFlame)
+      i.flames(all);
+
+  const auto dist = [this](const Flame& f) { return (f.pos-viewerPos).length(); };
+  std::erase_if(all,[&](const Flame& f) { return dist(f)>=viewRage; });
+
+  // a campfire is built of several emitters, a candelabrum of several candles: one glow in the middle
+  struct Group {
+    Flame flame;
+    Vec3  first;
+    float weight = 0;
+    };
+  std::vector<Group> groups;
+  for(auto& i:all) {
+    auto g = std::find_if(groups.begin(),groups.end(),[&](const Group& g) { return (g.first-i.pos).quadLength()<100.f*100.f; });
+    if(g==groups.end()) {
+      groups.push_back({i,i.pos,i.size});
+      continue;
+      }
+    const float w = i.size/(g->weight+i.size);
+    g->flame.pos += (i.pos-g->flame.pos)*w;
+    g->weight    += i.size;
+    if(i.size>g->flame.size) {
+      g->flame.size  = i.size;
+      g->flame.color = i.color;
+      }
+    }
+  std::sort(groups.begin(),groups.end(),[&](const Group& l, const Group& r) { return dist(l.flame)<dist(r.flame); });
+
+  out.clear();
+  for(auto& g:groups) {
+    auto&       i = g.flame;
+    const float d = dist(i);
+    if(out.size()>=max)
+      break;
+    i.color = i.color*std::clamp((viewRage-d)/(viewRage*0.25f),0.f,1.f);
+    out.push_back(i);
+    }
+  }

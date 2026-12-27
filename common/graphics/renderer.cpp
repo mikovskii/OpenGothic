@@ -130,6 +130,7 @@ void Renderer::setupSettings() {
   }
 
   settings.groundFog          = Gothic::settingsGetI("VIDEO","groundFog")!=0;
+  settings.fireHalo           = Gothic::settingsGetI("VIDEO","fireHalo")!=0;
   settings.wetSurfaces        = Gothic::settingsGetI("VIDEO","wetSurfaces")!=0;
 
   settings.zVidBrightness     = Gothic::settingsGetF("VIDEO","zVidBrightness");
@@ -798,6 +799,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
     drawGroundFog(cmd, wview);
     cmd.setDebugMarker("Fog");
     drawFog(cmd, wview);
+    drawFireHalo(cmd, wview);
     }
 
   if(settings.aaEnabled) {
@@ -1020,6 +1022,50 @@ void Renderer::drawGroundFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, cons
   cmd.setBinding(3, groundFog.depth, Sampler::nearest());
   cmd.setPipeline(shaders.groundFogApply);
   cmd.draw(nullptr, 0, 3);
+  }
+
+void Renderer::drawFireHalo(Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview) {
+  if(!settings.fireHalo || sky.quality==PathTrace)
+    return;
+
+  std::vector<PfxObjects::Flame> flames;
+  wview.flames(flames,64);
+  if(flames.empty())
+    return;
+  Resources::recycle(std::move(fireHalo));
+  fireHalo = Resources::device().ssbo(BufferHeap::Upload, flames);
+
+  struct Push {
+    Vec2  origin;
+    float cellInv = 0;
+    float ground  = 0;
+    IVec2 dim;
+    float zone    = 0;
+    float rain    = 0;
+    } push;
+  const auto& fog = wview.fog();
+  const auto& map = wview.fogMap();
+  if(settings.groundFog) {
+    push.ground = map.cells.isEmpty() ? 0.f : fog.ground;
+    push.zone   = fog.zone;
+    }
+  push.origin  = map.origin;
+  push.cellInv = 1.f/map.cell;
+  push.dim     = IVec2(int(map.w),int(map.h));
+  push.rain    = wview.rain();
+
+  auto& scene = wview.sceneGlobals();
+  cmd.setDebugMarker("FireHalo");
+  cmd.setPushData(push);
+  cmd.setBinding(0, scene.uboGlobal[SceneGlobals::V_Main]);
+  cmd.setBinding(1, zbuffer, Sampler::nearest());
+  cmd.setBinding(2, fireHalo);
+  if(map.cells.isEmpty())
+    cmd.setBinding(3, fireHalo); else // not read
+    cmd.setBinding(3, map.cells);
+  cmd.setBinding(4, sky.cloudsNoise, Sampler::bilinear());
+  cmd.setPipeline(shaders.fireHalo);
+  cmd.draw(nullptr, 0, 6, 0, flames.size());
   }
 
 void Renderer::drawSunMoon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview) {

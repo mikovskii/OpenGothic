@@ -1,5 +1,7 @@
 #include "particlefx.h"
 
+#include "flamename.h"
+
 #include "utils/parser.h"
 #include "gothic.h"
 #include "resources.h"
@@ -9,6 +11,7 @@ using namespace Tempest;
 
 ParticleFx::ParticleFx(const Material& mat, const zenkit::VirtualObject& vob) {
   dbgName          = vob.visual->name;
+  isFlame          = isFlameName(dbgName);
 
   ppsValue         = -1;
   lspPartAvg       = 1000;
@@ -37,7 +40,7 @@ ParticleFx::ParticleFx(const Material& mat, const zenkit::VirtualObject& vob) {
   }
 
 ParticleFx::ParticleFx(const zenkit::IParticleEffect& src, std::string_view name)
-  :dbgName(name) {
+  :dbgName(name), isFlame(isFlameName(name)) {
   ppsValue            = std::max(0.f,src.pps_value);
   ppsScaleKeys        = loadArr(src.pps_scale_keys_s);
   ppsIsLooping        = src.pps_is_looping!=0;
