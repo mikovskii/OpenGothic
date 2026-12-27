@@ -257,6 +257,7 @@ class World final {
     float                                 rainView = 0;
     std::vector<FogZone>                  fogZones;
     float                                 wetView  = -1; // unknown till the first frame
+    float                                 puddleView = -1; // same, for the puddles
     std::vector<NamedStatic>              named;
     size_t                                findStatic(uint32_t id) const;
     std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;

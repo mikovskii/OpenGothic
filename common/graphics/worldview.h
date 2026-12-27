@@ -66,6 +66,8 @@ class WorldView {
 
     void  setWetness(float v) { wet = v; }
     float wetness() const { return wet; }
+    void  setPuddles(float v) { puddle = v; }
+    float puddles() const { return puddle; }
 
     struct FogMap {
       Tempest::StorageBuffer cells;
@@ -128,6 +130,7 @@ class WorldView {
     LightningFx   lightningFx;
     Landscape     land;
     float         wet = 0;
+    float         puddle = 0;
     FogMap        groundFog;
     FogState      fogState;
 

@@ -490,6 +490,10 @@ void World::updateAnimation(uint64_t dt) {
   const float wetStep = float(dt)/90000.f;
   wetView = wetView<0 ? wet : wetView+std::clamp(wet-wetView,-wetStep,wetStep);
   wview->setWetness(wetView);
+  const float puddles    = rain.puddles(Rain::skyTime(game.time()));
+  const float puddleStep = float(dt)/180000.f;
+  puddleView = puddleView<0 ? puddles : puddleView+std::clamp(puddles-puddleView,-puddleStep,puddleStep);
+  wview->setPuddles(puddleView);
 
   FogState fog;
   fog.ground = FogState::groundDensity(game.time(),wetView);

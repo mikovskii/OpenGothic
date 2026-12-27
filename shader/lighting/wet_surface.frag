@@ -21,6 +21,7 @@ layout(push_constant, std430) uniform Push {
   float roofDepth;
   float wetness;
   uint  numLights;
+  float puddles;
   } push;
 
 layout(binding = 0, std140) uniform UboScene {
@@ -38,6 +39,50 @@ layout(binding = 12, std430) readonly buffer SsboLighting {
 #endif
 
 #include "lighting/wet_common.glsl"
+
+// Murky puddles on the flat ground under the open sky, never on tables and boxes.
+float puddleAt(vec3 pos, vec3 normal) {
+  const float flatness = smoothstep(0.94, 0.975, normal.y);
+  if(push.puddles<=0.0 || flatness<=0.0)
+    return 0.0;
+
+  const float shape = noise(pos.xz*0.0042+3.7)*0.62 + noise(pos.xz*0.011+9.1)*0.30 + noise(pos.xz*0.045)*0.08;
+  const float level = shape - mix(0.85, 0.61, push.puddles);
+  if(level<=0.0)
+    return 0.0;
+
+  // Things on the ground are higher than all around. Most of the plain ground is not on the map at all.
+  const vec3  p     = roofPos(pos);
+  const float top   = textureLod(roofMap, p.xy, 0).r;
+  bool        thing = top>0.0 && top<p.z+20.0/push.roofDepth;
+  if(thing) {
+    int lower = 0;
+    for(int i=0; i<4; ++i) {
+      const vec2 d = vec2((i&1)*2-1, (i&2)-1)*90.0;
+      if(textureLod(roofMap, p.xy + d/push.roofSize*0.5, 0).r < p.z-20.0/push.roofDepth)
+        ++lower;
+      }
+    thing = lower>=2;
+    }
+  if(thing)
+    return 0.0;
+  return smoothstep(0.0, 0.045, level)*flatness;
+  }
+
+// Dark traces of the water below the upper edge of a wall.
+float streakAt(vec3 pos, vec3 normal) {
+  const float wall = 1.0-smoothstep(0.25, 0.5, abs(normal.y));
+  if(wall<=0.0)
+    return 0.0;
+  const vec3  p     = roofPos(pos - vec3(normal.x,0,normal.z)*40.0);
+  if(any(lessThan(p.xy,vec2(0))) || any(greaterThan(p.xy,vec2(1))))
+    return 0.0;
+  const float below = (textureLod(roofMap, p.xy, 0).r-p.z)*push.roofDepth;
+  const float u     = abs(normal.x)>abs(normal.z) ? pos.z : pos.x;
+  const float len   = 120.0 + 600.0*noise(vec2(u*0.021, 5.0));
+  const float line  = noise(vec2(u*0.045, pos.y*0.0018))*0.6 + noise(vec2(u*0.13, pos.y*0.004))*0.4;
+  return wall*smoothstep(0.38, 0.72, line)*(1.0-smoothstep(0.35*len, len, below));
+  }
 
 #if defined(GLOSS)
 // Same map as a height field: 1, if the ray reaches the sky.
@@ -86,8 +131,7 @@ bool isHidden(vec3 pos, vec3 dir, float dist) {
   }
 
 // GGX, rougher than real water
-vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view) {
-  const float alpha = 0.24;
+vec3 lampReflections(vec3 pos, vec3 normal, vec3 bump, vec3 view, float alpha) {
   const float a2    = alpha*alpha;
   const float NdotV = max(dot(bump,view), 0.05);
   // the reflection is closer to the viewer, than the ground lit by the lamp
@@ -138,9 +182,10 @@ void main() {
   const vec3 pos    = pos4.xyz/pos4.w;
 
   const float up  = smoothstep(-0.2, 0.7, normal.y);
-  float       wet = push.wetness*mix(0.35, 1.0, up);
-  wet *= openSky(pos, normal);
-  if(wet<=0.002)
+  const float open   = openSky(pos, normal);
+  const float wet    = push.wetness*mix(0.35, 1.0, up)*open;
+  const float puddle = open>0.0 ? puddleAt(pos, normal)*open : 0.0;
+  if(wet<=0.002 && puddle<=0.002)
     discard;
 
   // some places are wet sooner and dry later
@@ -152,8 +197,8 @@ void main() {
     discard; // leaves and grass have no plain surface, people should not shine
 
   const vec3 view = normalize(pos - scene.camPos);
-  const vec3 ring = ripples(pos, up);
-  vec3       bump = normal;
+  const vec3 ring = ripples(pos, up)*mix(0.4, 1.0, puddle); // rings are seen mostly in puddles
+  vec3       bump = normalize(mix(normal, vec3(0,1,0), puddle));
   bump.xz += ring.xy;
   bump     = normalize(bump);
   vec3       refl = reflect(view, bump);
@@ -161,27 +206,30 @@ void main() {
   refl   = normalize(refl);
 
   const float cosV    = clamp(-dot(view,bump), 0.0, 1.0);
-  const float film    = smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5);
+  const float film    = max(smoothstep(0.35, 0.95, wet + (spots-0.5)*0.5), puddle);
   // rough ground is not a mirror even at grazing angles
-  const float fresnel = 0.015 + 0.40*pow(1.0-cosV, 4.5);
+  const float fresnel = mix(0.015 + 0.40*pow(1.0-cosV, 4.5), 0.10 + 0.65*pow(1.0-cosV, 2.5), puddle);
   // water stays in patches and in the dark hollows of the texture, the rest is only darker
   const float lum     = dot(diff.rgb, vec3(0.2125, 0.7154, 0.0721));
   const float patches = noise(pos.xz*0.013)*0.6 + noise(pos.xz*0.05)*0.4;
-  const float water   = smoothstep(0.35, 0.7, patches + (0.25-lum)*0.5);
+  const float water   = max(smoothstep(0.35, 0.7, patches + (0.25-lum)*0.5), puddle);
   const float vis     = rayToSky(pos + normal*10.0, refl, 0.5);
 
   vec3 sky = textureSkyLUT(skyLUT, vec3(0,RPlanet,0), refl, scene.sunDir) * scene.GSunIntensity * scene.exposure;
-  sky *= mix(0.12, 1.0, vis) * (1.0+scene.overcast); // under clouds the reflection is all the light there is
+  sky *= mix(mix(0.12, 0.35, puddle), 1.0, vis) * (1.0+scene.overcast); // under clouds the reflection is all the light there is
 
   vec3 ret = sky*(fresnel*mix(0.15, 1.0, water) + 0.22*ring.z); // crests of the rings catch the light
   if(film*up>0.01)
-    ret += lampReflections(pos, normal, bump, -view)*mix(0.45, 1.0, water);
+    ret += lampReflections(pos, normal, bump, -view, mix(0.24, 0.17, puddle))*mix(0.45, 1.0, water);
   // bright and dark places of the texture stay visible in the glint
   const vec3 paint = diff.rgb/max(lum,0.02) * mix(0.35, 1.5, smoothstep(0.02, 0.35, lum));
-  ret *= mix(vec3(1), paint, 0.75);
+  ret *= mix(vec3(1), paint, mix(0.75, 0.2, puddle)); // murky water hides the ground
   outColor = vec4(ret*film*up, 0.0);
 #else
   const float dark = clamp(wet*(0.8+0.4*spots), 0.0, 1.0);
-  outColor = vec4(vec3(mix(1.0, 0.62, dark)), 1.0);
+  vec3 clr = vec3(mix(1.0, 0.62, dark));
+  clr *= mix(1.0, 0.55, streakAt(pos,normal)*min(push.wetness*1.5,1.0)*open);
+  clr  = mix(clr, vec3(0.36,0.32,0.27), puddle); // mud
+  outColor = vec4(clr, 1.0);
 #endif
   }

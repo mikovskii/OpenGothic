@@ -65,6 +65,9 @@ int main() {
   // the ground is soaked in a quarter of an hour and dries in two hours after the rain
   r.start(0.4f,0.f,0.1f);
   assert(near(r.wetness(0.39f),0.f) && near(r.wetness(0.4f+Rain::Hour*0.125f),0.5f) && near(r.wetness(0.45f),1.f));
+  // puddles come later than the wet ground and stay longer
+  assert(near(r.puddles(0.39f),0.f) && near(r.puddles(0.4f+Rain::Hour*0.1f),0.f) && near(r.puddles(0.4f+Rain::Hour*0.65f),0.5f));
+  assert(near(r.puddles(0.5f),1.f) && near(r.puddles(0.5f+Rain::Hour*1.5f),0.5f) && near(r.puddles(0.5f+Rain::Hour*3.1f),0.f));
   assert(near(r.wetness(0.5f+Rain::Hour),0.5f) && near(r.wetness(0.5f+Rain::Hour*2.1f),0.f));
   r.start(0.4f,0.f,0.f);
   assert(near(r.wetness(0.4f),0.f) && near(r.wetness(0.41f),0.f));

@@ -1942,7 +1942,7 @@ void Renderer::drawShadowMap(Encoder<CommandBuffer>& cmd, uint8_t fId, WorldView
   }
 
 void Renderer::prepareRoofMap(WorldView& wview, const Camera& camera) {
-  const bool enabled = settings.wetSurfaces && !settings.pathTraceEnabled && wview.wetness()>0;
+  const bool enabled = settings.wetSurfaces && !settings.pathTraceEnabled && (wview.wetness()>0 || wview.puddles()>0);
   if(!enabled) {
     roof.update = false;
     Resources::recycle(std::move(roof.map));
@@ -1990,11 +1990,13 @@ void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wvi
     float depth   = 0;
     float wetness = 0;
     uint32_t numLights = 0;
+    float puddles = 0;
     } push;
   push.center  = roof.center;
   push.size    = roof.size;
   push.depth   = roof.depth;
   push.wetness = wview.wetness();
+  push.puddles = wview.puddles();
   if(gloss)
     push.numLights = uint32_t(wview.lights().nearestLights(wview.sceneGlobals().originLwc, wview.sceneGlobals().frustrum[SceneGlobals::V_Main], 5000, 64, roof.lights));
 

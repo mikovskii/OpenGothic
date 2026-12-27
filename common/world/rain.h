@@ -59,6 +59,15 @@ class Rain final {
       return std::max(soaked-dried,0.f);
       }
 
+    // Puddles need a long rain and are the last to dry.
+    float puddles(float now) const {
+      if(end<=begin || now<begin)
+        return 0;
+      const float filled = std::clamp((std::min(now,end)-begin)/Hour - 0.15f, 0.f, 1.f);
+      const float dried  = std::max((now-end)/(Hour*3.f),0.f);
+      return std::max(filled-dried,0.f);
+      }
+
     bool isRaining(float now) const { return weight(now)>0.3f; }
 
     template<class T>
