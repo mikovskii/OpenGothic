@@ -2,6 +2,17 @@
 
 #include "game/questlog.h"
 
+// Text of a topic: the last entry is on top, like the last topic in the list.
+inline std::string journalText(const std::vector<std::string>& entry) {
+  std::string text;
+  for(size_t i=entry.size(); i>0; --i) {
+    text += entry[i-1];
+    if(i>1)
+      text += "\n---\n";
+    }
+  return text;
+  }
+
 // The journal presents each section newest first. A topic can move while the
 // list is open, so a row number or a pointer into the vector is not an identity.
 struct JournalSelection {

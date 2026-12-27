@@ -115,17 +115,12 @@ struct GameMenu::ListViewDialog : Dialog {
     if(next==nullptr || ql==nullptr)
       return;
 
-    auto vis = next->visible;
+    const bool vis = next->visible, top = next->onTop;
     next->visible = true;
+    next->onTop   = true; // the topic covers the sections of the menu
 
-    std::string text;
-    for(size_t i=0; i<ql->entry.size(); ++i) {
-      text += ql->entry[i];
-      if(i+1<ql->entry.size())
-        text+="\n---\n";
-      }
     next->scroll          = 0;
-    next->handle->text[0] = text;
+    next->handle->text[0] = journalText(ql->entry);
 
     for(uint32_t i=0; i<zenkit::IMenu::item_count; ++i)
       if(&owner.hItems[i]==next) {
@@ -141,6 +136,7 @@ struct GameMenu::ListViewDialog : Dialog {
     if(std::getenv("OPENGOTHIC_PROFILE")!=nullptr && std::getenv("OPENGOTHIC_UI_PROBE")!=nullptr)
       Log::i("[MODAL_PROBE] content closed scroll=",next->scroll);
     next->visible = vis;
+    next->onTop   = top;
     owner.curItem = prev;
     }
 
@@ -587,7 +583,8 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
 
     if(lineCnt>linesInView+hItem.scroll) {
       const int aw = int(float(down->w())*scale), ah = int(float(down->h())*scale);
-      drawArrow(p,*down,x+(tw-aw)/2,y+th-paddY-(hItem.onTop ? ah : 0));
+      const int ay = Archolos::journalOverlay(hItem.name) ? th-paddY-ah : std::min(th-paddY,th-ah);
+      drawArrow(p,*down,x+(tw-aw)/2,y+ay);
       }
     if(hItem.scroll>0) {
       const int aw = int(float(up->w())*scale), ah = int(float(up->h())*scale);

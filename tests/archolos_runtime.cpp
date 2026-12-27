@@ -1,3 +1,4 @@
+#include "ui/journalselection.h"
 #include "game/compatibility/mem32instances.h"
 #include "game/compatibility/archolos/items.h"
 #include "game/questlog.h"
@@ -93,6 +94,9 @@ static void journal(DaedalusVm& vm) {
   assert(log->quest(1).name=="c" && log->quest(1).entry==std::vector<std::string>{"last"});
   assert(log->quest(2).name=="a" && log->quest(2).section==QuestLog::Note);
   assert((log->quest(2).entry==std::vector<std::string>{"first","second"}));
+  // the journal shows the last entry on top
+  assert(journalText(log->quest(2).entry)=="second\n---\nfirst");
+  assert(journalText({"only"})=="only" && journalText({}).empty());
   log->moveToTop("a");
   std::vector<uint8_t> bytes;
   Tempest::MemWriter writer(bytes);
