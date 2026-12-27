@@ -53,6 +53,7 @@ class WorldView {
     void setSceneImages(const Tempest::Texture2d& clr, const Tempest::Texture2d& depthAux, const Tempest::ZBuffer& depthNative);
     void setWindEnabled(bool enabled, uint64_t period);
     void setWaterWaves (bool enabled);
+    void setHaze       (bool enabled) { sGlobal.hazeEnabled = enabled; }
 
     void dbgLights      (DbgPainter& p) const;
 

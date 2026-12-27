@@ -386,6 +386,7 @@ void Renderer::prepareUniforms(WorldView& wview) {
   wview.setSceneImages(textureCast<const Texture2d&>(sceneOpaque), textureCast<const Texture2d&>(sceneDepth), zbuffer);
   wview.setWindEnabled(settings.zWindEnabled, settings.windPeriod);
   wview.setWaterWaves(settings.zWaterAniEnabled);
+  wview.setHaze(settings.groundFog);
   }
 
 void Renderer::resetViewport(Tempest::Size res, Tempest::Size fullRes) {
@@ -901,6 +902,7 @@ void Renderer::drawFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const Worl
       cmd.setBinding(1, sky.fogLut3D, Sampler::bilinear(ClampMode::ClampToEdge));
       cmd.setBinding(2, zbuffer, Sampler::nearest()); // NOTE: wanna here depthFetch from gles2
       cmd.setBinding(3, scene.uboGlobal[SceneGlobals::V_Main]);
+      cmd.setBinding(7, sky.viewLut, sky.sampler);
       cmd.setPipeline(shaders.fog);
       break;
       }
@@ -910,6 +912,7 @@ void Renderer::drawFog(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const Worl
       cmd.setBinding(2, zbuffer,        Sampler::nearest());
       cmd.setBinding(3, scene.uboGlobal[SceneGlobals::V_Main]);
       cmd.setBinding(4, sky.occlusionLut);
+      cmd.setBinding(7, sky.viewLut, sky.sampler);
       cmd.setPipeline(shaders.fog3dHQ);
       break;
       }
@@ -1015,7 +1018,7 @@ void Renderer::drawSunMoon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const 
 
   if(!isSun) {
     // fixed pos for now
-    d = Vec3::normalize({-1,1,0});
+    d = ::Sky::moonDir();
     }
 
   auto  dx = d;

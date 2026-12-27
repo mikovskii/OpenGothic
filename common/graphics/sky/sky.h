@@ -34,6 +34,7 @@ class Sky final {
     Tempest::Vec2             cloudsOffset(int layer, uint64_t tickCount) const;
     const Tempest::Texture2d& cloudsRain()  const { return *rainImg; }
     float                     isNight() const;
+    static Tempest::Vec3      moonDir() { return {-0.8944f,0.4472f,0.f}; } // fixed for now, see MoonDir in common.glsl
 
     /// 0 - clear sky, 1 - rain
     float                     overcast() const { return rain; }

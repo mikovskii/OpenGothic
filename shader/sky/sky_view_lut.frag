@@ -90,6 +90,6 @@ void main() {
   float tMax        = (groundDist < 0.0) ? atmoDist : groundDist;
 
   vec3  sun  = raymarchScattering(viewPos, rayDir, sunDir, tMax);
-  vec3  moon = raymarchScattering(viewPos, rayDir, normalize(vec3(-1,1,0)), tMax) * scene.isNight * (moonInt);
+  vec3  moon = raymarchScattering(viewPos, rayDir, MoonDir, tMax) * scene.isNight * (moonInt);
   outColor = vec4(sun+moon, 1.0);
   }

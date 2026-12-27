@@ -164,6 +164,7 @@ void SceneGlobals::setTime(uint64_t time) {
   tickCount                = time;
   uboGlobalCpu.waveAnim    = 2.f*float(M_PI)*float(tickCount%3000)/3000.f;
   uboGlobalCpu.tickCount32 = uint32_t(tickCount);
+  uboGlobalCpu.haze        = hazeEnabled ? 1.f : 0.f;
   uboGlobalCpu.waterWaves  = zWaterAniEnabled ? 1.f : 0.f;
 
   if(zWindEnabled)

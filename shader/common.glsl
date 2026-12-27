@@ -17,7 +17,9 @@ const vec3  WaterAlbedo = vec3(0.8,0.9,1.0);
 
 // in vanilla game night time attenuated as rgb{18 16 60}
 const float GMoonIntensity = 0.36;
-const vec3  NightAmbient   = vec3(0.3, 0.26, 1)*GMoonIntensity;
+// ... which looks violet here, so it's closer to the neutral moon light, with the same brightness
+const vec3  NightAmbient   = vec3(0.27, 0.32, 0.66)*GMoonIntensity;
+const vec3  MoonDir        = vec3(-0.8944, 0.4472, 0); // same as Sky::moonDir
 
 const vec3  GGroundAlbedo = vec3(0.3);
 const float Fd_Lambert    = (1.0/M_PI);

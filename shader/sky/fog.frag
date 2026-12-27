@@ -24,6 +24,7 @@ layout(location = 0) out vec4 outColor;
 #else
 layout(binding = 0) uniform sampler3D fogLut;
 layout(binding = 1) uniform sampler3D fogLutMs;
+layout(binding = 7) uniform sampler2D skyLUT;
 #endif
 
 layout(binding = 2) uniform sampler2D depth;
@@ -195,6 +196,16 @@ void main_frag() {
 
   vec3  lum = val.rgb;// - maxVal;
   float tr  = isSky ? 1 : val.a;
+
+  // Far land fades into the sky behind it.
+  if(!isSky && scene.haze>0.0) {
+    const float dist = length(project(scene.viewProjectLwcInv, vec3(inPos,dMax)))*0.01; // meters
+    const float h    = scene.haze*0.85*(1.0-exp(-max(dist-60.0, 0.0)/450.0));
+    const vec3  hor  = normalize(vec3(view.x, max(view.y,0.03), view.z));
+    const vec3  clr  = textureSkyLUT(skyLUT, vec3(0,RPlanet+scene.plPosY,0), hor, sunDir);
+    lum  = mix(lum, clr, h);
+    tr  *= 1.0-h;
+    }
 
   lum  = mix(lum, vec3(dot(lum, vec3(0.2125, 0.7154, 0.0721))), 0.7*scene.overcast);
   lum *= scene.GSunIntensity;

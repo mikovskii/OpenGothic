@@ -55,6 +55,22 @@ vec3 sunBloom(vec3 refl) {
   return vec3(gaussianBloom+invBloom);
   }
 
+// Glitter of the moon. The waves of the mesh are too calm for it, so their slopes are taken steeper.
+// Far waves are smaller than a pixel, there the reflection gets wider and longer instead.
+vec3 moonGlitter(vec3 view, vec3 normal, float dist) {
+  const float k = scene.isNight*max(1.0-scene.overcast*1.5, 0.0);
+  if(k<=0.0)
+    return vec3(0);
+  const vec3  n     = normalize(vec3(normal.x*5.0, normal.y, normal.z*5.0));
+  const vec3  refl  = reflect(view, n);
+  const float rough = smoothstep(500.0, 15000.0, dist);
+  const vec2  side  = normalize(vec2(-MoonDir.z, MoonDir.x));
+  const float dx    = dot(refl.xz, side) / mix(0.05, 0.10, rough);
+  const float dy    = (asin(clamp(refl.y,-1.0,1.0))-asin(MoonDir.y)) / mix(0.10, 0.32, rough);
+  const float front = step(0.0, dot(refl.xz, MoonDir.xz));
+  return vec3(0.9,0.96,1.0)*GMoonIntensity*k*front*exp(-dx*dx-dy*dy)*mix(30.0, 16.0, rough);
+  }
+
 vec3 ssr(vec3 orig, vec3 start, vec3 refl, const float depth, vec3 sky) {
   const int   SSR_STEPS     = 64;
   const int   SSR_OCCLUSION = 50;
@@ -174,6 +190,7 @@ void main() {
   if(!underWater) {
     vec3 sun = sunBloom(refl) * scene.sunColor;
     sky += textureSkyLUT(skyLUT, vec3(0,RPlanet,0), refl, scene.sunDir) * scene.GSunIntensity;
+    sky += moonGlitter(view, normal, length(start-camPos));
     sky *= scene.exposure;
     }
 

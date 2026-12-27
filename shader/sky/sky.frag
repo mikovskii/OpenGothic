@@ -114,6 +114,13 @@ void main() {
   lum = applyClouds(lum);
   lum = lum * scene.GSunIntensity;
 
+  // Halo of the moon
+  {
+    const float c = max(dot(view,MoonDir), 0.0);
+    const float g = 0.30*pow(c,350.0) + 0.07*pow(c,30.0);
+    lum += vec3(0.85,0.93,1.0)*g*GMoonIntensity*scene.isNight*max(1.0-scene.overcast*1.5, 0.0);
+  }
+
   lum *= scene.exposure;
   lum += dither(gl_FragCoord.xy, SKY_DITHER_TARGET_BITS);
   outColor = vec4(lum, tr);

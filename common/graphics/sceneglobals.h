@@ -124,6 +124,7 @@ class SceneGlobals final {
       float                           probeGridBias = 3;
       float                           overcast      = 0;
       float                           waterWaves    = 1;
+      float                           haze          = 0;
       };
 
     Tempest::UniformBuffer<UboGlobal> uboGlobalPf[Resources::MaxFramesInFlight][V_Count];
@@ -133,6 +134,7 @@ class SceneGlobals final {
 
     bool                              zWindEnabled = false;
     bool                              zWaterAniEnabled = true;
+    bool                              hazeEnabled      = true;
     Tempest::Vec2                     windDir = {0,1};
     uint64_t                          windPeriod = 6000;
 
