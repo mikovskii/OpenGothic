@@ -2,6 +2,7 @@
 #include <cassert>
 
 #include "game/fightseries.h"
+#include "game/fightrange.h"
 
 using Move = zenkit::FightAiMove;
 
@@ -30,5 +31,22 @@ int main() {
   assert(is(Move::ATTACK_MASTER,true,0,{L,R,F,F,F,F}));
 
   assert(!FightSeries::of(Move::PARRY,true,[](uint32_t) { return 0u; }));
+
+  auto tactic = [](std::initializer_list<Move> m) {
+    zenkit::IFightAi ai = {};
+    std::copy(m.begin(),m.end(),ai.move);
+    return ai;
+    };
+  // FAI_NAILED only waits for a target, others run to it
+  assert( FightRange::isStationary(tactic({Move::WAIT}),tactic({Move::WAIT})));
+  assert( FightRange::isStationary(tactic({Move::TURN}),tactic({Move::TURN})));
+  assert(!FightRange::isStationary(tactic({Move::RUN}), tactic({Move::RUN})));
+  // FAI_HUMAN_FIGHTCLUB_RTN attacks in walking range, FAI_HUMAN_ONLYJUMP has no tactic for a far target
+  assert(!FightRange::isStationary(tactic({Move::ATTACK}),tactic({Move::RUN})));
+  assert(!FightRange::isStationary(tactic({Move::RUN}),tactic({})));
+
+  assert( FightRange::isFar(true, false));
+  assert(!FightRange::isFar(true, true));
+  assert(!FightRange::isFar(false,false));
   return 0;
   }

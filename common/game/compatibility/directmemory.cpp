@@ -4774,6 +4774,8 @@ void DirectMemory::setupWorldFunctions() {
     vm.override_function("SCALETIME", [this](int percent) {
       if(auto hold=vm.find_symbol_by_name("HOLDTIME_ACTIVATED"); hold && hold->get_int()!=0)
         return;
+      if(!gameScript.canProgressTime())
+        return;
       if(auto* session=Gothic::inst().gameSession())
         session->scaleWorldTime(frameDt,percent);
       });

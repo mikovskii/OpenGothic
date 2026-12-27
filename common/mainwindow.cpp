@@ -265,7 +265,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
           float mp  = float(pl->attribute(ATR_MANA))     /float(pl->attribute(ATR_MANAMAX));
 
           bool showHealthBar = opt.showHealthBar || world->script().isHealthBarForced();
-          bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (pl->weaponState()==WeaponState::Mage || inventory.isActive()));
+          bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (inventory.isActive() || world->script().isManaBarVisible(pl->weaponState()==WeaponState::Mage)));
           bool showSwimBar   = (opt.showSwimBar==2) || (opt.showSwimBar==1 && pl->isDive());
 
           Rect healthBar;
@@ -706,7 +706,7 @@ void MainWindow::openScreen(KeyCodec::Action act) {
       inventory.close();
       } else {
       auto pl = Gothic::inst().player();
-      if(pl!=nullptr)
+      if(pl!=nullptr && pl->world().script().canOpenInventory())
         inventory.open(*pl);
       }
     clearInput();
@@ -753,7 +753,7 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
     iy = h();
   fnt.drawText(p,ix,iy,focus.displayName());
 
-  if(focus.npc!=nullptr && !focus.npc->isDead()) {
+  if(focus.npc!=nullptr && !focus.npc->isDead() && world->script().isFocusBarVisible(*focus.npc)) {
     float hp = float(focus.npc->attribute(ATR_HITPOINTS))/float(focus.npc->attribute(ATR_HITPOINTSMAX));
     drawBar(p,barHp, w()/2,std::max(world->script().focusBarY(h()),margins().top), hp, AlignHCenter|AlignTop);
     }

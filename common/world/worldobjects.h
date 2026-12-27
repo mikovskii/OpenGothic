@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <vector>
 #include <memory>
 #include <string>
@@ -128,7 +130,7 @@ class WorldObjects final {
     bool           testFocusNpc       (const Npc &pl, Npc *def, const SearchOpt& opt);
 
     Interactive*   findInteractive(const Npc& pl, Interactive *def, const SearchOpt& opt);
-    Npc*           findNpcNear    (const Npc& pl, Npc* def, const SearchOpt& opt);
+    Npc*           findNpcNear    (const Npc& pl, Npc* def, const SearchOpt& opt, bool unarmed);
     Item*          findItem       (const Npc& pl, Item* def, const SearchOpt& opt);
 
     void           marchInteractives(DbgPainter& p) const;
@@ -192,7 +194,7 @@ class WorldObjects final {
     CsCamera*                          currentCsCamera = nullptr;
 
     template<class T>
-    auto findObj(T &src, const Npc &pl, const SearchOpt& opt) -> typename std::remove_reference<decltype(src[0])>::type;
+    auto findObj(T &src, const Npc &pl, const SearchOpt& opt, const std::function<bool(Npc&)>& filter) -> typename std::remove_reference<decltype(src[0])>::type;
 
     template<class T>
     bool testObj(T &src, const Npc &pl, const SearchOpt& opt);

@@ -793,9 +793,7 @@ Item *WorldObjects::validateItem(Item *def) {
   }
 
 bool WorldObjects::testFocusNpc(const Npc &pl, Npc* def, const SearchOpt& opt) {
-  if(def && testObj(*def,pl,opt))
-    return true;
-  return false;
+  return def!=nullptr && testObj(*def,pl,opt) && owner.script().canFocusNpc(*def);
   }
 
 Interactive* WorldObjects::findInteractive(const Npc &pl, Interactive* def, const SearchOpt& opt) {
@@ -820,15 +818,21 @@ Interactive* WorldObjects::findInteractive(const Npc &pl, Interactive* def, cons
   return ret;
   }
 
-Npc* WorldObjects::findNpcNear(const Npc& pl, Npc* def, const SearchOpt& opt) {
+Npc* WorldObjects::findNpcNear(const Npc& pl, Npc* def, const SearchOpt& opt, bool unarmed) {
+  // scripts hide some npcs from the player, a talk is chosen before the weapon is put away
+  const bool ask = pl.isPlayer() && !unarmed;
+  auto canFocus  = [&](Npc& npc) { return !ask || owner.script().canFocusNpc(npc); };
+
   def = validateNpc(def);
+  if(def!=nullptr && !canFocus(*def))
+    def = nullptr;
   if(def) {
     auto xopt  = opt;
     xopt.flags = SearchFlg(xopt.flags | SearchFlg::NoAngle | SearchFlg::NoRay);
     if(def && testObj(*def,pl,xopt))
       return def;
     }
-  auto r = findObj(npcNear,pl,opt);
+  auto r = findObj(npcNear,pl,opt,canFocus);
   if(r!=nullptr && (!Gothic::options().hideFocus || !r->isDead() ||
                      r->inventory().iterator(Inventory::T_Ransack).isValid()))
     return r;
@@ -1142,7 +1146,7 @@ static Tempest::Vec3 focusPoint(const Item& n, const Npc&) {
   }
 
 template<class T>
-auto WorldObjects::findObj(T &src,const Npc &pl, const SearchOpt& opt) -> typename std::remove_reference<decltype(src[0])>::type {
+auto WorldObjects::findObj(T &src,const Npc &pl, const SearchOpt& opt, const std::function<bool(Npc&)>& filter) -> typename std::remove_reference<decltype(src[0])>::type {
   typename std::remove_reference<decltype(src[0])>::type ret=nullptr;
   float rlen = opt.rangeMax*opt.rangeMax;
   if(owner.view()==nullptr)
@@ -1153,7 +1157,7 @@ auto WorldObjects::findObj(T &src,const Npc &pl, const SearchOpt& opt) -> typena
 
   for(auto& n:src){
     float nlen = rlen;
-    if(testObj(n,pl,opt,nlen)){
+    if(testObj(n,pl,opt,nlen) && filter(*n)){
       rlen = nlen;
       ret = n;
       }

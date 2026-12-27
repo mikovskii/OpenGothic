@@ -183,7 +183,7 @@ void GameSession::save(Serialize &fout, std::string_view name, const Pixmap& scr
   SaveGameHeader hdr;
   hdr.version   = Serialize::Version::Current;
   hdr.name      = name;
-  hdr.world     = wrld->name();
+  hdr.world     = vm->saveWorldName(wrld->name());
   {
   time_t now = std::time(nullptr);
   tm*    tp  = std::localtime(&now);
@@ -313,7 +313,7 @@ void GameSession::tick(uint64_t dt) {
 
   ticks+=dt;
 
-  if(auto hold=vm->getVm().find_symbol_by_name("HOLDTIME_ACTIVATED"); hold==nullptr || hold->get_int()==0) {
+  if(auto hold=vm->getVm().find_symbol_by_name("HOLDTIME_ACTIVATED"); (hold==nullptr || hold->get_int()==0) && vm->canProgressTime()) {
     uint64_t add = dt*multTime + wrldTimePart;
     wrldTimePart = add%divTime;
     wrldTime.addMilis(int64_t(add/divTime));

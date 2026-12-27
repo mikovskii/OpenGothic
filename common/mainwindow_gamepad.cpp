@@ -460,7 +460,8 @@ void MainWindow::assignQuickItem(int slot, bool remove) {
 void MainWindow::useQuickItem(int slot) {
   auto world = Gothic::inst().world();
   auto pl    = Gothic::inst().player();
-  if(world==nullptr || pl==nullptr || pl->isDown() || pl->interactive()!=nullptr || world->isCutsceneLock())
+  if(world==nullptr || pl==nullptr || pl->isDown() || pl->interactive()!=nullptr || world->isCutsceneLock() ||
+     !world->script().canOpenInventory())
     return;
   const auto cls  = quickItem(slot);
   auto*      item = cls!=size_t(-1) ? pl->getItem(cls) : nullptr;

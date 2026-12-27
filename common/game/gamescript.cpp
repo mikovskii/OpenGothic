@@ -1416,6 +1416,57 @@ bool GameScript::canAutoEquip(Npc& npc) {
   return dma==nullptr || dma->canAutoEquip(npc.handle());
   }
 
+bool GameScript::askRule(std::string_view fn, bool def, Npc* self, Npc* other) {
+  if(dma==nullptr)
+    return def;
+  auto* sym = vm.find_symbol_by_name(fn);
+  if(sym==nullptr)
+    return def;
+  ScopeVar s(*vm.global_self(),  self !=nullptr ? self ->handlePtr() : nullptr);
+  ScopeVar o(*vm.global_other(), other!=nullptr ? other->handlePtr() : nullptr);
+  return vm.call_function<int>(sym)!=0;
+  }
+
+bool GameScript::canOpenInventory() {
+  return askRule("C_CANOPENINVENTORY",true);
+  }
+
+bool GameScript::canProgressTime() {
+  return askRule("C_CANPROGRESSTIME",true);
+  }
+
+bool GameScript::canFocusNpc(Npc& npc) {
+  return askRule("C_CANFOCUSNPC",true,&npc);
+  }
+
+bool GameScript::canUntransform() {
+  return askRule("C_CANUNTRANSFORM",true);
+  }
+
+bool GameScript::canParadeBlock(Npc& npc, Npc& enemy, bool def) {
+  return askRule("C_CANPARADEBLOCK",def,&npc,&enemy);
+  }
+
+bool GameScript::canParadeJump(Npc& npc, Npc& enemy) {
+  return askRule("C_CANPARADEJUMP",true,&npc,&enemy);
+  }
+
+bool GameScript::isManaBarVisible(bool def) {
+  return askRule("C_CANSHOWMANABAR",def);
+  }
+
+bool GameScript::isFocusBarVisible(Npc& npc) {
+  return askRule("C_SHOWFOCUSBAR",true,&npc);
+  }
+
+std::string GameScript::saveWorldName(std::string_view def) {
+  auto* sym = dma!=nullptr ? vm.find_symbol_by_name("GETWORLDNAME") : nullptr;
+  if(sym==nullptr)
+    return std::string(def);
+  auto ret = vm.call_function<std::string>(sym);
+  return ret.empty() ? std::string(def) : ret;
+  }
+
 void GameScript::onGodMode() {
   if(dma!=nullptr)
     dma->eventCheat(Archolos::GodMode);
@@ -1867,6 +1918,10 @@ void GameScript::tick(uint64_t dt) {
     }
   if(dma!=nullptr)
     dma->tick(dt);
+  // The question also resets the request, so it is asked in any form of the hero, as in oCAIHuman::CheckActiveSpells.
+  if(askRule("C_FORCEUNTRANSFORM",false) && canUntransform())
+    if(auto* pl = world().player())
+      pl->transformBack();
   }
 
 const std::vector<ScriptItem>& GameScript::renderedItems() const {

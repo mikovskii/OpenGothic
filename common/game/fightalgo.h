@@ -42,6 +42,7 @@ class FightAlgo final {
     void   onTakeHit();
 
     bool   hasInstructions() const;
+    bool   isStationary(Npc& npc) const;
     bool   fetchInstructions(Npc &npc, Npc &tg, GameScript& owner);
     float  qDistTo(const Npc& npc, const Npc& tg) const;
 

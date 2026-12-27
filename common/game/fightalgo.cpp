@@ -1,5 +1,6 @@
 #include "fightalgo.h"
 #include "fightseries.h"
+#include "fightrange.h"
 
 #include <algorithm>
 
@@ -73,6 +74,9 @@ void FightAlgo::fillQueue(Npc &npc, Npc &tg, GameScript& owner) {
         if(fillQueue(owner,ai.my_g_focus))
           return;
       }
+
+    if(fillQueue(owner,FightRange::isFar(focus,isInGRange(npc,tg,owner)) ? ai.my_fk_focus : ai.my_g_fk_nofocus))
+      return;
     }
 
   if(ws==WeaponState::Mage) {
@@ -174,6 +178,14 @@ FightAlgo::Action FightAlgo::nextFromQueue(Npc& npc, Npc& tg, GameScript& owner)
     queueId = FightAiMove::NOP;
     }
   return tr[0];
+  }
+
+bool FightAlgo::isStationary(Npc& npc) const {
+  const auto ws = npc.weaponState();
+  if(ws!=WeaponState::Fist && ws!=WeaponState::W1H && ws!=WeaponState::W2H)
+    return false;
+  auto& ai = Gothic::fai()[size_t(npc.handle().fight_tactic)];
+  return FightRange::isStationary(ai.my_g_focus,ai.my_fk_focus);
   }
 
 bool FightAlgo::hasInstructions() const {

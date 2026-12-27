@@ -651,7 +651,7 @@ Focus World::findFocus(const Npc &pl, const Focus& def, bool unarmed) {
     optNpc.rangeMax = std::max(optNpc.rangeMax, policy.npc_longrange);
     }
 
-  auto n     = policy.npc_prio <0 ? nullptr : wobj.findNpcNear    (pl,def.npc,        optNpc);
+  auto n     = policy.npc_prio <0 ? nullptr : wobj.findNpcNear    (pl,def.npc,        optNpc, unarmed);
   auto it    = policy.item_prio<0 ? nullptr : wobj.findItem       (pl,def.item,       optItm);
   auto inter = policy.mob_prio <0 ? nullptr : wobj.findInteractive(pl,def.interactive,optMob);
   if(ws==WeaponState::Bow || ws==WeaponState::CBow) {

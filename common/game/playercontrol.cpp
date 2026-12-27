@@ -326,7 +326,7 @@ void PlayerControl::aimPadAttack(Npc& pl) {
       continue;
     const auto  dp    = npc->centerPosition()-pl.centerPosition();
     const float score = Gamepad::attackScore(dp.length(), Gamepad::angleDiff(pl.angleDir(dp.x,dp.z),base), padHeading.has_value());
-    if(score<0 || (best!=nullptr && score>=rate) || !pl.canSeeNpc(*npc,true))
+    if(score<0 || (best!=nullptr && score>=rate) || !pl.canSeeNpc(*npc,true) || !w.script().canFocusNpc(*npc))
       continue;
     best = npc;
     rate = score;
@@ -952,7 +952,8 @@ void PlayerControl::implMove(uint64_t dt) {
     }
 
   if(ctrl[Action::K_ENTER]) {
-    pl.transformBack();
+    if(w->script().canUntransform())
+      pl.transformBack();
     ctrl[Action::K_ENTER] = false;
     }
 

@@ -194,6 +194,17 @@ class GameScript final {
     auto menuScripts() -> DirectMemory* { return dma.get(); }
     bool isHealthBarForced();
     bool canAutoEquip(Npc& npc);
+
+    // Rules of KM_Patches.mod: the engine asks a script function, the default is used when there is none
+    bool canOpenInventory();
+    bool canProgressTime();
+    bool canFocusNpc(Npc& npc);
+    bool canUntransform();
+    bool canParadeBlock(Npc& npc, Npc& enemy, bool def);
+    bool canParadeJump(Npc& npc, Npc& enemy);
+    bool isManaBarVisible(bool def);
+    bool isFocusBarVisible(Npc& npc);
+    auto saveWorldName(std::string_view def) -> std::string;
     void onGodMode();
     void onMarvinMode();
     auto diveTakeAnim() -> std::string_view;
@@ -254,6 +265,7 @@ class GameScript final {
     bool doesNpcKnowInfo(const zenkit::INpc& npc, size_t infoInstance) const;
 
   private:
+    bool askRule(std::string_view fn, bool def, Npc* self=nullptr, Npc* other=nullptr);
     template<typename T>
     struct DetermineSignature {
       using signature = void();

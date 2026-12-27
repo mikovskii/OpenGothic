@@ -687,13 +687,11 @@ bool Pose::isDefence(uint64_t tickCount) const {
   return false;
   }
 
-bool Pose::isJumpBack(uint64_t tickCount) const {
-  for(auto& i:lay) {
-    if(i.bs==BS_PARADE && i.seq->data->defWindow.empty())
+bool Pose::isJumpBack() const {
+  // the original also tells a jump from a block by this part of the name, for example T_1HJUMPB
+  for(auto& i:lay)
+    if(i.bs==BS_PARADE && i.seq->name.find("JUMPB")!=std::string::npos)
       return true;
-    if(i.bs==BS_PARADE && i.seq->isDefWindow(tickCount-i.sAnim))
-      return true;
-    }
   return false;
   }
 

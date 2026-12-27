@@ -1712,7 +1712,9 @@ bool Npc::implAttack(uint64_t dt) {
   // NOTE: in original-game, this behaviour seem to be hardcoded
   // test case: wolf jump-back quite often when close, but programmed to jump only if attacked
   // so far promoting wait to jump seem to work best
-  const bool jmp = fghAlgo.isInCloseupRange(*this,*currentTarget,owner.script()) && fghAlgo.isInFocusAngle(*this,*currentTarget);
+  // ... but not for a npc, that has to stay on its place
+  const bool stay = fghAlgo.isStationary(*this);
+  const bool jmp = !stay && fghAlgo.isInCloseupRange(*this,*currentTarget,owner.script()) && fghAlgo.isInFocusAngle(*this,*currentTarget);
 
   // vanilla behavior, required for orcs in G1 orcgraveyard
   if(ws==WeaponState::NoWeapon && isAiQueueEmpty() && canSwitchWeapon()) {
@@ -1900,6 +1902,19 @@ bool Npc::implAttack(uint64_t dt) {
     if(currentTarget->isDown()) {
       if(setAnim(Anim::Idle))
         fghAlgo.consumeAction();
+      return true;
+      }
+
+    if(stay && act==FightAlgo::MV_TURN) {
+      visual.stopWalkAnim(*this);
+      const bool turn = implTurnToFai(*currentTarget,dt);
+      mvAlgo.tick(dt,MoveAlgo::FaiMove);
+      if(!turn || fghAlgo.isInFocusAngle(*this,*currentTarget,5.f)) {
+        visual.setAnimRotate(*this,0);
+        fghAlgo.consumeAction();
+        aiState.loopNextTime = owner.tickCount(); // force ZS_MM_Attack_Loop call
+        }
+      implAiTick(dt);
       return true;
       }
 
@@ -2124,10 +2139,10 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
 
   assert(b==nullptr || !b->isSpell());
   const auto& pose    = visual.pose();
-  const bool  isJumpb = pose.isJumpBack(owner.tickCount()) && fghAlgo.isInJumpBackAngle(*this,other);
-  const bool  isBlock = (!other.isMonster() || other.inventory().activeWeapon()!=nullptr) &&
-                         fghAlgo.isInFocusAngle(*this,other) &&
-                         pose.isDefence(owner.tickCount());
+  auto&       script  = owner.script();
+  const bool  isJumpb = pose.isJumpBack() && fghAlgo.isInJumpBackAngle(*this,other) && script.canParadeJump(*this,other);
+  const bool  isBlock = pose.isDefence(owner.tickCount()) && fghAlgo.isInFocusAngle(*this,other) &&
+                        script.canParadeBlock(*this,other,!other.isMonster() || other.inventory().activeWeapon()!=nullptr);
 
   lastHit = &other;
   if(!isPlayer())
