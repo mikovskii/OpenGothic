@@ -615,8 +615,12 @@ const RenderPipeline* Shaders::materialPipeline(const Material& mat, DrawCommand
   state.setZTestMode   (RenderState::ZTestMode::LEqual);
   //state.setZTestMode   (RenderState::ZTestMode::Less);
 
-  if(pt==PipelineType::T_Shadow || pt==PipelineType::T_Vsm) {
+  if(pt==PipelineType::T_Shadow || pt==PipelineType::T_Roof || pt==PipelineType::T_Vsm) {
     state.setZTestMode(RenderState::ZTestMode::Greater); //FIXME
+    }
+  if(pt==PipelineType::T_Roof) {
+    // decks and upper floors often have no lower side
+    state.setCullFaceMode(RenderState::CullMode::NoCull);
     }
   if(pt==PipelineType::T_Vsm) {
     // state.setZTestMode(RenderState::ZTestMode::Always); //FIXME
@@ -736,6 +740,7 @@ const RenderPipeline* Shaders::materialPipeline(const Material& mat, DrawCommand
   const char* typeFs = "";
   switch(pt) {
     case T_Shadow:
+    case T_Roof:
     case T_Depth:
       typeVs = typeVsD;
       typeFs = typeFsD;

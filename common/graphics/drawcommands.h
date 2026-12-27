@@ -26,6 +26,7 @@ class DrawCommands {
     struct DrawCmd {
       const Tempest::RenderPipeline* pMain        = nullptr;
       const Tempest::RenderPipeline* pShadow      = nullptr;
+      const Tempest::RenderPipeline* pRoof        = nullptr; // null for people and effects
       const Tempest::RenderPipeline* pVsm         = nullptr;
       const Tempest::RenderPipeline* pHiZ         = nullptr;
       Type                           type         = Type::Landscape;

@@ -152,12 +152,18 @@ void DrawCommands::touchFixed() {
   fixedVer = ++version;
   }
 
+// Whole ships are movable objects. People are not here: they would keep the ground dry.
+static bool isRoof(DrawCommands::Type type) {
+  return type==DrawCommands::Landscape || type==DrawCommands::Static || type==DrawCommands::Movable;
+  }
+
 uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId, bool swaying) {
   const bool bindlessSys = Shaders::options().doBindless;
   const bool bindless    = bindlessSys && !m.hasFrameAnimation();
 
   auto pMain    = Shaders::inst().materialPipeline(m, type, Shaders::T_Main,   bindless);
   auto pShadow  = Shaders::inst().materialPipeline(m, type, Shaders::T_Shadow, bindless);
+  auto pRoof    = isRoof(type) ? Shaders::inst().materialPipeline(m, type, Shaders::T_Roof, bindless) : nullptr;
   auto pVsm     = Shaders::inst().materialPipeline(m, type, Shaders::T_Vsm,    bindless);
   auto pHiZ     = Shaders::inst().materialPipeline(m, type, Shaders::T_Depth,  bindless);
   if(pMain==nullptr && pShadow==nullptr && pHiZ==nullptr)
@@ -182,6 +188,7 @@ uint16_t DrawCommands::commandId(const Material& m, Type type, uint32_t bucketId
   DrawCmd cx;
   cx.pMain       = pMain;
   cx.pShadow     = pShadow;
+  cx.pRoof       = pRoof;
   cx.pVsm        = pVsm;
   cx.pHiZ        = pHiZ;
   cx.bucketId    = bindless ? 0xFFFFFFFF : bucketId;
@@ -489,7 +496,7 @@ void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, Sce
       continue;
     if(part!=P_All && cx.isFixed()!=(part==P_Fixed))
       continue;
-    if(viewId==SceneGlobals::V_Roof && cx.type!=Landscape && cx.type!=Static)
+    if(viewId==SceneGlobals::V_Roof && !isRoof(cx.type))
       continue;
 
     const RenderPipeline* pso = nullptr;
@@ -497,8 +504,10 @@ void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, Sce
       case SceneGlobals::V_Shadow0:
       case SceneGlobals::V_Shadow1:
       case SceneGlobals::V_Vsm:
-      case SceneGlobals::V_Roof:
         pso = cx.pShadow;
+        break;
+      case SceneGlobals::V_Roof:
+        pso = cx.pRoof;
         break;
       case SceneGlobals::V_Main:
         pso = cx.pMain;

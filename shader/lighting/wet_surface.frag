@@ -54,7 +54,7 @@ float puddleAt(vec3 pos, vec3 normal) {
   if(level<=0.0)
     return 0.0;
 
-  // Things on the ground are higher than all around. Most of the plain ground is not on the map at all.
+  // Things on the ground are higher than all around.
   const vec3  p     = roofPos(pos);
   const float top   = textureLod(roofMap, p.xy, 0).r;
   bool        thing = top>0.0 && top<p.z+20.0/push.roofDepth;

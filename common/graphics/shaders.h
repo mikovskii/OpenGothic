@@ -20,6 +20,7 @@ class Shaders {
     enum PipelineType: uint8_t {
       T_Depth,
       T_Shadow,
+      T_Roof, // shadow map from above, both sides
       T_Vsm,
       T_Main,
       };
