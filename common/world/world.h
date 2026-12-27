@@ -254,6 +254,7 @@ class World final {
     WorldObjects                          wobj;
     Rain                                  rain;
     float                                 rainView = 0;
+    float                                 wetView  = -1; // unknown till the first frame
     std::vector<NamedStatic>              named;
     size_t                                findStatic(uint32_t id) const;
     std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;

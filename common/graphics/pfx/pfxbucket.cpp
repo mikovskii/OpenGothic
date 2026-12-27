@@ -738,6 +738,7 @@ void PfxBucket::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, const 
     case SceneGlobals::V_Shadow0:
     case SceneGlobals::V_Shadow1:
     case SceneGlobals::V_Vsm:
+    case SceneGlobals::V_Roof:
       pso = itm.pShadow;
       break;
     case SceneGlobals::V_Main:

@@ -133,6 +133,9 @@ int main(int argc, char** argv) {
   const size_t ao = row("MENUITEM_EXT_CLOUDSHADOW");
   assert(slots[ao].handle->text[0].starts_with("\xC7\xE0\xF2")); // CP1251
   assert(slots[ao+1].handle->on_chg_set_option=="zCloudShadowScale");
+  const size_t wet = row("MENUITEM_EXT_WATERFADE");
+  assert(slots[wet].handle->text[0].starts_with("\xCC\xEE\xEA")); // CP1251
+  assert(slots[wet+1].handle->on_chg_set_option_section=="VIDEO" && slots[wet+1].handle->on_chg_set_option=="wetSurfaces");
   fill("MENU_MAIN");
   assert(!Archolos::updateGraphicsOptions(slots,IMenu::item_count));
 

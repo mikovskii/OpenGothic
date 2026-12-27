@@ -70,6 +70,8 @@ DrawCommands::~DrawCommands() {
 bool DrawCommands::isViewEnabled(SceneGlobals::VisCamera viewport) const {
   if(viewport==SceneGlobals::V_Vsm && !(vsmSupported && scene.vsmEnabled))
     return false;
+  if(viewport==SceneGlobals::V_Roof && !scene.roofEnabled)
+    return false;
   if(viewport==SceneGlobals::V_Shadow0 && scene.shadowMap[0]->size()==Size(1,1))
     return false;
   if(viewport==SceneGlobals::V_Shadow1 && scene.shadowMap[1]->size()==Size(1,1))
@@ -255,11 +257,13 @@ void DrawCommands::commit(Encoder<CommandBuffer>& enc) {
 
 void DrawCommands::updateVisibility() {
   // V_HiZ has the same frustum as V_Main, V_Vsm is culled by pages on the GPU.
-  static const SceneGlobals::VisCamera list[] = {SceneGlobals::V_Shadow0, SceneGlobals::V_Shadow1, SceneGlobals::V_Main};
+  static const SceneGlobals::VisCamera list[] = {SceneGlobals::V_Shadow0, SceneGlobals::V_Shadow1, SceneGlobals::V_Main, SceneGlobals::V_Roof};
   Workers::parallelTasks(std::size(list), [this](size_t i) {
     const auto viewId = list[i];
     auto&      vis    = views[viewId].visible;
     vis.assign(cmd.size(), 0);
+    if(viewId==SceneGlobals::V_Roof && !scene.roofUpdate)
+      return;
     if(isViewEnabled(viewId))
       markVisibleCommands(vis, clusters.data(), clusters.size(), scene.frustrum[viewId]);
     });
@@ -294,6 +298,8 @@ void DrawCommands::visibilityPass(Encoder<CommandBuffer>& cmd, int pass) {
     if(viewport!=SceneGlobals::V_HiZ && pass==0)
       continue;
     if(viewport==SceneGlobals::V_Vsm)
+      continue;
+    if(viewport==SceneGlobals::V_Roof && !scene.roofUpdate)
       continue;
     if(!isViewEnabled(viewport))
       continue;
@@ -467,12 +473,15 @@ void DrawCommands::drawCommon(Tempest::Encoder<Tempest::CommandBuffer>& cmd, Sce
 
     if(cx.maxPayload==0)
       continue;
+    if(viewId==SceneGlobals::V_Roof && cx.type!=Landscape && cx.type!=Static)
+      continue;
 
     const RenderPipeline* pso = nullptr;
     switch(viewId) {
       case SceneGlobals::V_Shadow0:
       case SceneGlobals::V_Shadow1:
       case SceneGlobals::V_Vsm:
+      case SceneGlobals::V_Roof:
         pso = cx.pShadow;
         break;
       case SceneGlobals::V_Main:

@@ -83,7 +83,13 @@ float encodeHintBits() {
   const int water = (0) << 3;
 #endif
 
-  return float(flt | atst | water)/255.0;
+#if (MESH_TYPE==T_SKINING) || (MESH_TYPE==T_MORPH)
+  const int body = (1) << 4;
+#else
+  const int body = (0) << 4;
+#endif
+
+  return float(flt | atst | water | body)/255.0;
   }
 
 #if defined(GBUFFER)

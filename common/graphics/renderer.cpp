@@ -1,5 +1,6 @@
 #include "renderer.h"
 
+#include <Tempest/Application>
 #include <Tempest/Color>
 #include <Tempest/Fence>
 #include <Tempest/Log>
@@ -127,6 +128,8 @@ void Renderer::setupSettings() {
       }
   }
 
+  settings.wetSurfaces        = Gothic::settingsGetI("VIDEO","wetSurfaces")!=0;
+
   settings.zVidBrightness     = Gothic::settingsGetF("VIDEO","zVidBrightness");
   settings.zVidContrast       = Gothic::settingsGetF("VIDEO","zVidContrast");
   settings.zVidGamma          = Gothic::settingsGetF("VIDEO","zVidGamma");
@@ -251,6 +254,7 @@ void Renderer::onWorldChanged() {
   Resources::recycle(std::move(microrendering.hashTable));
   Resources::recycle(std::move(microrendering.voteTable));
   Resources::recycle(std::move(microrendering.renderQueue));
+  Resources::recycle(std::move(roof.map));
   sky.lutIsInitialized = false;
   resetSkyFog();
   }
@@ -664,6 +668,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
     prepareLightsBvh(cmd, wview);
 
   updateCamera(wview, camera);
+  prepareRoofMap(wview, camera);
 
   static bool updFr = true;
   if(updFr){
@@ -677,6 +682,9 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
     frustrum[SceneGlobals::V_Main].make(viewProj,zbuffer.w(),zbuffer.h());
     frustrum[SceneGlobals::V_HiZ] = frustrum[SceneGlobals::V_Main];
     frustrum[SceneGlobals::V_Vsm] = frustrum[SceneGlobals::V_Shadow1]; //TODO: remove
+    if(roof.update)
+      frustrum[SceneGlobals::V_Roof].make(roof.view,roof.dim,roof.dim); else
+      frustrum[SceneGlobals::V_Roof].clear();
     wview.updateFrustrum(frustrum);
     }
 
@@ -702,6 +710,8 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
   drawGBuffer(cmd, fId, wview);
 
   drawShadowMap(cmd, fId, wview);
+  drawRoofMap(cmd, wview);
+  drawWetSurfaces(cmd, wview, false);
   prepareEpipolar(cmd, wview);
 
   drawVsm(cmd, wview);
@@ -724,6 +734,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
   drawShadowResolve(cmd, wview);
   drawAmbient(cmd, wview);
   drawLights(cmd, wview);
+  drawWetSurfaces(cmd, wview, true);
   drawSky(cmd, wview);
   drawLightTreeDbg(sceneLinear, cmd, wview);
 
@@ -1831,6 +1842,76 @@ void Renderer::drawShadowMap(Encoder<CommandBuffer>& cmd, uint8_t fId, WorldView
     if(view.mainLight().dir().y > Camera::minShadowY)
       view.drawShadow(cmd,fId,i);
     }
+  }
+
+void Renderer::prepareRoofMap(WorldView& wview, const Camera& camera) {
+  const bool enabled = settings.wetSurfaces && !settings.pathTraceEnabled && wview.wetness()>0;
+  if(!enabled) {
+    roof.update = false;
+    Resources::recycle(std::move(roof.map));
+    wview.setRoofView(false,false,roof.view);
+    return;
+    }
+
+  const auto     eye    = camera.originLwc();
+  const uint64_t now    = Application::tickCount();
+  const auto     offset = eye - roof.center;
+  // doors and removed objects are caught by the timer
+  roof.update = roof.map.isEmpty() || std::max(std::abs(offset.x),std::abs(offset.z))>1500 || std::abs(offset.y)>5000 || now-roof.time>10000;
+  if(roof.update) {
+    usesZBuffer(roof.map, shadowFormat, roof.dim, roof.dim);
+    roof.time   = now;
+    roof.center = Vec3(std::round(eye.x/500.f)*500.f, std::round(eye.y/500.f)*500.f, std::round(eye.z/500.f)*500.f);
+
+    // x -> x, z -> y, height -> depth: zero is the bottom, like in the shadow maps
+    roof.view.identity();
+    roof.view.set(0,0, 1.f/roof.size);  roof.view.set(1,0, 0.f);            roof.view.set(2,0, 0.f);
+    roof.view.set(0,1, 0.f);            roof.view.set(1,1, 0.f);            roof.view.set(2,1, 1.f/roof.size);
+    roof.view.set(0,2, 0.f);            roof.view.set(1,2, 1.f/roof.depth); roof.view.set(2,2, 0.f);
+    roof.view.set(3,0, -roof.center.x/roof.size);
+    roof.view.set(3,1, -roof.center.z/roof.size);
+    roof.view.set(3,2, -roof.center.y/roof.depth + 0.5f);
+    }
+  wview.setRoofView(true,roof.update,roof.view);
+  }
+
+void Renderer::drawRoofMap(Encoder<CommandBuffer>& cmd, WorldView& wview) {
+  if(!roof.update)
+    return;
+  cmd.setDebugMarker("RoofMap");
+  cmd.setFramebuffer({}, {roof.map, 0.f, Tempest::Preserve});
+  wview.drawRoofs(cmd);
+  }
+
+void Renderer::drawWetSurfaces(Encoder<CommandBuffer>& cmd, const WorldView& wview, bool gloss) {
+  if(roof.map.isEmpty())
+    return;
+
+  struct Push {
+    Vec3  center;
+    float size    = 0;
+    float depth   = 0;
+    float wetness = 0;
+    } push;
+  push.center  = roof.center;
+  push.size    = roof.size;
+  push.depth   = roof.depth;
+  push.wetness = wview.wetness();
+
+  cmd.setDebugMarker(gloss ? "WetSurfaces-gloss" : "WetSurfaces");
+  if(!gloss)
+    cmd.setFramebuffer({{gbufDiffuse, Tempest::Preserve, Tempest::Preserve}});
+  cmd.setPushData(push);
+  cmd.setBinding(0, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
+  cmd.setBinding(1, zbuffer,    Sampler::nearest(ClampMode::ClampToEdge));
+  cmd.setBinding(2, gbufNormal, Sampler::nearest(ClampMode::ClampToEdge));
+  cmd.setBinding(3, roof.map,   Sampler::nearest(ClampMode::ClampToEdge));
+  if(gloss) {
+    cmd.setBinding(4, gbufDiffuse,    Sampler::nearest(ClampMode::ClampToEdge));
+    cmd.setBinding(5, sky.viewCldLut, sky.sampler);
+    }
+  cmd.setPipeline(gloss ? shaders.wetSurfaceGloss : shaders.wetSurface);
+  cmd.draw(nullptr, 0, 3);
   }
 
 void Renderer::drawShadowResolve(Encoder<CommandBuffer>& cmd, const WorldView& wview) {

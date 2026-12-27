@@ -670,6 +670,11 @@ void VisualObjects::drawShadow(Tempest::Encoder<Tempest::CommandBuffer>& cmd, in
   drawCmd.drawCommon(cmd, view, Material::AlphaTest);
   }
 
+void VisualObjects::drawRoofs(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
+  drawCmd.drawCommon(cmd, SceneGlobals::V_Roof, Material::Solid);
+  drawCmd.drawCommon(cmd, SceneGlobals::V_Roof, Material::AlphaTest);
+  }
+
 void VisualObjects::drawVsm(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
   drawCmd.drawVsm(cmd);
   }

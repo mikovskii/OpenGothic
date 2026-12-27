@@ -51,6 +51,7 @@ class Shaders {
     Tempest::RenderPipeline  lightsRqHalf, lightsHalfDepth, lightsUpsample;
     Tempest::RenderPipeline  directLight,  directLightSh, directLightRq;
     Tempest::RenderPipeline  ambientLight, ambientLightSsao, ambientLightSurf;
+    Tempest::RenderPipeline  wetSurface, wetSurfaceGloss;
     Tempest::RenderPipeline  drawDbgNumber;
 
     Tempest::ComputePipeline copyBuf;
@@ -196,6 +197,7 @@ class Shaders {
     Tempest::RenderPipeline  fogShader (std::string_view name);
     Tempest::RenderPipeline  inWaterShader   (std::string_view name, bool isScattering);
     Tempest::RenderPipeline  reflectionShader(std::string_view name, bool hasMeshlets);
+    Tempest::RenderPipeline  wetSurfaceShader(std::string_view name, Tempest::RenderState::BlendMode src, Tempest::RenderState::BlendMode dst);
     Tempest::RenderPipeline  ambientLightShader(std::string_view name);
 
     Options         opts;

@@ -134,6 +134,8 @@ void Shaders::compileShaders() noexcept {
   ambientLight       = ambientLightShader("ambient_light");
   ambientLightSsao   = ambientLightShader("ambient_light_ssao");
   ambientLightSurf   = ambientLightShader("ambient_light_surf");
+  wetSurface         = wetSurfaceShader("wet_surface",       RenderState::BlendMode::DstColor, RenderState::BlendMode::Zero);
+  wetSurfaceGloss    = wetSurfaceShader("wet_surface_gloss", RenderState::BlendMode::One,      RenderState::BlendMode::One);
   drawDbgNumber      = postEffect("draw_dbg_number", RenderState::ZTestMode::Always);
 
   irradiance         = computeShader("irradiance.comp.sprv");
@@ -854,6 +856,23 @@ RenderPipeline Shaders::reflectionShader(std::string_view name, bool hasMeshlets
     sh = GothicShader::get("water_reflection.mesh.sprv");
     vs = device.shader(sh.data,sh.len);
     }
+
+  return device.pipeline(Triangles, state, vs, fs);
+  }
+
+RenderPipeline Shaders::wetSurfaceShader(std::string_view name, RenderState::BlendMode src, RenderState::BlendMode dst) {
+  auto& device = Resources::device();
+
+  RenderState state;
+  state.setBlendSource  (src);
+  state.setBlendDest    (dst);
+  state.setZTestMode    (RenderState::ZTestMode::Always);
+  state.setZWriteEnabled(false);
+
+  auto sh = GothicShader::get("triangle.vert.sprv");
+  auto vs = device.shader(sh.data,sh.len);
+  sh      = GothicShader::get(string_frm(name,".frag.sprv"));
+  auto fs = device.shader(sh.data,sh.len);
 
   return device.pipeline(Triangles, state, vs, fs);
   }

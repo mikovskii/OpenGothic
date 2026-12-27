@@ -419,6 +419,11 @@ void World::updateAnimation(uint64_t dt) {
   const float target = rain.weight(Rain::skyTime(game.time()));
   const float step   = float(dt)*0.0005f;
   rainView += std::clamp(target-rainView,-step,step);
+  // The rain plan is replaced at noon, so the ground dries in a minute and a half at most, not at once.
+  const float wet     = rain.wetness(Rain::skyTime(game.time()));
+  const float wetStep = float(dt)/90000.f;
+  wetView = wetView<0 ? wet : wetView+std::clamp(wet-wetView,-wetStep,wetStep);
+  wview->setWetness(wetView);
   const bool covered = wview->tickRain(dt,game.camera().originLwc(),rainView,*wdynamic);
   const float volume  = rainView*(covered || game.camera().isInWater() ? 0.25f : 1.f);
   wsound.tickRain(dt,volume);

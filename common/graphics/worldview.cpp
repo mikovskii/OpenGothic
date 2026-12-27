@@ -137,6 +137,16 @@ void WorldView::drawShadow(Tempest::Encoder<CommandBuffer>& cmd, uint8_t fId, ui
   pfxGroup.drawShadow(cmd,fId,layer);
   }
 
+void WorldView::setRoofView(bool enabled, bool update, const Matrix4x4& m) {
+  sGlobal.roofEnabled = enabled;
+  sGlobal.roofUpdate  = enabled && update;
+  sGlobal.roofView    = m;
+  }
+
+void WorldView::drawRoofs(Tempest::Encoder<CommandBuffer>& cmd) {
+  visuals.drawRoofs(cmd);
+  }
+
 void WorldView::drawVsm(Tempest::Encoder<Tempest::CommandBuffer>& cmd) {
   visuals.drawVsm(cmd);
   }

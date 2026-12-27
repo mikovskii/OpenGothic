@@ -50,6 +50,15 @@ class Rain final {
       return std::min({t*5.f,(1.f-t)*5.f,1.f});
       }
 
+    // How wet the ground is: soaked in a quarter of an hour of the game, dry two hours after the rain.
+    float wetness(float now) const {
+      if(end<=begin || now<begin)
+        return 0;
+      const float soaked = std::min((std::min(now,end)-begin)/(Hour*0.25f),1.f);
+      const float dried  = std::max((now-end)/(Hour*2.f),0.f);
+      return std::max(soaked-dried,0.f);
+      }
+
     bool isRaining(float now) const { return weight(now)>0.3f; }
 
     template<class T>

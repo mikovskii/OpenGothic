@@ -62,6 +62,13 @@ int main() {
   r.start(0.4f,0.f,0.5f);
   assert(!r.isLightning(0.6f));
 
+  // the ground is soaked in a quarter of an hour and dries in two hours after the rain
+  r.start(0.4f,0.f,0.1f);
+  assert(near(r.wetness(0.39f),0.f) && near(r.wetness(0.4f+Rain::Hour*0.125f),0.5f) && near(r.wetness(0.45f),1.f));
+  assert(near(r.wetness(0.5f+Rain::Hour),0.5f) && near(r.wetness(0.5f+Rain::Hour*2.1f),0.f));
+  r.start(0.4f,0.f,0.f);
+  assert(near(r.wetness(0.4f),0.f) && near(r.wetness(0.41f),0.f));
+
   // planned rains have lightning since the fourth one
   Rain p;
   for(int day=0; day<5; ++day) {

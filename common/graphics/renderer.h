@@ -84,6 +84,10 @@ class Renderer final {
     void resetShadowmap();
     void resetSkyFog();
 
+    void prepareRoofMap   (WorldView& wview, const Camera& camera);
+    void drawRoofMap      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
+    void drawWetSurfaces  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool gloss);
+
     void prepareSky       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
     void prepareSSAO      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
     void prepareFog       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, WorldView& wview);
@@ -157,6 +161,7 @@ class Renderer final {
 
       bool           zEnvMappingEnabled = false;
       bool           zCloudShadowScale  = false;
+      bool           wetSurfaces        = true;
       bool           zFogRadial         = false;
 
       bool           zWindEnabled       = false;
@@ -222,6 +227,18 @@ class Renderer final {
       Tempest::StorageImage  cloudsLut, fogLut3D, fogLut3DMs;
       Tempest::StorageImage  occlusionLut, irradianceLut;
       } sky;
+
+    // Depth map from above, it covers the surroundings of the camera and is redrawn when the camera leaves its middle.
+    struct RoofMap {
+      static constexpr float    size  = 8000;   // half of the width, 80 m
+      static constexpr float    depth = 100000;
+      static constexpr uint32_t dim   = 2048;
+      Tempest::ZBuffer          map;
+      Tempest::Vec3             center;
+      Tempest::Matrix4x4        view;
+      uint64_t                  time   = 0;
+      bool                      update = false;
+      } roof;
 
     struct SSAO {
       Tempest::TextureFormat    aoFormat = Tempest::TextureFormat::R8;

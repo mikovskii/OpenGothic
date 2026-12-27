@@ -61,12 +61,17 @@ class WorldView {
     float tickLightning(uint64_t dt, const Tempest::Vec3& eye, bool enabled);
     bool updateRtScene();
 
+    void  setWetness(float v) { wet = v; }
+    float wetness() const { return wet; }
+    void  setRoofView(bool enabled, bool update, const Tempest::Matrix4x4& m);
+
     void updateFrustrum (const Frustrum fr[]);
     void visibilityPass (Tempest::Encoder<Tempest::CommandBuffer>& cmd, int pass);
     void visibilityVsm  (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
 
     void drawHiZ        (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawShadow     (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t frameId, uint8_t layer);
+    void drawRoofs      (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawVsm        (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawGBuffer    (Tempest::Encoder<Tempest::CommandBuffer>& cmd, uint8_t frameId);
     void drawWater      (Tempest::Encoder<Tempest::CommandBuffer>& cmd);
@@ -108,6 +113,7 @@ class WorldView {
     RainFx        rainFx;
     LightningFx   lightningFx;
     Landscape     land;
+    float         wet = 0;
 
     bool needToUpdateCmd(uint8_t frameId) const;
     void invalidateCmd();

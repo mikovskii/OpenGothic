@@ -22,6 +22,7 @@ class SceneGlobals final {
       V_Main       = 2,
       V_HiZ        = 3,
       V_Vsm        = 4,
+      V_Roof       = 5, // from above: what is sheltered from the rain
       V_Count
       };
 
@@ -132,6 +133,10 @@ class SceneGlobals final {
     bool                              zWindEnabled = false;
     Tempest::Vec2                     windDir = {0,1};
     uint64_t                          windPeriod = 6000;
+
+    bool                              roofEnabled = false;
+    bool                              roofUpdate  = false; // the map is redrawn, when the camera moves away
+    Tempest::Matrix4x4                roofView;
 
     RtScene                           rtScene;
 
