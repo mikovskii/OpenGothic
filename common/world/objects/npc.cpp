@@ -3211,6 +3211,14 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         setAnim(Anim::Idle);
       break;
       }
+    case AI_PlayFx:
+      if(auto* vfx = Gothic::inst().loadVisualFx(act.s0))
+        startEffect(act.target!=nullptr ? *act.target : *this,*vfx);
+      break;
+    case AI_StopFx:
+      if(auto* vfx = Gothic::inst().loadVisualFx(act.s0))
+        stopEffect(*vfx);
+      break;
     case AI_StopPointAt:{
       visual.stopAnim(*this,"T_POINT");
       break;

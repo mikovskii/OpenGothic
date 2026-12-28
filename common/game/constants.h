@@ -401,6 +401,8 @@ enum Action:uint32_t {
   AI_StopAim,
   AI_ShootAt,
   AI_DropItem,
+  AI_PlayFx,
+  AI_StopFx,
   };
 
 

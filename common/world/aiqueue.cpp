@@ -516,3 +516,18 @@ AiQueue::AiAction AiQueue::aiDropItem(size_t cls) {
   a.i0  = int(cls);
   return a;
   }
+
+AiQueue::AiAction AiQueue::aiPlayFx(Npc& target, std::string_view effect) {
+  AiAction a;
+  a.act    = AI_PlayFx;
+  a.target = &target;
+  a.s0     = effect;
+  return a;
+  }
+
+AiQueue::AiAction AiQueue::aiStopFx(std::string_view effect) {
+  AiAction a;
+  a.act = AI_StopFx;
+  a.s0  = effect;
+  return a;
+  }

@@ -106,6 +106,8 @@ class AiQueue {
     static AiAction aiStopAim();
     static AiAction aiShootAt(Npc& target);
     static AiAction aiDropItem(size_t cls);
+    static AiAction aiPlayFx(Npc& target, std::string_view effect);
+    static AiAction aiStopFx(std::string_view effect);
 
   private:
     std::deque<AiAction> aiActions;

@@ -540,6 +540,8 @@ class GameScript final {
     void ai_stopaim          (std::shared_ptr<zenkit::INpc> npcRef);
     void ai_shootat          (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef);
     void ai_dropitem         (std::shared_ptr<zenkit::INpc> npcRef, int itemId);
+    void ai_playfx           (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef, std::string_view effect);
+    void ai_stopfx           (std::shared_ptr<zenkit::INpc> npcRef, std::string_view effect);
     void ai_snd_play3d       (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> sourceRef, std::string_view fileS);
     void snd_play            (std::string_view fileS);
     void snd_play3d          (std::shared_ptr<zenkit::INpc> npcRef, std::string_view fileS);

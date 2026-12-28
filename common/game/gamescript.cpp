@@ -338,6 +338,8 @@ void GameScript::initCommon() {
   bindExternal("ai_stopaim",                     &GameScript::ai_stopaim);
   bindExternal("ai_shootat",                     &GameScript::ai_shootat);
   bindExternal("ai_dropitem",                    &GameScript::ai_dropitem);
+  bindExternal("ai_playfx",                      &GameScript::ai_playfx);
+  bindExternal("ai_stopfx",                      &GameScript::ai_stopfx);
   bindExternal("snd_play",                       &GameScript::snd_play);
   bindExternal("snd_play3d",                     &GameScript::snd_play3d);
 
@@ -3974,6 +3976,19 @@ void GameScript::ai_dropitem(std::shared_ptr<zenkit::INpc> npcRef, int itemId) {
   if(it==npc->currentMeleeWeapon() || it==npc->currentRangedWeapon())
     npc->aiPushDialog(AiQueue::aiRemoveWeapon());
   npc->aiPushDialog(AiQueue::aiDropItem(size_t(itemId)));
+  }
+
+void GameScript::ai_playfx(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef, std::string_view effect) {
+  auto npc    = findNpc(npcRef);
+  auto target = findNpc(targetRef);
+  if(npc!=nullptr && !effect.empty())
+    npc->aiPush(AiQueue::aiPlayFx(target!=nullptr ? *target : *npc,effect));
+  }
+
+void GameScript::ai_stopfx(std::shared_ptr<zenkit::INpc> npcRef, std::string_view effect) {
+  auto npc = findNpc(npcRef);
+  if(npc!=nullptr && !effect.empty())
+    npc->aiPush(AiQueue::aiStopFx(effect));
   }
 
 void GameScript::ai_snd_play3d(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> sourceRef, std::string_view fileS) {

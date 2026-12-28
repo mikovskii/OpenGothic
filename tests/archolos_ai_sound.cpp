@@ -59,6 +59,21 @@ static void installedCaller(const char* scripts) {
   vm.register_default_external([](std::string_view) {});
   vm.call_function("B_USEFAKECHEST");
   assert((order==std::vector<std::string>{"wait","PICKLOCK_SUCCESS"}));
+
+  // Rat poison: the effect burns at once and ends in the queue, after the line of the hero.
+  order.clear();
+  hero->id                                      = 0;
+  hero->attribute[int(NpcAttribute::HITPOINTS)] = 40;
+  vm.register_external("WLD_PLAYEFFECT",[&](std::string_view effect, std::shared_ptr<DaedalusInstance>, std::shared_ptr<DaedalusInstance>, int, int, int, int) {
+    order.push_back("play "+std::string(effect));
+    });
+  vm.override_function("B_SAY",[&](std::shared_ptr<INpc>, std::shared_ptr<INpc>, std::string_view) { order.push_back("say"); });
+  vm.register_external("AI_STOPFX",[&](std::shared_ptr<INpc> npc, std::string_view effect) {
+    assert(npc==hero);
+    order.push_back("stop "+std::string(effect));
+    });
+  vm.call_function("USE_RATPOISON");
+  assert((order==std::vector<std::string>{"play VOB_MAGICBURN","say","stop VOB_MAGICBURN"}));
   }
 
 static void queueOrder() {
@@ -66,6 +81,7 @@ static void queueOrder() {
   queue.pushBack(AiQueue::aiWait(100));
   queue.pushBack(AiQueue::aiSndPlay("Geldbeutel"));
   queue.pushBack(AiQueue::aiSndPlay("Geldbeutel"));
+  queue.pushBack(AiQueue::aiStopFx("VOB_MAGICBURN"));
   queue.pushBack(AiQueue::aiStandup());
 
   std::vector<uint8_t> bytes;
@@ -82,12 +98,14 @@ static void queueOrder() {
   restored.load(in);
 
   for(AiQueue* q:{&queue,&restored}) {
-    assert(q->size()==4);
+    assert(q->size()==5);
     assert(q->pop().act==AI_Wait);
     auto a = q->pop(), b = q->pop();
     assert(a.act==AI_SndPlay && a.s0=="Geldbeutel");
     assert(b.act==AI_SndPlay && b.s0=="Geldbeutel");
     assert(a.ticket!=b.ticket);
+    auto fx = q->pop();
+    assert(fx.act==AI_StopFx && fx.s0=="VOB_MAGICBURN");
     assert(q->pop().act==AI_StandUp);
     assert(q->size()==0);
     }
@@ -102,5 +120,5 @@ int main(int argc, char** argv) {
   assert(argc==2);
   installedCaller(argv[1]);
   queueOrder();
-  std::cout << "AI_SND_PLAY and AI_SND_PLAY3D callers, order, save and interruption passed\n";
+  std::cout << "AI_SND_PLAY, AI_SND_PLAY3D and AI_STOPFX callers, order, save and interruption passed\n";
   }
