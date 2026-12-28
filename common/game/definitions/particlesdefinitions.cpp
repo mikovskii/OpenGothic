@@ -33,6 +33,16 @@ const ParticleFx* ParticlesDefinitions::get(const ParticleFx* base, const Visual
   return implGet(*base,*key);
   }
 
+const ParticleFx* ParticlesDefinitions::get(const ParticleFx* base, float visAlpha) {
+  if(base==nullptr || visAlpha>=1.f)
+    return base;
+  std::lock_guard<std::recursive_mutex> guard(sync);
+  auto& ret = pfxAlpha[std::make_pair(base,visAlpha)];
+  if(ret==nullptr)
+    ret.reset(new ParticleFx(*base,visAlpha));
+  return ret.get();
+  }
+
 const ParticleFx* ParticlesDefinitions::implGet(std::string_view name, bool relaxed) {
   auto cname = std::string(name);
   auto it    = pfx.find(cname);

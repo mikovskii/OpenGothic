@@ -16,6 +16,7 @@ class ParticleFx final {
     ParticleFx(const Material& mat, const zenkit::VirtualObject& vob);
     ParticleFx(const zenkit::IParticleEffect& src, std::string_view name);
     ParticleFx(const ParticleFx& proto, const VisualFx::Key& key);
+    ParticleFx(const ParticleFx& proto, float visAlpha);
 
     enum class EmitterType:uint8_t {
       Point,

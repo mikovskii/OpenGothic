@@ -178,9 +178,11 @@ VisualFx::Flight VisualFx::flight() const {
     return v.emFXCollDyn!=nullptr || v.emFXCollDynPerc!=nullptr || v.emFXCollStat!=nullptr;
     };
 
+  const auto winding = Trajectory::Target | Trajectory::Spline | Trajectory::Random;
+
   Flight ret;
   if((mode & Trajectory::Target)!=0 && (mode & Trajectory::Follow)==0 && vel>0)
-    ret = {this, vel/1000.f, emTrjDynUpdateDelay<1.f};
+    ret = {this, vel/1000.f, emTrjDynUpdateDelay<1.f, (mode & winding)==winding};
   if(ret.fx!=nullptr && hasCollision(*this))
     return ret;
 

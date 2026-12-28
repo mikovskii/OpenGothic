@@ -155,6 +155,14 @@ ParticleFx::ParticleFx(const ParticleFx& proto, const VisualFx::Key& key)
     visAlphaStart     = key.pfx_visAlphaStart;
   }
 
+ParticleFx::ParticleFx(const ParticleFx& proto, float visAlpha)
+  :ParticleFx(proto) {
+  // Gothic2.exe 0x48d19f, 0x64ca7f: the alpha of the object replaces the alpha of the particles, if the texture
+  // has no alpha channel. It is so for all effects of the mod with visAlpha.
+  visAlphaStart = visAlpha;
+  visAlphaEnd   = visAlpha;
+  }
+
 bool ParticleFx::isDecal() const {
   return ppsValue<0;
   }

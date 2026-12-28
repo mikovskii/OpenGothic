@@ -82,6 +82,7 @@ void Effect::setupPfx(World& owner) {
     shown = Gothic::inst().loadParticleFx(root->visName_S);
 
   auto pfxDecl = Gothic::inst().loadParticleFx(shown,key);
+  pfxDecl = Gothic::inst().loadParticleFx(pfxDecl,root->visAlpha);
   if(pfxDecl==nullptr)
     return;
 
@@ -227,7 +228,7 @@ void Effect::syncAttachesSingle(const Matrix4x4& inPos) {
     }
 
   if(selfRotation!=Vec3() && false) {
-    // FIXME
+    // Not visible in the mod: only trails of fireballs rotate, and their particles start at random points of a sphere.
     Matrix4x4 m;
     m.rotateOX(selfRotation.x);
     m.rotateOY(selfRotation.y);

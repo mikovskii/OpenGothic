@@ -162,6 +162,7 @@ class VisualFx final {
       const VisualFx*     fx     = nullptr; // the flying part: the effect or one, that it creates
       float               speed  = 0;       // centimeters per milliseconds
       bool                homing = false;   // the way is updated, when the target moves
+      bool                winding = false;  // TARGET SPLINE RANDOM
       };
     Flight                flight() const;
     bool                  isFlyingToTarget() const;

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "spellpath.h"
 #include "physics/dynamicworld.h"
 
 #include "game/damagecalculator.h"
@@ -41,7 +42,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
     void     setOrigin(Npc* n);
     Npc*     origin() const;
 
-    void     setTarget(const Npc* n, bool homing);
+    void     setTarget(const Npc* n, const VisualFx::Flight& fly);
     // Npc chosen by a script: gets damage regardless of attitudes.
     void     setVictim(const Npc* n) { victim=n; }
     // A spell on the focused npc: flies through others, `fx` is the part of the effect with a collision.
@@ -79,6 +80,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
     const Npc*                victim=nullptr; // only for comparison
     const Npc*                target=nullptr; // of a homing projectile
     const VisualFx*           focusFx=nullptr;
+    SpellPath                 path;
 
     DamageCalculator::Damage  dmg        = {};
     int32_t                   dmgType    = 0;

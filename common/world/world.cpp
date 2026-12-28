@@ -951,7 +951,7 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
 
   const auto fly = vfx==nullptr ? VisualFx::Flight() : vfx->flight();
   auto& b = wobj.shootBullet(itm, pos, dir, tgRange, fly.speed>0 ? fly.speed : DynamicWorld::spellSpeed, npc.spellParticles());
-  b.setTarget(target,fly.homing);
+  b.setTarget(target,fly);
   return b;
   }
 
@@ -970,7 +970,7 @@ void World::shootEffect(const VisualFx& vfx, Npc& npc, const Npc& target, int32_
   const auto fly = vfx.flight();
   auto& b = wobj.shootEffect(vfx,0,pos,to-pos,fly.speed>0 ? fly.speed : DynamicWorld::spellSpeed);
   b.setOrigin(&npc);
-  b.setTarget(&target,fly.homing);
+  b.setTarget(&target,fly);
   b.setVictim(&target);
   b.setDamage(dmg);
   b.setDamageType(damageType);

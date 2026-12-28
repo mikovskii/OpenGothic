@@ -110,6 +110,7 @@ class Gothic final {
 
     auto         loadParticleFx(std::string_view name, bool relaxed=false) -> const ParticleFx*;
     auto         loadParticleFx(const ParticleFx* base, const VisualFx::Key* key) -> const ParticleFx*;
+    auto         loadParticleFx(const ParticleFx* base, float visAlpha) -> const ParticleFx*;
     auto         loadVisualFx  (std::string_view name) -> const VisualFx*;
 
     void         emitGlobalSound(std::string_view   sfx);

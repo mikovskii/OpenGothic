@@ -55,3 +55,4 @@ target_sources(archolos_gamepad PRIVATE "${PROJECT_SOURCE_DIR}/common/utils/game
 archolos_test(camera_tremor Tempest)
 archolos_test(object_schedule Tempest)
 archolos_test(random_face Tempest)
+archolos_test(spell_path Tempest)

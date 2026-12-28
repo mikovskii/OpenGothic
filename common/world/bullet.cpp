@@ -98,9 +98,16 @@ Npc *Bullet::origin() const {
   return ow;
   }
 
-void Bullet::setTarget(const Npc* n, bool homing) {
+void Bullet::setTarget(const Npc* n, const VisualFx::Flight& fly) {
   // The effect has no target: it would be drawn at the target at once.
-  target = homing ? n : nullptr;
+  target = fly.homing ? n : nullptr;
+  path   = SpellPath();
+  if(target!=nullptr && fly.winding) {
+    const auto& v = *fly.fx;
+    path = SpellPath::mk(obj->position(),target->collosionCenter(),
+                         {v.emTrjNumKeys,v.emTrjNumKeysVar,v.emTrjAngleElevVar,v.emTrjAngleHeadVar,v.emTrjKeyDistVar},
+                         [this]{ return float(wrld->script().rand(1001))/1000.f; });
+    }
   }
 
 ItemMaterial Bullet::itemMaterial() const {
@@ -137,7 +144,10 @@ void Bullet::onMove() {
     f.npc  = const_cast<Npc*>(target);
     target = wrld->validateFocus(f).npc;
     if(target!=nullptr && !target->isDead()) {
-      const auto way = target->collosionCenter()-obj->position();
+      auto aim = target->collosionCenter();
+      if(!path.isEmpty())
+        aim = path.at(obj->pathLength()+50.f,aim);
+      const auto way = aim-obj->position();
       if(way.length()>obj->speed())
         obj->setDirection(way*(obj->speed()/way.length()));
       }
