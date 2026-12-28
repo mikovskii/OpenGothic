@@ -4741,6 +4741,10 @@ void DirectMemory::setupWorldFunctions() {
       });
   if(vm.find_symbol_by_name("MEM_INSERTVOB") && vm.find_symbol_by_name("OCNPC_PUTINSLOT") &&
      ScriptVob::supported(vm)) {
+    auto object = [this](std::string_view visual,std::string_view waypoint) {
+      if(auto ptr = bindings.insert(visual,waypoint,true))
+        Log::i("[ScriptVob] solid ptr=",ptr," visual=",visual," wp=",waypoint);
+      };
     auto insert = [this](std::string_view visual,std::string_view waypoint) -> int32_t {
       auto ptr = bindings.insert(visual,waypoint);
       if(ptr)
@@ -4772,7 +4776,7 @@ void DirectMemory::setupWorldFunctions() {
                          int32_t,int32_t slotId) -> int32_t {
       return bindings.remove(actor,slot,slotId) ? 1 : 0;
       };
-    ScriptVob::bind(vm,insert,release,attach,remove);
+    ScriptVob::bind(vm,insert,object,release,attach,remove);
     }
   // The script checks HH:00-HH:59 and returns 0 during the last minute of any hour, B_PASSTIME then jumps to the night.
   if(vm.find_symbol_by_name("WLD_GETTIMEHOUR"))

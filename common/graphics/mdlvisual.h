@@ -6,6 +6,7 @@
 #include "game/constants.h"
 #include "meshobjects.h"
 #include "effect.h"
+#include "randomfaceani.h"
 
 class Serialize;
 class ObjVisual;
@@ -112,7 +113,8 @@ class MdlVisual final {
     void                           processSitAnim(Npc& npc);
     /// The script moves the npc on its own.
     void                           delaySitAnim(uint64_t now) { nextSit = now+60000; }
-    void                           processBlink(Npc& npc);
+    void                           processFaceAnims (Npc& npc);
+    void                           addRandomFaceAnim(RandomFaceAni ani);
     void                           stopAnim       (Npc& npc, std::string_view anim);
     bool                           stopItemStateAnim(Npc &npc);
     void                           stopWalkAnim   (Npc &npc);
@@ -163,7 +165,7 @@ class MdlVisual final {
 
     std::vector<RandomAnim>        randAnim;
     uint64_t                       nextSit    = 0; // 0 while the npc does not sit
-    uint64_t                       nextBlink  = 0; // 0 while the npc does not blink
+    std::vector<RandomFaceAni>     randFace   = {{"R_EYESBLINK",0.15f,0.1f,3.8f,1.f,0.2f}}; // same numbers as in oCNpc
     bool                           quickSteps = false;
 
     void implSetBody(Npc* npc, WorldView& world, MeshObjects::Mesh&& body, const int32_t version);

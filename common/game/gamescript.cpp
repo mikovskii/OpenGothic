@@ -2478,19 +2478,8 @@ void GameScript::mdl_applyrandomanifreq(std::shared_ptr<zenkit::INpc> npcRef, st
   }
 
 void GameScript::mdl_applyrandomfaceani(std::shared_ptr<zenkit::INpc> npcRef, std::string_view name, float timeMin, float timeMinVar, float timeMax, float timeMaxVar, float probMin) {
-  (void)probMin;
-  (void)timeMaxVar;
-  (void)timeMax;
-  (void)timeMinVar;
-  (void)timeMin;
-  (void)name;
-  (void)npcRef;
-
-  static bool first=true;
-  if(first){
-    Log::e("not implemented call [mdl_applyrandomfaceani]");
-    first=false;
-    }
+  if(auto npc = findNpc(npcRef))
+    npc->addRandomFaceAnim({std::string(name),timeMin,timeMinVar,timeMax,timeMaxVar,probMin});
   }
 
 void GameScript::wld_insertnpc(int npcInstance, std::string_view spawnpoint) {
@@ -3274,22 +3263,16 @@ bool GameScript::npc_isdetectedmobownedbynpc(std::shared_ptr<zenkit::INpc> usrRe
   }
 
 bool GameScript::npc_isdetectedmobownedbyguild(std::shared_ptr<zenkit::INpc> npcRef, int guild) {
-  static bool first=true;
-  if(first){
-    Log::e("not implemented call [npc_isdetectedmobownedbyguild]");
-    first=false;
-    }
-
   auto npc = findNpc(npcRef);
-  (void)guild;
-
-  if(npc!=nullptr && npc->detectedMob()!=nullptr) {
-    auto  ow   = npc->detectedMob()->ownerName();
-    (void)ow;
-    //vm.setReturn(inst.name==ow ? 1 : 0);
+  if(npc==nullptr || npc->detectedMob()==nullptr)
     return false;
-    }
-  return false;
+  // Gothic2.exe 0x71c8af: the world has the name of a constant, like GIL_MIL
+  auto name = npc->detectedMob()->ownerGuildName();
+  auto sym  = name.empty() ? nullptr : vm.find_symbol_by_name(name);
+  if(sym==nullptr || sym->type()!=zenkit::DaedalusDataType::INT || sym->is_member())
+    return false;
+  const int owner = sym->get_int();
+  return owner>=0 && owner==guild;
   }
 
 std::string GameScript::npc_getdetectedmob(std::shared_ptr<zenkit::INpc> npcRef) {

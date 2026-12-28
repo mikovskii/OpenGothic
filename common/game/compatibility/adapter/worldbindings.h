@@ -38,7 +38,7 @@ class WorldBindings {
     bool teleport(const Actor& actor, std::string_view waypoint) {
       return engine && engine->teleport(actor,waypoint);
       }
-    uint32_t insert(std::string_view visual, std::string_view waypoint);
+    uint32_t insert(std::string_view visual, std::string_view waypoint, bool solid = false);
     bool erase(Reference ref);
     bool attach(Reference ref, const Actor& actor, std::string_view slot, int slotId);
     bool remove(const Actor& actor, std::string_view slot, int slotId);

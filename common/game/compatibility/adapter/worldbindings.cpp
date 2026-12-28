@@ -90,7 +90,7 @@ bool WorldBindings::setStaticFlags(Reference ref, uint32_t flags) {
   return mem.writeWord(ref.address+NamedVobs::bitfield,flags);
   }
 
-uint32_t WorldBindings::insert(std::string_view visual, std::string_view waypoint) {
+uint32_t WorldBindings::insert(std::string_view visual, std::string_view waypoint, bool solid) {
   auto pos = engine ? engine->position(waypoint) : std::nullopt;
   if(!pos || visual.empty()) {
     Tempest::Log::e("[ScriptVob] invalid spawn visual=",visual," wp=",waypoint);
@@ -98,7 +98,7 @@ uint32_t WorldBindings::insert(std::string_view visual, std::string_view waypoin
     }
   itemPosition(waypoint,*pos);
   auto ptr = ScriptVob::insert(mem,world,pos->x,pos->y,pos->z);
-  if(!engine->insert(ptr,visual,*pos)) {
+  if(!engine->insert(ptr,visual,*pos,solid)) {
     ScriptVob::erase(mem,world,ptr);
     Tempest::Log::e("[ScriptVob] missing visual=",visual);
     return 0;

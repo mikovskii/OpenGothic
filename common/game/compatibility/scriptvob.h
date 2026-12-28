@@ -34,11 +34,11 @@ inline bool supported(zenkit::DaedalusScript& vm) {
          matches("ZCTREE.DATA",offsetof(Node,data));
   }
 
-template<class Insert, class Delete, class Attach, class Remove>
-void bind(zenkit::DaedalusVm& vm, Insert insert, Delete release, Attach attach, Remove remove) {
+template<class Insert, class Object, class Delete, class Attach, class Remove>
+void bind(zenkit::DaedalusVm& vm, Insert insert, Object object, Delete release, Attach attach, Remove remove) {
   vm.override_function("MEM_INSERTVOB",insert);
-  vm.register_external("WLD_INSERTOBJECT",[insert](std::string_view visual,std::string_view wp) {
-    insert(visual,wp);
+  vm.register_external("WLD_INSERTOBJECT",[object](std::string_view visual,std::string_view wp) {
+    object(visual,wp);
     });
   vm.override_function("MEM_DELETEVOB",release);
   vm.override_function("OCNPC_PUTINSLOT",attach);

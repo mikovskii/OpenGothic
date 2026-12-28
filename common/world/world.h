@@ -232,6 +232,8 @@ class World final {
     void                 addScriptView(uint32_t id, MeshObjects::Mesh&& mesh);
     MeshObjects::Mesh*   scriptView(uint32_t id);
     void                 removeScriptView(uint32_t id);
+    // Wld_InsertObject: a solid object, it lies on the floor and stays in the world after a load
+    bool                 addScriptObject(uint32_t id, std::string_view visual, const Tempest::Vec3& pos);
 
   private:
     const zenkit::IFocus& searchPolicy(const Npc& pl, TargetCollect& collAlgo, TargetType& collType, WorldObjects::SearchFlg& opt) const;
@@ -266,6 +268,14 @@ class World final {
     std::vector<NamedStatic>              named;
     size_t                                findStatic(uint32_t id) const;
     std::unordered_map<uint32_t,MeshObjects::Mesh> scriptViews;
+    struct ScriptObject {
+      uint32_t                   id = 0; // address for scripts, 0 after a load
+      std::string                visual;
+      Tempest::Vec3              pos;
+      std::unique_ptr<StaticObj> object;
+      };
+    std::vector<ScriptObject>             scriptObjects;
+    bool                 createScriptObject(uint32_t id, std::string_view visual, const Tempest::Vec3& pos);
     std::unique_ptr<Npc>                  lvlInspector;
 
     auto         roomAt(const zenkit::BspNode &node) -> std::string_view;

@@ -31,7 +31,7 @@ class EngineAdapter {
     virtual bool startAnimation(std::string_view vob, std::string_view anim) = 0;
     virtual std::optional<Tempest::Vec3> position(std::string_view name) const = 0;
     virtual bool teleport(const Actor& actor, std::string_view waypoint) = 0;
-    virtual bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos) = 0;
+    virtual bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos, bool solid) = 0;
     virtual void erase(uint32_t address) = 0;
     virtual bool attach(uint32_t address, const Actor& actor, std::string_view slot, int slotId) = 0;
     virtual bool remove(const Actor& actor, std::string_view slot, int slotId) = 0;

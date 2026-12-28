@@ -19,6 +19,7 @@
 #include "game/globaleffects.h"
 #include "game/serialize.h"
 #include "utils/string_frm.h"
+#include "utils/fileext.h"
 #include "gothic.h"
 #include "focus.h"
 #include "resources.h"
@@ -203,6 +204,38 @@ MeshObjects::Mesh* World::scriptView(uint32_t id) {
 
 void World::removeScriptView(uint32_t id) {
   scriptViews.erase(id);
+  std::erase_if(scriptObjects,[id](const ScriptObject& o){ return o.id==id; });
+  }
+
+bool World::addScriptObject(uint32_t id, std::string_view visual, const Tempest::Vec3& at) {
+  auto mesh = Resources::loadMesh(visual);
+  if(mesh==nullptr)
+    return false;
+  // Gothic2.exe 0x77d130: the floor is searched 10 meters down, the box of the object stands on it
+  auto       pos = at;
+  const auto hit = physic()->ray(at,at-Tempest::Vec3(0,1000,0));
+  if(hit.hasCol)
+    pos.y = hit.v.y - mesh->bboxMesh[0].y;
+  return createScriptObject(id,visual,pos);
+  }
+
+bool World::createScriptObject(uint32_t id, std::string_view visual, const Tempest::Vec3& pos) {
+  if(Resources::loadMesh(visual)==nullptr)
+    return false;
+  zenkit::VMovableObject vob;
+  vob.type            = zenkit::VirtualObjectType::oCMOB;
+  vob.id              = uint32_t(-1);
+  vob.position        = {pos.x,pos.y,pos.z};
+  vob.rotation        = zenkit::Mat3::identity();
+  vob.show_visual     = true;
+  vob.cd_static       = true;
+  vob.cd_dynamic      = true;
+  vob.anim_mode       = zenkit::AnimationType::NONE;
+  vob.visual          = std::make_shared<zenkit::VisualMesh>();
+  vob.visual->name    = visual;
+  vob.visual->type    = FileExt::hasExt(visual,"3DS") ? zenkit::VisualType::MULTI_RESOLUTION_MESH : zenkit::VisualType::MODEL;
+  scriptObjects.push_back({id,std::string(visual),pos,std::make_unique<StaticObj>(nullptr,*this,vob,Vob::None)});
+  return true;
   }
 
 World::~World() {
@@ -330,6 +363,16 @@ void World::load(Serialize &fin) {
         v.anim = anim;
       }
     }
+  if(fin.setEntry("worlds/",wname,"/script-objects")) {
+    uint32_t count=0;
+    fin.read(count);
+    for(uint32_t i=0;i<count;++i) {
+      std::string   visual;
+      Tempest::Vec3 pos;
+      fin.read(visual,pos);
+      createScriptObject(0,visual,pos);
+      }
+    }
   if(fin.setEntry("worlds/",wname,"/rain"))
     rain.load(fin);
   if(fin.setEntry("worlds/",wname,"/rain-lightning"))
@@ -362,6 +405,12 @@ void World::save(Serialize &fout) {
     for(auto& v:named)
       if(!v.anim.empty())
         fout.write(v.id,v.anim);
+    }
+  if(!scriptObjects.empty()) {
+    fout.setEntry("worlds/",wname,"/script-objects");
+    fout.write(uint32_t(scriptObjects.size()));
+    for(auto& i:scriptObjects)
+      fout.write(i.visual,i.pos);
     }
   fout.setEntry("worlds/",wname,"/rain");
   rain.save(fout);

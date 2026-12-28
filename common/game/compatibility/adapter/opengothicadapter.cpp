@@ -46,7 +46,9 @@ class OpenGothicAdapter final : public EngineAdapter {
       return true;
       }
 
-    bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos) override {
+    bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos, bool solid) override {
+      if(solid && world.addScriptObject(address,visual,pos))
+        return true;
       auto view = world.addView(visual);
       if(view.isEmpty())
         return false;

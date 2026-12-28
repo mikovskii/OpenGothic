@@ -44,6 +44,7 @@ class Interactive : public Vob {
     std::string_view    focusName() const;
     bool                checkMobName(std::string_view dest) const;
     std::string_view    ownerName() const;
+    std::string_view    ownerGuildName() const { return ownerGuild; }
 
     bool                overrideFocus() const;
 
@@ -151,6 +152,7 @@ class Interactive : public Vob {
     std::string         mdlVisual;
     Tempest::Vec3       bbox[2]={};
     std::string         owner;
+    std::string         ownerGuild; // never changes, so it is not in the save
     bool                focOver=false;
     bool                showVisual=true;
     Tempest::Vec3       displayOffset;

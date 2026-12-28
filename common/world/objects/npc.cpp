@@ -1130,6 +1130,10 @@ void Npc::stopAnim(std::string_view ani) {
   visual.stopAnim(*this,ani);
   }
 
+void Npc::addRandomFaceAnim(RandomFaceAni ani) {
+  visual.addRandomFaceAnim(std::move(ani));
+  }
+
 void Npc::addRandomAnim(std::string_view base, std::string_view anim) {
   visual.addRandomAnim(base,anim);
   }
@@ -2566,7 +2570,7 @@ void Npc::tickAnimationTags() {
   visual.processLayers(owner);
   visual.processRandomAnim(*this);
   visual.processSitAnim(*this);
-  visual.processBlink(*this);
+  visual.processFaceAnims(*this);
   visual.setNpcEffect(owner,*this,hnpc->effect,hnpc->flags);
   if(!hasEvents)
     return;

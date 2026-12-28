@@ -575,8 +575,9 @@ void MdlVisual::shiftTime(int64_t dt, uint64_t now) {
       i.next = uint64_t(std::max<int64_t>(int64_t(i.next)+dt,1));
   if(nextSit!=0)
     nextSit = uint64_t(std::max<int64_t>(int64_t(nextSit)+dt,1));
-  if(nextBlink!=0)
-    nextBlink = uint64_t(std::max<int64_t>(int64_t(nextBlink)+dt,1));
+  for(auto& i:randFace)
+    if(i.next!=0)
+      i.next = uint64_t(std::max<int64_t>(int64_t(i.next)+dt,1));
   }
 
 static std::string upperName(std::string_view name) {
@@ -660,32 +661,31 @@ void MdlVisual::processSitAnim(Npc& npc) {
   skInst->startRandomAnim(solver,solver.solveFrm(name),seat->first,now);
   }
 
-void MdlVisual::processBlink(Npc& npc) {
+void MdlVisual::addRandomFaceAnim(RandomFaceAni ani) {
+  ani.name = upperName(ani.name);
+  randFace.emplace_back(std::move(ani));
+  }
+
+void MdlVisual::processFaceAnims(Npc& npc) {
   if(npc.processPolicy()>NpcProcessPolicy::AiNormal || npc.isDown() || npc.isLie()) {
-    nextBlink = 0;
+    for(auto& i:randFace)
+      i.next = 0;
     return;
     }
 
   const uint64_t now    = npc.world().tickCount();
   auto&          script = npc.world().script();
-  if(nextBlink==0) {
-    // Gothic 2 starts with the same delay for everyone; spread it, to not blink all at once
-    nextBlink = now + 1 + script.rand(3800);
-    return;
+  auto           rnd    = [&script]() { return float(script.rand(1001))/1000.f; };
+  for(auto& i:randFace) {
+    if(!i.tick(now,rnd))
+      continue;
+    auto* freeze = script.findSymbol("ZS_MAGICFREEZE");
+    if(freeze!=nullptr && npc.isInState(ScriptFn(freeze->index())))
+      continue;
+    // eyes start to open, as soon as they are closed; others have the time in the model
+    const uint64_t hold = i.name=="R_EYESBLINK" ? 40 : uint64_t(-1);
+    startFaceAnim(npc,i.name,0.6f+0.4f*rnd(),hold);
     }
-  if(now<nextBlink)
-    return;
-
-  // Same numbers as in oCNpc and zCMorphMesh::AdvanceAnis: every 2.8-4.8 seconds, every fifth time again after 0.05-0.25
-  if(script.rand(100)<20)
-    nextBlink = now +   50 + script.rand(201); else
-    nextBlink = now + 2800 + script.rand(2001);
-
-  auto* freeze = script.findSymbol("ZS_MAGICFREEZE");
-  if(freeze!=nullptr && npc.isInState(ScriptFn(freeze->index())))
-    return;
-  // eyes start to open, as soon as they are closed
-  startFaceAnim(npc,"R_EYESBLINK",0.6f+0.4f*float(script.rand(1001))/1000.f,40);
   }
 
 bool MdlVisual::processEvents(World& world, uint64_t &barrier, Animation::EvCount &ev) {

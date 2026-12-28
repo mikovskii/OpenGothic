@@ -123,7 +123,7 @@ static void checkVobs(zenkit::DaedalusVm& vm, Mem32& mem, uint32_t world, zenkit
     };
   auto release = [&](int32_t id) { assert(ScriptVob::erase(mem,world,id)); };
   auto remove = [](std::shared_ptr<zenkit::INpc>,std::string_view,int32_t,int32_t) -> int32_t { std::abort(); };
-  ScriptVob::bind(vm,insert,release,attach,remove);
+  ScriptVob::bind(vm,insert,insert,release,attach,remove);
   for(amount=0;amount<=11;++amount) {
     for(auto fn:{"REFRESHBOWQUIVERMODEL","REFRESHCBOWQUIVERMODEL","REFRESHGOBBOQUIVERMODEL"}) {
       vm.call_function(fn,actor);

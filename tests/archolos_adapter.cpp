@@ -56,7 +56,7 @@ class TestAdapter final : public EngineAdapter {
 
     std::vector<Actor> actors() const override { return {actor}; }
 
-    bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos) override {
+    bool insert(uint32_t address, std::string_view visual, const Tempest::Vec3& pos, bool) override {
       if(visual!="quiver")
         return false;
       state.mesh = address;
