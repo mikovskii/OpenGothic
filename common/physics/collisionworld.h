@@ -63,6 +63,8 @@ class CollisionWorld : public btDiscreteDynamicsWorld {
         :CollisionBody(inf,owner), mass(inf.m_mass){}
       friend class CollisionWorld;
       const float mass = 0;
+      btVector3   prev  = {}; // position before the step
+      btVector3   start = {}; // position, where the item was dropped
       };
 
   private:
@@ -73,6 +75,9 @@ class CollisionWorld : public btDiscreteDynamicsWorld {
     CollisionWorld(ContructInfo ci);
 
     bool tick(float step, btRigidBody& body);
+    bool surfaceRay(const btVector3& from, const btVector3& to, btVector3& pos, btVector3& norm);
+    void keepAboveSurface(DynamicBody& body);
+    bool returnLost(DynamicBody& body);
 
     void saveKinematicState(btScalar timeStep) override;
 
@@ -83,7 +88,7 @@ class CollisionWorld : public btDiscreteDynamicsWorld {
 
     std::function<void(Item& itm, zenkit::MaterialGroup mat, float impulse, float mass)>  hitItem;
 
-    std::vector<btRigidBody*>                   rigid;
+    std::vector<DynamicBody*>                   rigid;
     btVector3                                   gravity = btVector3(0,0,0);
     btVector3                                   bbox[2] = {btVector3(0,0,0), btVector3(0,0,0)};
 

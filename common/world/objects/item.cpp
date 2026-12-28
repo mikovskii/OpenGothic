@@ -68,7 +68,7 @@ Item::Item(World &owner, Serialize &fin, Type type)
     }
 
   setLocalTransform(mat);
-  visual.setObjMatrix(mat);
+  visual.setObjMatrix(viewMatrix());
   physic.setObjMatrix(mat);
   }
 
@@ -152,7 +152,26 @@ void Item::setObjMatrix(const Tempest::Matrix4x4 &m) {
   pos.y = m.at(3,1);
   pos.z = m.at(3,2);
   setLocalTransform(m);
-  visual.setObjMatrix(m);
+  visual.setObjMatrix(viewMatrix());
+  }
+
+Matrix4x4 Item::viewMatrix() const {
+  auto m = transform();
+  if(!isDynamic())
+    return m;
+  // Body of a thin item is thicker than the item itself: move only the picture, so it does not hover above the ground.
+  const auto bounds = visual.bounds();
+  auto&      b      = bounds.bbox;
+  float      dy     = 0;
+  for(int i=0; i<3; ++i) {
+    const float c     = i==0 ? b[0].x+b[1].x : (i==1 ? b[0].y+b[1].y : b[0].z+b[1].z);
+    const float size  = i==0 ? b[1].x-b[0].x : (i==1 ? b[1].y-b[0].y : b[1].z-b[0].z);
+    const float extra = DynamicWorld::MinItemHalfSize*100.f - size*0.5f;
+    if(extra>0)
+      dy += std::abs(m.at(i,1))*extra + m.at(i,1)*c*0.5f;
+    }
+  m.set(3,1, m.at(3,1)-dy);
+  return m;
   }
 
 bool Item::isMission() const {
@@ -176,7 +195,9 @@ void Item::setPhysicsEnable(World& world) {
   }
 
 void Item::setPhysicsDisable() {
+  const auto view = viewMatrix();
   physic = DynamicWorld::Item();
+  setObjMatrix(view);
   world.invalidateVobIndex();
   }
 
@@ -377,7 +398,7 @@ void Item::updateMatrix() {
   }
 
 void Item::moveEvent() {
-  visual.setObjMatrix(transform());
+  visual.setObjMatrix(viewMatrix());
   physic.setObjMatrix(transform());
   if(!isDynamic())
     world.invalidateVobIndex();

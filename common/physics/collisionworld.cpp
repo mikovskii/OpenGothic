@@ -229,10 +229,15 @@ std::unique_ptr<CollisionWorld::DynamicBody> CollisionWorld::addDynamicBody(btCo
   trans.getOrigin()*=0.01f;
 
   obj->setWorldTransform(trans);
+  obj->start = trans.getOrigin();
   obj->setFriction(friction);
   obj->setActivationState(ACTIVE_TAG);
 
-  obj->setCcdSweptSphereRadius(0.1f);
+  // The sphere has to fit into the body, otherwise a thin item gets stuck in the ground.
+  btVector3 aabb[2] = {};
+  shape.getAabb(btTransform::getIdentity(),aabb[0],aabb[1]);
+  const auto half = (aabb[1]-aabb[0])*0.5f;
+  obj->setCcdSweptSphereRadius(std::min(0.1f,half[half.minAxis()]*0.9f));
   obj->setCcdMotionThreshold(0.005f);
 
   this->addRigidBody(obj.get());
@@ -304,13 +309,73 @@ void CollisionWorld::raySweep(const Tempest::Vec3& b, const Tempest::Vec3& e, fl
   this->rayTest(s, f, cb);
   }
 
+bool CollisionWorld::surfaceRay(const btVector3& from, const btVector3& to, btVector3& pos, btVector3& norm) {
+  struct CallBack:btCollisionWorld::ClosestRayResultCallback {
+    using ClosestRayResultCallback::ClosestRayResultCallback;
+    bool needsCollision(btBroadphaseProxy* proxy0) const override {
+      auto id = reinterpret_cast<btCollisionObject*>(proxy0->m_clientObject)->getUserIndex();
+      if(id!=DynamicWorld::C_Landscape && id!=DynamicWorld::C_Object && id!=DynamicWorld::C_Movable)
+        return false;
+      return ClosestRayResultCallback::needsCollision(proxy0);
+      }
+    };
+
+  if((to-from).fuzzyZero())
+    return false;
+  CallBack cb(from,to);
+  this->rayTest(from,to,cb);
+  if(!cb.hasHit())
+    return false;
+  pos  = cb.m_hitPointWorld;
+  norm = cb.m_hitNormalWorld;
+  if(norm.dot(to-from)>0)
+    norm = -norm;
+  return true;
+  }
+
+void CollisionWorld::keepAboveSurface(DynamicBody& body) {
+  // Collision detection of bullet lets thin items through the ground once in a while.
+  auto      tr = body.getWorldTransform();
+  btVector3 pos, norm;
+  if(!surfaceRay(body.prev,tr.getOrigin(),pos,norm))
+    return;
+  tr.setOrigin(pos + norm*body.getCcdSweptSphereRadius());
+  body.setWorldTransform(tr);
+  body.setInterpolationWorldTransform(tr);
+  body.setLinearVelocity(btVector3(0,0,0));
+  body.setAngularVelocity(body.getAngularVelocity()*0.5f);
+  }
+
+bool CollisionWorld::returnLost(DynamicBody& body) {
+  auto            tr    = body.getWorldTransform();
+  const btVector3 depth = btVector3(0,1000.f,0);
+  btVector3       pos, norm;
+
+  const bool outside = tr.getOrigin().y()<bbox[0].y()-100;
+  if(!outside && (body.getLinearVelocity().y()>-15.f || surfaceRay(tr.getOrigin(),tr.getOrigin()-depth,pos,norm)))
+    return false;
+
+  // Item has fallen out of the world: it may belong to a quest, so put it back to the place of the drop.
+  tr.setIdentity();
+  tr.setOrigin(body.start);
+  if(surfaceRay(body.start,body.start-depth,pos,norm))
+    tr.setOrigin(pos + btVector3(0,body.getCcdSweptSphereRadius(),0));
+  body.setWorldTransform(tr);
+  return true;
+  }
+
 void CollisionWorld::tick(uint64_t dt) {
   static bool  dynamic = true;
   const  float dtF     = float(dt);
 
   if(dynamic) {
-    if(rigid.size()>0)
+    if(rigid.size()>0) {
+      for(auto i:rigid)
+        i->prev = i->getWorldTransform().getOrigin();
       this->stepSimulation(dtF/1000.f, 2);
+      for(auto i:rigid)
+        keepAboveSurface(*i);
+      }
 
     if(hitItem) {
       const int numManifolds = getDispatcher()->getNumManifolds();
@@ -372,18 +437,22 @@ void CollisionWorld::tick(uint64_t dt) {
       }
     }
 
+  std::vector<::Item*> lost;
   for(auto i:rigid)
     if(auto ptr = reinterpret_cast<::Item*>(i->getUserPointer())) {
+      if(returnLost(*i))
+        lost.push_back(ptr);
       auto t = i->getWorldTransform();
       t.getOrigin()*=100.f;
       Tempest::Matrix4x4 mt;
       t.getOpenGLMatrix(reinterpret_cast<btScalar*>(&mt));
       ptr->setObjMatrix(mt);
       }
+  for(auto i:lost)
+    i->setPhysicsDisable();
   for(size_t i=0; i<rigid.size(); ++i) {
     auto it = rigid[i];
-    if((it->wantsSleeping() && (it->getDeactivationTime()>3.f || !it->isActive())) ||
-       (it->getWorldTransform().getOrigin().y()<bbox[0].y()-100)) {
+    if(it->wantsSleeping() && (it->getDeactivationTime()>3.f || !it->isActive())) {
       if(auto ptr = reinterpret_cast<::Item*>(it->getUserPointer()))
         ptr->setPhysicsDisable();
       }

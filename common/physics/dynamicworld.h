@@ -39,6 +39,7 @@ class DynamicWorld final {
     static constexpr float gravityMS   = 9.8f; // meters per second^2
     static constexpr float gravity     = gravityMS*100.f/(1000.f*1000.f); // centimeters per milliseconds^2
     static constexpr float bulletSpeed = 3; // centimeters per milliseconds
+    static constexpr float MinItemHalfSize = 0.03f; // meters
     static constexpr float spellSpeed  = 1; // centimeters per milliseconds
 
     DynamicWorld(World *world, const zenkit::Mesh& mesh);

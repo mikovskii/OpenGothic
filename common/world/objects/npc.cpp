@@ -3189,6 +3189,24 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
       queue.pushFront(std::move(act));
       break;
       }
+    case AI_DropItem: {
+      // same as in oCNpc::EV_DropVob: item leaves the hand, when the hand is down
+      const size_t cls = size_t(act.i0);
+      if(invent.itemCount(cls)==0)
+        break;
+      const bool ready = visual.pose().isInAnim("S_IDROP");
+      act.i1 += int(dt);
+      if(!ready && act.i1<MAX_DROP_WAIT) {
+        if(bodyStateMasked()!=BS_DROPITEM)
+          setAnim(Anim::ItmDrop);
+        queue.pushFront(std::move(act));
+        break;
+        }
+      implDropItem(cls,1);
+      if(ready)
+        setAnim(Anim::Idle);
+      break;
+      }
     case AI_StopPointAt:{
       visual.stopAnim(*this,"T_POINT");
       break;
@@ -3875,15 +3893,17 @@ void Npc::dropItem(size_t id, size_t count) {
     }
 
   auto sk = visual.visualSkeleton();
-  if(sk==nullptr)
-    return;
-
-  size_t rightHand = sk->findNode("ZS_RIGHTHAND");
-  if(rightHand==size_t(-1))
+  if(sk==nullptr || sk->findNode("ZS_RIGHTHAND")==size_t(-1))
     return;
 
   if(!setAnim(Anim::ItmDrop))
     return;
+  implDropItem(id,count);
+  }
+
+void Npc::implDropItem(size_t id, size_t count) {
+  auto         sk        = visual.visualSkeleton();
+  const size_t rightHand = sk!=nullptr ? sk->findNode("ZS_RIGHTHAND") : size_t(-1);
 
   auto mat = visual.transform();
   if(rightHand<visual.pose().boneCount())

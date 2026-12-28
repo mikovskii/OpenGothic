@@ -883,7 +883,7 @@ DynamicWorld::Item DynamicWorld::addDynamicObj(const Tempest::Matrix4x4& pos, co
   float mass    = density*(hExt[0])*(hExt[1])*(hExt[2]);
   //mass = 0.1f;
   for(int i=0;i<3;++i)
-    hExt[i] = std::max(hExt[i]*0.5f,0.15f);
+    hExt[i] = std::max(hExt[i]*0.5f,MinItemHalfSize);
 
   std::unique_ptr<btCollisionShape> shape { new btBoxShape(hExt) };
   return createObj(shape.release(),true,pos,mass,materialFriction(mat),IT_Dynamic);

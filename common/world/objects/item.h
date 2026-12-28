@@ -98,6 +98,7 @@ class Item : public Vob {
 
   private:
     void                updateMatrix();
+    Tempest::Matrix4x4  viewMatrix() const;
 
     std::shared_ptr<zenkit::IItem> hitem={};
     Tempest::Vec3                  pos={};

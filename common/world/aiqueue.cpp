@@ -509,3 +509,10 @@ AiQueue::AiAction AiQueue::aiShootAt(Npc& target) {
   a.target = &target;
   return a;
   }
+
+AiQueue::AiAction AiQueue::aiDropItem(size_t cls) {
+  AiAction a;
+  a.act = AI_DropItem;
+  a.i0  = int(cls);
+  return a;
+  }

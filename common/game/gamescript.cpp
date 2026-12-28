@@ -336,6 +336,7 @@ void GameScript::initCommon() {
   bindExternal("ai_aimat",                       &GameScript::ai_aimat);
   bindExternal("ai_stopaim",                     &GameScript::ai_stopaim);
   bindExternal("ai_shootat",                     &GameScript::ai_shootat);
+  bindExternal("ai_dropitem",                    &GameScript::ai_dropitem);
   bindExternal("snd_play",                       &GameScript::snd_play);
   bindExternal("snd_play3d",                     &GameScript::snd_play3d);
 
@@ -3956,6 +3957,18 @@ void GameScript::ai_shootat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_pt
   auto npc    = findNpc(npcRef);
   if(npc!=nullptr && target!=nullptr)
     npc->aiPushDialog(AiQueue::aiShootAt(*target));
+  }
+
+void GameScript::ai_dropitem(std::shared_ptr<zenkit::INpc> npcRef, int itemId) {
+  auto npc = findNpc(npcRef);
+  if(npc==nullptr || itemId<=0)
+    return;
+  auto it = npc->getItem(size_t(itemId));
+  if(it==nullptr)
+    return;
+  if(it==npc->currentMeleeWeapon() || it==npc->currentRangedWeapon())
+    npc->aiPushDialog(AiQueue::aiRemoveWeapon());
+  npc->aiPushDialog(AiQueue::aiDropItem(size_t(itemId)));
   }
 
 void GameScript::ai_snd_play3d(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> sourceRef, std::string_view fileS) {

@@ -128,6 +128,7 @@ enum Guild: uint32_t {
 enum {
   MAX_AI_USE_DISTANCE   = 165,
   MAX_WEAPON_WAIT       = 10000,
+  MAX_DROP_WAIT         = 3000,
   MOBSI_SEARCH_DISTANCE = 100*10,
   };
 
@@ -399,6 +400,7 @@ enum Action:uint32_t {
   AI_AimAt,
   AI_StopAim,
   AI_ShootAt,
+  AI_DropItem,
   };
 
 

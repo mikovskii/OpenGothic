@@ -105,6 +105,7 @@ class AiQueue {
     static AiAction aiAimAt(Npc& target);
     static AiAction aiStopAim();
     static AiAction aiShootAt(Npc& target);
+    static AiAction aiDropItem(size_t cls);
 
   private:
     std::deque<AiAction> aiActions;

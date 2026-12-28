@@ -521,6 +521,7 @@ class Npc final {
     int       implAimAt(const Npc& to, uint64_t dt); // 1: ready to shoot, 0: not yet, -1: never
     void      tickAim(uint64_t dt);
     void      stopAim();
+    void      implDropItem(size_t id, size_t count);
     bool      shootBow(Npc* target, Interactive* focOverride, bool scripted);
     bool      implPointAt(const Tempest::Vec3& to);
     bool      implLookAtWp(uint64_t dt);
