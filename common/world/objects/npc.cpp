@@ -3571,7 +3571,20 @@ void Npc::commitSpell() {
     auto& b = owner.shootSpell(*active, *this, currentTarget);
     b.setDamage(dmg);
     b.setOrigin(this);
-    b.setTarget(nullptr);
+    visual.setMagicWeaponKey(owner,SpellFxKey::Init);
+    }
+  else if(const VisualFx* fly = owner.script().spellVfx(splId);
+          owner.version().game==2 && currentTarget!=nullptr && currentTarget!=this && fly!=nullptr && fly->isFlyingToTarget()) {
+    // Whirlwind, Swarm: the focused npc gets the spell, when the effect reaches it
+    DamageCalculator::Damage dmg={};
+    for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+      if((spl.damage_type&(1<<i))!=0)
+        dmg[i] = spl.damage_per_level;
+    auto& b = owner.shootSpell(*active, *this, currentTarget);
+    b.setDamage(dmg);
+    b.setOrigin(this);
+    b.setVictim(currentTarget);
+    b.setFocusSpell(fly->flight().fx);
     visual.setMagicWeaponKey(owner,SpellFxKey::Init);
     } else {
     // NOTE: use pfx_ppsIsLoopingChg ?

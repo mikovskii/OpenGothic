@@ -162,6 +162,38 @@ const VisualFx::Key* VisualFx::key(SpellFxKey type, int32_t keyLvl) const {
   return &keys[int(type)];
   }
 
+VisualFx::Flight VisualFx::flight() const {
+  // Gothic2.exe 0x497f93: way += time*emTrjEaseVel
+  const Key*  k    = key(SpellFxKey::Cast);
+  const auto  mode = k!=nullptr && k->emTrjMode.has_value() ? *k->emTrjMode   : emTrjMode;
+  const float vel  = k!=nullptr && k->emTrjEaseVel>0        ? k->emTrjEaseVel : emTrjEaseVel;
+
+  auto hasCollision = [](const VisualFx& v) {
+    return v.emFXCollDyn!=nullptr || v.emFXCollDynPerc!=nullptr || v.emFXCollStat!=nullptr;
+    };
+
+  Flight ret;
+  if((mode & Trajectory::Target)!=0 && (mode & Trajectory::Follow)==0 && vel>0)
+    ret = {this, vel/1000.f, emTrjDynUpdateDelay<1.f};
+  if(ret.fx!=nullptr && hasCollision(*this))
+    return ret;
+
+  const VisualFx* child = k!=nullptr && k->emCreateFXID!=nullptr ? k->emCreateFXID : emFXCreate;
+  if(child!=nullptr && child!=this) {
+    const auto next = child->flight();
+    if(next.fx!=nullptr && (ret.fx==nullptr || hasCollision(*next.fx)))
+      return next;
+    }
+  return ret;
+  }
+
+bool VisualFx::isFlyingToTarget() const {
+  // Beams (TARGET LINE) of Shrink and Slowdown reach the target almost at once and have no collision.
+  const Key* k = key(SpellFxKey::Cast);
+  return k!=nullptr && k->emCheckCollision && k->emTrjMode.has_value() &&
+         (*k->emTrjMode & Trajectory::Target)!=0 && (*k->emTrjMode & Trajectory::Line)==0 && flight().fx!=nullptr;
+  }
+
 VisualFx::Trajectory VisualFx::loadTrajectory(std::string_view str) {
   uint8_t bits = 0;
   while(str.size()>0) {

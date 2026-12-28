@@ -198,6 +198,7 @@ class World final {
     bool                 enableMusicZone(std::string_view name, bool enabled);
 
     void                 addBlood          (Npc& src, Npc& reciver, int32_t damage);
+    void                 addBurnMark       (const Tempest::Vec3& pos, const Tempest::Vec3& normal, float size, std::string_view texture);
     void                 addWeaponHitEffect(Npc& src, const Bullet* srcArrow, Npc& reciver);
     void                 addWeaponBlkEffect(ItemMaterial src, ItemMaterial reciver, const Tempest::Matrix4x4& pos);
     void                 addLandHitEffect  (ItemMaterial src, zenkit::MaterialGroup reciver, const Tempest::Matrix4x4& pos,

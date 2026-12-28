@@ -154,6 +154,15 @@ class VisualFx final {
     uint64_t              effectPrefferedTime() const;
     bool                  isMeshEmmiter() const { return emTrjOriginNode=="="; }
 
+    // How the effect goes to the target of a spell after the cast.
+    struct Flight {
+      const VisualFx*     fx     = nullptr; // the flying part: the effect or one, that it creates
+      float               speed  = 0;       // centimeters per milliseconds
+      bool                homing = false;   // the way is updated, when the target moves
+      };
+    Flight                flight() const;
+    bool                  isFlyingToTarget() const;
+
     PfxEmitter            visual(World& owner) const;
     const Key*            key(SpellFxKey type, int32_t keyLvl=0) const;
 

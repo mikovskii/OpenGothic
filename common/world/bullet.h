@@ -41,9 +41,11 @@ class Bullet final : public DynamicWorld::BulletCallback {
     void     setOrigin(Npc* n);
     Npc*     origin() const;
 
-    void     setTarget(const Npc* n);
+    void     setTarget(const Npc* n, bool homing);
     // Npc chosen by a script: gets damage regardless of attitudes.
     void     setVictim(const Npc* n) { victim=n; }
+    // A spell on the focused npc: flies through others, `fx` is the part of the effect with a collision.
+    void     setFocusSpell(const VisualFx* fx) { focusFx=fx; }
 
     Flg      flags()     const { return flg;  }
     ItemMaterial itemMaterial() const;
@@ -75,6 +77,8 @@ class Bullet final : public DynamicWorld::BulletCallback {
     World*                    wrld=nullptr;
     Npc*                      ow=nullptr;
     const Npc*                victim=nullptr; // only for comparison
+    const Npc*                target=nullptr; // of a homing projectile
+    const VisualFx*           focusFx=nullptr;
 
     DamageCalculator::Damage  dmg        = {};
     int32_t                   dmgType    = 0;
@@ -88,5 +92,6 @@ class Bullet final : public DynamicWorld::BulletCallback {
     Flg                       flg=NoFlags;
 
     void updateMatrix();
+    void addMark();
   };
 

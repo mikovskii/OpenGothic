@@ -900,8 +900,9 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
     pos  = npc.mapWeaponBone();
     }
 
-  auto& b = wobj.shootBullet(itm, pos, dir, tgRange, DynamicWorld::spellSpeed);
-  b.setTarget(target);
+  const auto fly = vfx==nullptr ? VisualFx::Flight() : vfx->flight();
+  auto& b = wobj.shootBullet(itm, pos, dir, tgRange, fly.speed>0 ? fly.speed : DynamicWorld::spellSpeed);
+  b.setTarget(target,fly.homing);
   return b;
   }
 
@@ -917,9 +918,10 @@ void World::shootEffect(const VisualFx& vfx, Npc& npc, const Npc& target, int32_
       dmg[i] = damage;
 
   // spell id of an effect without a spell is zero, same as in oCVisualFX
-  auto& b = wobj.shootEffect(vfx,0,pos,to-pos,DynamicWorld::spellSpeed);
+  const auto fly = vfx.flight();
+  auto& b = wobj.shootEffect(vfx,0,pos,to-pos,fly.speed>0 ? fly.speed : DynamicWorld::spellSpeed);
   b.setOrigin(&npc);
-  b.setTarget(&target);
+  b.setTarget(&target,fly.homing);
   b.setVictim(&target);
   b.setDamage(dmg);
   b.setDamageType(damageType);
@@ -956,7 +958,6 @@ Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, c
     }
 
   auto& b = wobj.shootBullet(itm, pos, dir, 0, DynamicWorld::bulletSpeed);
-  b.setTarget(target);
   return b;
   }
 
@@ -1076,6 +1077,12 @@ void World::addBlood(Npc& src, Npc& reciver, int32_t damage) {
   const auto land = physic()->landRay(center + away*rnd(10,70) + side*rnd(-40,40), 1000);
   if(land.hasCol && land.n.y>0.5f)
     wview->blood().add(land.v, land.n, std::clamp(size*rnd(0.9f,1.1f),minSize,maxSize), texture, flow && detail>=3);
+  }
+
+void World::addBurnMark(const Tempest::Vec3& pos, const Tempest::Vec3& normal, float size, std::string_view texture) {
+  // Gothic2.exe 0x5d276f: alpha falls from 255 by the fade speed in a millisecond, 0.015 for this mark
+  if(size>0)
+    wview->blood().addMark(pos, normal, size, Resources::loadTexture(texture), BloodFx::Multiply, 17.f);
   }
 
 void World::addLandHitEffect(ItemMaterial src, zenkit::MaterialGroup reciver, const Tempest::Matrix4x4& pos, float volumeMul) {

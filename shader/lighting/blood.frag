@@ -16,6 +16,7 @@ layout(push_constant, std430) uniform Push {
   float alpha;
   vec3  normal;
   float height;
+  float kind; // BloodFx::Kind
   } push;
 
 layout(binding = 0, std140) uniform UboScene {
@@ -47,8 +48,19 @@ void main() {
 
   vec4 t = textureLod(stain, uv, lod);
   t.a *= push.alpha*smoothstep(0.3,0.6,side)*(1.0-smoothstep(0.6,1.0,h));
+  if(push.kind==1.0)
+    t.a = push.alpha*smoothstep(0.3,0.6,side)*(1.0-smoothstep(0.6,1.0,h));
   if(t.a<=0.004)
     discard;
+
+  if(push.kind!=0.0) {
+#if defined(MASK)
+    outColor = vec4(mix(vec3(1), push.kind==1.0 ? t.rgb : vec3(0), t.a), 1.0);
+#else
+    outColor = vec4(t.rgb*t.a, 0.0);
+#endif
+    return;
+    }
 
   // Blood soaks into the ground: stones and gaps between them stay visible, otherwise it looks like a sticker
   // over the ground. Gray pieces of golems lie on top.

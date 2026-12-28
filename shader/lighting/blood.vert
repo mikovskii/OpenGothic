@@ -11,6 +11,7 @@ layout(push_constant, std430) uniform Push {
   float alpha;
   vec3  normal;
   float height;
+  float kind; // BloodFx::Kind
   } push;
 
 layout(binding = 0, std140) uniform UboScene {

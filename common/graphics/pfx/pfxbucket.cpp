@@ -1,5 +1,7 @@
 #include "pfxbucket.h"
 
+#include "graphics/worldview.h"
+
 #include <cassert>
 
 #include "graphics/mesh/submesh/pfxemittermesh.h"
@@ -443,7 +445,7 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
       ps.freeTime = t;
       if(hit.hasCol) {
         ps.hitPos    = hit.v;
-        ps.hitNormal = hit.n;
+        ps.hitNormal = hit.surfaceNormal;
         ps.freeTime  = t*std::clamp((hit.v-at).length()/way.length(),0.f,1.f);
         }
       }
@@ -454,6 +456,14 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
     ps.pos += (ps.dir + ps.wind)*dt;
     ps.dir += decl.flyGravity*dt;
     return true;
+    }
+
+  if(decl.mrkTexture!=nullptr && decl.mrkFadeSpeed>0) {
+    // Gothic2.exe 0x5afcf4: the size grows with the age; 0x5d276f: alpha falls from 255 by mrkFadeSpeed in a millisecond
+    const auto  kind = decl.visMaterial.alpha==Material::AdditiveLight ? BloodFx::Add : BloodFx::Blend;
+    const float age  = float(ps.maxLife-ps.life)/512.f;
+    parent.world.blood().addMark(ps.hitPos, ps.hitNormal, decl.mrkSize*std::min(0.5f+age,1.5f), decl.mrkTexture, kind,
+                                 0.255f/decl.mrkFadeSpeed);
     }
 
   ps.pos      = ps.hitPos + ps.hitNormal - origin;

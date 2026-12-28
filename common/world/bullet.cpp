@@ -5,6 +5,8 @@
 #include "graphics/visualfx.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
+#include "utils/parser.h"
+#include "focus.h"
 #include "world.h"
 
 using namespace Tempest;
@@ -96,8 +98,9 @@ Npc *Bullet::origin() const {
   return ow;
   }
 
-void Bullet::setTarget(const Npc* n) {
-  vfx.setTarget(n);
+void Bullet::setTarget(const Npc* n, bool homing) {
+  // The effect has no target: it would be drawn at the target at once.
+  target = homing ? n : nullptr;
   }
 
 ItemMaterial Bullet::itemMaterial() const {
@@ -129,6 +132,16 @@ void Bullet::onStop() {
   }
 
 void Bullet::onMove() {
+  if(target!=nullptr) {
+    Focus f;
+    f.npc  = const_cast<Npc*>(target);
+    target = wrld->validateFocus(f).npc;
+    if(target!=nullptr && !target->isDead()) {
+      const auto way = target->collosionCenter()-obj->position();
+      if(way.length()>obj->speed())
+        obj->setDirection(way*(obj->speed()/way.length()));
+      }
+    }
   updateMatrix();
   }
 
@@ -140,6 +153,7 @@ void Bullet::onCollide(zenkit::MaterialGroup matId) {
       wrld->addLandHitEffect(ItemMaterial(material),matId,obj->matrix());
       }
     }
+  addMark();
   Effect::onCollide(*wrld,vfx.handle(),obj->position(),nullptr,ow,spellId());
   vfx.setLooped(false);
   vfx.setPhysicsDisable();
@@ -149,12 +163,20 @@ void Bullet::onCollide(zenkit::MaterialGroup matId) {
 bool Bullet::onCollide(Npc& npc) {
   if(&npc==origin() || isFinished())
     return false;
+  if(focusFx!=nullptr && &npc!=victim)
+    return false;
 
   if(ow!=nullptr) {
     // no damage between ally npc's, only emit pfx effect
     const bool friendlyFire = &npc!=victim && wrld->script().isFriendlyFire(*ow, npc);
     if(!friendlyFire) {
-      if(isSpell())
+      if(focusFx!=nullptr) {
+        npc.takeDamage(*ow,this,focusFx,spellId());
+        // otherwise the effect of the collision sends it
+        if(focusFx->emFXCollDynPerc==nullptr || !focusFx->emFXCollDynPerc->sendAssessMagic)
+          npc.perceptionProcess(*ow,nullptr,0,PERC_ASSESSMAGIC);
+        }
+      else if(isSpell())
         npc.takeDamage(*ow,this,vfx.handle(),spellId()); else
         npc.takeDamage(*ow,this);
       }
@@ -165,6 +187,17 @@ bool Bullet::onCollide(Npc& npc) {
   wrld->runEffect(std::move(vfx));
 
   return true;
+  }
+
+void Bullet::addMark() {
+  // Gothic2.exe 0x495217: CREATEQUAD, userString has the texture, the size and the blending (always MUL in the mod)
+  const auto* fx = vfx.handle();
+  if(fx==nullptr || (fx->emActionCollStat & VisualFx::CreateQuad)==0 || fx->userString[0].empty() || obj->speed()<=0)
+    return;
+  const auto dir = Vec3::normalize(obj->direction());
+  const auto hit = wrld->physic()->ray(obj->position()-dir*10.f, obj->position()+dir*500.f);
+  if(hit.hasCol)
+    wrld->addBurnMark(hit.v, hit.surfaceNormal, Parser::loadVec2(fx->userString[1]).x, fx->userString[0]);
   }
 
 void Bullet::updateMatrix() {
