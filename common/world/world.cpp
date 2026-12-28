@@ -795,6 +795,10 @@ void World::setMobRoutine(gtime time, std::string_view scheme, int32_t state) {
   wobj.setMobRoutine(time,scheme,state);
   }
 
+void World::setObjectRoutine(gtime time, std::string_view object, int32_t state) {
+  wobj.setObjectRoutine(time,object,state);
+  }
+
 void World::marchInteractives(DbgPainter &p) const {
   wobj.marchInteractives(p);
   }

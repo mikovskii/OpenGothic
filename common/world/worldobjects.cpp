@@ -199,6 +199,9 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
       i.curState = s;
       }
     }
+  objSchedule.tick(owner.time(),[this](std::string_view object, int32_t state){
+    switchObject(object,state!=0);
+    });
 
   collisionZn.erase(std::remove_if(collisionZn.begin(), collisionZn.end(), [](CollisionZone* b){
     return b==nullptr;
@@ -973,6 +976,12 @@ void WorldObjects::setMobRoutine(gtime time, std::string_view scheme, int32_t st
 
   for(auto& i:routines) {
     if(i.scheme==scheme) {
+      // scripts add the same entries again on every load
+      for(auto& e:i.routines)
+        if(e.time==time) {
+          e.state = state;
+          return;
+          }
       i.routines.push_back(r);
       std::sort(i.routines.begin(),i.routines.end(),[](const MobRoutine& l, const MobRoutine& r){
         return l.time<r.time;
@@ -984,6 +993,10 @@ void WorldObjects::setMobRoutine(gtime time, std::string_view scheme, int32_t st
   st.scheme = scheme;
   st.routines.push_back(r);
   routines.emplace_back(std::move(st));
+  }
+
+void WorldObjects::setObjectRoutine(gtime time, std::string_view object, int32_t state) {
+  objSchedule.add(time,object,state);
   }
 
 void WorldObjects::sendPassivePerc(Npc &self, Npc &other, Npc* victim, Item* itm, int32_t perc) {
@@ -1049,6 +1062,7 @@ void WorldObjects::passivePerceptionProcess(PerceptionMsg& msg, Npc& npc, Npc& p
 
 void WorldObjects::resetPositionToTA() {
   resetPending = true;
+  objSchedule.restart(); // objects are reset below
   for(auto& r:routines)
     r.curState = 0;
 
@@ -1124,6 +1138,15 @@ void WorldObjects::finishReset(size_t maxFar) {
 void WorldObjects::setMobState(std::string_view scheme, int32_t st) {
   for(auto& i:rootVobs)
     i->setMobState(scheme,st);
+  }
+
+void WorldObjects::switchObject(std::string_view object, bool on) {
+  for(auto& i:interactiveObj)
+    if(i->tag()==object) {
+      i->switchState(on);
+      return;
+      }
+  triggerEvent(TriggerEvent(std::string(object),"",owner.tickCount(),on ? TriggerEvent::T_Trigger : TriggerEvent::T_Untrigger));
   }
 
 template<class T>

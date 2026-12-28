@@ -507,6 +507,16 @@ bool Interactive::setMobState(std::string_view scheme, int32_t st) {
   return false;
   }
 
+void Interactive::switchState(bool on) {
+  // oCMobFire::OnTrigger, oCMobFire::OnUntrigger
+  if(on==(state>0))
+    return;
+  string_frm name("S_S",on ? 1 : 0);
+  visual.startAnimAndGet(name,world.tickCount());
+  loopState = false;
+  setState(on ? 1 : 0);
+  }
+
 void Interactive::invokeStateFunc(Npc& npc) {
   if(onStateFunc.empty() || state<0)
     return;

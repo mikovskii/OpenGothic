@@ -55,6 +55,7 @@ class Interactive : public Vob {
     int32_t             stateId() const { return state; }
     int32_t             stateCount() const { return stateNum; }
     bool                setMobState(std::string_view scheme,int32_t st) override;
+    void                switchState(bool on);
     void                emitTriggerEvent(TriggerEvent::Type type) const;
     void                emitSoundEffect(std::string_view sound, float range, bool freeSlot);
     std::string_view    schemeName() const;

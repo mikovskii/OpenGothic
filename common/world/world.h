@@ -153,6 +153,7 @@ class World final {
     Interactive*         availableMob(const Npc &pl, std::string_view name);
     Interactive*         findInteractive(const Npc& pl);
     void                 setMobRoutine(gtime time, std::string_view scheme, int32_t state);
+    void                 setObjectRoutine(gtime time, std::string_view object, int32_t state);
 
     void                 marchInteractives(DbgPainter& p) const;
     void                 marchPoints      (DbgPainter& p) const;

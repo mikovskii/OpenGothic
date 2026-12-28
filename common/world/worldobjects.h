@@ -10,6 +10,7 @@
 
 #include "bullet.h"
 #include "spaceindex.h"
+#include "objectschedule.h"
 #include "game/gametime.h"
 #include "game/perceptionmsg.h"
 #include "game/constants.h"
@@ -140,6 +141,7 @@ class WorldObjects final {
 
     Interactive*   availableMob(const Npc& pl, std::string_view name);
     void           setMobRoutine(gtime time, std::string_view scheme, int32_t state);
+    void           setObjectRoutine(gtime time, std::string_view object, int32_t state);
 
     void           sendPassivePerc  (Npc& self, Npc& other, Npc* victim, Item* itm, int32_t perc);
     void           sendImmediatePerc(Npc& self, Npc& other, Npc& victim, Item* itm, int32_t perc);
@@ -178,6 +180,7 @@ class WorldObjects final {
     std::vector<StaticObj*>            objStatic;
     std::vector<std::unique_ptr<Item>> itemArr;
     std::list<MobStates>               routines;
+    ObjectSchedule                     objSchedule; // not saved: scripts fill it again on every load
 
     std::list<Bullet>                  bullets;
     std::vector<EffectState>           effects;
@@ -205,6 +208,7 @@ class WorldObjects final {
     bool testObj(T &src, const Npc &pl, const SearchOpt& opt, float& rlen);
 
     void             setMobState(std::string_view scheme, int32_t st);
+    void             switchObject(std::string_view object, bool on);
     void             passivePerceptionProcess(PerceptionMsg& msg, Npc& npc, Npc& pl);
 
     void             tickNear(uint64_t dt);
