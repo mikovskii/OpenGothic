@@ -46,13 +46,10 @@ void FightAlgo::fillQueue(Npc &npc, Npc &tg, GameScript& owner) {
 
   const bool focus = isInFocusAngle(npc,tg);
 
-  if(tg.isPrehit() && isInWRange(tg,npc,owner) && isInFocusAngle(tg,npc) && focus){
-    if(tg.bodyStateMasked()==BS_RUN)
-      if(fillQueue(owner,ai.enemy_stormprehit))
-        return;
-    if(fillQueue(owner,ai.enemy_prehit))
-      return;
-    }
+  const bool strike = isStrikeAt(npc,tg,owner);
+  reaction.start(strike);
+  if(strike && fillReaction(npc,tg,owner))
+    return;
 
   if(ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H) {
     if(isInWRange(npc,tg,owner)) {
@@ -94,6 +91,17 @@ void FightAlgo::fillQueue(Npc &npc, Npc &tg, GameScript& owner) {
     return;
 
   fillQueue(owner,ai.my_w_nofocus);
+  }
+
+bool FightAlgo::fillReaction(Npc& npc, const Npc& tg, GameScript& owner) {
+  auto& ai = Gothic::fai()[size_t(npc.handle().fight_tactic)];
+  if(tg.bodyStateMasked()==BS_RUN && fillQueue(owner,ai.enemy_stormprehit))
+    return true;
+  return fillQueue(owner,ai.enemy_prehit);
+  }
+
+bool FightAlgo::isStrikeAt(const Npc& npc, const Npc& tg, GameScript& owner) const {
+  return tg.isPrehit() && isInWRange(tg,npc,owner) && isInFocusAngle(tg,npc) && isInFocusAngle(npc,tg);
   }
 
 bool FightAlgo::fillQueue(GameScript& owner, const zenkit::IFightAi& src) {
@@ -198,6 +206,20 @@ bool FightAlgo::fetchInstructions(Npc &npc, Npc &tg, GameScript& owner) {
     return false;
   nextFromQueue(npc,tg,owner);
   return true;
+  }
+
+bool FightAlgo::fetchReaction(Npc& npc, Npc& tg, GameScript& owner) {
+  if(!reaction.start(isStrikeAt(npc,tg,owner)))
+    return false;
+  const auto prev = queueId;
+  if(!fillReaction(npc,tg,owner) || !FightReaction::isReplacing(queueId,npc.bodyStateMasked()==BS_RUN)) {
+    queueId = prev;
+    return false;
+    }
+  for(auto& i:tr)
+    i = MV_NULL;
+  nextFromQueue(npc,tg,owner);
+  return hasInstructions();
   }
 
 void FightAlgo::consumeAction() {

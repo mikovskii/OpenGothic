@@ -3,6 +3,7 @@
 
 #include "game/fightseries.h"
 #include "game/fightrange.h"
+#include "game/fightreaction.h"
 
 using Move = zenkit::FightAiMove;
 
@@ -48,5 +49,19 @@ int main() {
   assert( FightRange::isFar(true, false));
   assert(!FightRange::isFar(true, true));
   assert(!FightRange::isFar(false,false));
+
+  // one answer to a strike, the next strike gets a new one
+  FightReaction r;
+  assert(!r.start(false));
+  assert( r.start(true));
+  assert(!r.start(true));
+  assert(!r.start(false));
+  assert( r.start(true));
+  assert( FightReaction::isReplacing(Move::PARRY,true));
+  assert( FightReaction::isReplacing(Move::JUMP_BACK,true));
+  assert( FightReaction::isReplacing(Move::STRAFE,false));
+  assert(!FightReaction::isReplacing(Move::STRAFE,true));
+  assert(!FightReaction::isReplacing(Move::WAIT,false));
+  assert(!FightReaction::isReplacing(Move::NOP,false));
   return 0;
   }

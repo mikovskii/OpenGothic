@@ -4,6 +4,8 @@
 #include <zenkit/addon/daedalus.hh>
 #include <Tempest/Vec>
 
+#include "fightreaction.h"
+
 class Npc;
 class GameScript;
 class Serialize;
@@ -44,6 +46,7 @@ class FightAlgo final {
     bool   hasInstructions() const;
     bool   isStationary(Npc& npc) const;
     bool   fetchInstructions(Npc &npc, Npc &tg, GameScript& owner);
+    bool   fetchReaction(Npc &npc, Npc &tg, GameScript& owner);
     float  qDistTo(const Npc& npc, const Npc& tg) const;
 
     float  baseDistance           (const Npc &npc, const Npc &tg, GameScript &owner) const;
@@ -63,6 +66,8 @@ class FightAlgo final {
   private:
     void   fillQueue(Npc &npc, Npc &tg, GameScript& owner);
     bool   fillQueue(GameScript& owner, const zenkit::IFightAi& src);
+    bool   fillReaction(Npc &npc, const Npc &tg, GameScript& owner);
+    bool   isStrikeAt(const Npc &npc, const Npc &tg, GameScript& owner) const;
 
     static bool   angleTest(const Npc& npc, const Npc& tg, float cosMax);
     static float  weaponRange(GameScript &owner,const Npc &npc);
@@ -70,4 +75,5 @@ class FightAlgo final {
     zenkit::FightAiMove queueId = zenkit::FightAiMove::NOP;
     Action              tr   [MV_MAX]={};
     bool                hitFlg=false;
+    FightReaction       reaction;
   };

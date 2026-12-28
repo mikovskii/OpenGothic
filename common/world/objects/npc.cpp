@@ -1709,6 +1709,15 @@ bool Npc::implAttack(uint64_t dt) {
     return true;
     }
 
+  if((ws==WeaponState::Fist || ws==WeaponState::W1H || ws==WeaponState::W2H) && (bs==BS_RUN || bs==BS_STAND) &&
+     faiWaitTime>=owner.tickCount() && waitTime<owner.tickCount() && !visual.pose().isAttackAnim() &&
+     fghAlgo.fetchReaction(*this,*currentTarget,owner.script())) {
+    // the npc answers to a strike in the middle of a side step or a pause
+    if(bs==BS_RUN)
+      visual.interrupt();
+    faiWaitTime = 0;
+    }
+
   if(!fghAlgo.hasInstructions())
     return false;
 
