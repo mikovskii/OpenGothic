@@ -53,6 +53,7 @@ class DirectMemory {
     bool        setMusicZone(std::string_view zone, uint8_t tags);
     void        setNpcFocus(Npc& npc, Interactive* focus, int pickLockProgress);
     void        setNpcFocus(Npc& npc, Npc* focus);
+    Item*       telekinesisTarget() { return worldItem(telekinesisItem); }
     void        setItemFocus(Item* item);
     void        clearNpcFocus(Npc& npc);
     void        invalidateNpcFocus(Npc& npc);

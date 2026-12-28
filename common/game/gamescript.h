@@ -100,6 +100,7 @@ class GameScript final {
     auto         renderedItems() const -> const std::vector<ScriptItem>&;
     void         setNpcFocus(Npc& npc, Npc* focus);
     void         setItemFocus(Item* item);
+    Item*        telekinesisTarget();
     void         invalidateNpcFocus(Npc& npc);
     void         probeNpcFocus(Npc& npc, bool restored);
     int          focusBarY(int height);

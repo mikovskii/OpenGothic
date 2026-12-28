@@ -366,6 +366,8 @@ void PfxBucket::init(PfxBucket::Block& block, ImplEmitter& emitter, size_t parti
           break;
           }
         }
+      if(emitter.targetPos.has_value())
+        targetPos = *emitter.targetPos;
       p.dir += targetPos - (emitter.pos+p.pos);
       break;
     }

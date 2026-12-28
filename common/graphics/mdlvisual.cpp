@@ -217,6 +217,18 @@ void MdlVisual::setMagicWeaponKey(World& owner, SpellFxKey key, int32_t keyLvl) 
   pfx.view.setKey(owner,key,keyLvl);
   }
 
+void MdlVisual::setInvestEffect(Effect&& fx) {
+  invest = std::move(fx);
+  invest.setMesh(&view);
+  if(skeleton!=nullptr)
+    invest.bindAttaches(*skInst,*skeleton);
+  invest.setObjMatrix(pos);
+  }
+
+void MdlVisual::setInvestTarget(const Vec3& p) {
+  invest.setTargetPos(p);
+  }
+
 bool MdlVisual::setSlotItem(MeshObjects::Mesh &&itm, std::string_view bone) {
   if(bone.empty() || skeleton==nullptr)
     return false;
@@ -1006,6 +1018,7 @@ void MdlVisual::rebindAttaches(const Skeleton& to) {
   for(auto& i:effects)
     i.view.bindAttaches(*skInst,to);
   pfx.view.bindAttaches(*skInst,to);
+  invest.bindAttaches(*skInst,to);
   hnpcVisual.view.bindAttaches(*skInst,to);
   }
 
@@ -1029,6 +1042,7 @@ void MdlVisual::syncAttaches() {
     // i.view.setTarget(targetPos);
     }
   pfx.view.setObjMatrix(pos);
+  invest.setObjMatrix(pos);
   hnpcVisual.view.setObjMatrix(pos);
   if(torch.view!=nullptr) {
     auto& pose = *skInst;

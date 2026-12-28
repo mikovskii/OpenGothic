@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <Tempest/VertexBuffer>
 #include <vector>
 #include <random>
@@ -33,6 +34,7 @@ class PfxBucket {
       bool          isLoop       = false;
 
       const Npc*    targetNpc    = nullptr;
+      std::optional<Tempest::Vec3> targetPos; // particles fly to this point, if any
 
       const PfxEmitterMesh* mesh = nullptr;
       const Pose*           pose = nullptr;

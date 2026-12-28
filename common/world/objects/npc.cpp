@@ -12,6 +12,7 @@
 #include "utils/string_frm.h"
 #include "world/objects/interactive.h"
 #include "world/objects/item.h"
+#include "world/focus.h"
 #include "world/world.h"
 #include "utils/versioninfo.h"
 #include "utils/fileext.h"
@@ -605,6 +606,7 @@ void Npc::checkHealth(bool allowUnconscious, HitSound sndMask) {
 
 void Npc::onNoHealth(bool death, HitSound sndMask) {
   const bool drop = owner.script().dropsWeapon(*this,death);
+  stopInvestEffects();
   invent.switchActiveWeapon(*this,Item::NSLOT);
   if(drop) {
     visual.dropWeapon(*this);
@@ -4342,6 +4344,11 @@ Npc::BeginCastResult Npc::beginCastSpell() {
       if(!visual.startAnimSpell(*this,ani,true))
         Log::d("Couldn't start animation for spell '",currentSpellCast,"'");
       castLevel = CS_Invest_0;
+      if(code==SPL_NEXTLEVEL) {
+        // the level itself is unchanged: damage depends on it
+        visual.setMagicWeaponKey(owner,SpellFxKey::Invest,1);
+        startInvestEffects();
+        }
       return BeginCastResult::BC_Invest;
       }
     case SPL_SENDCAST: {
@@ -4357,7 +4364,76 @@ Npc::BeginCastResult Npc::beginCastSpell() {
   return BeginCastResult::BC_No;
   }
 
+void Npc::startInvestEffects() {
+  // oCVisualFX::InvestNext: both effects begin with the first next level of the spell
+  auto active = invent.getItem(currentSpellCast);
+  if(investActive || active==nullptr || !active->isSpellOrRune())
+    return;
+  const VisualFx* spell = owner.script().spellVfx(active->spellId());
+  if(spell==nullptr)
+    return;
+  investActive = true;
+
+  if(!spell->emFXInvestOrigin.empty())
+    if(auto* vfx = Gothic::inst().loadVisualFx(spell->emFXInvestOrigin)) {
+      Effect e(*vfx,owner,*this);
+      e.setActive(true);
+      e.setLooped(true);
+      visual.setInvestEffect(std::move(e));
+      // particles of telekinesis fly to the item
+      investToItem = isPlayer() && (vfx->emTrjMode & VisualFx::Trajectory::Target)!=0;
+      }
+
+  if(!spell->emFXInvestTarget.empty())
+    if(auto* vfx = Gothic::inst().loadVisualFx(spell->emFXInvestTarget)) {
+      Matrix4x4 at;
+      at.identity();
+      if(currentTarget!=nullptr) {
+        investOnNpc = true;
+        at.translate(currentTarget->centerPosition());
+        } else {
+        auto* mob = isPlayer() ? owner.findFocus(*this,Focus()).interactive : nullptr;
+        if(mob==nullptr)
+          return;
+        at = mob->transform();
+        }
+      investTarget = Effect(*vfx,owner,Vec3(at.at(3,0),at.at(3,1),at.at(3,2)));
+      investTarget.setObjMatrix(at);
+      investTarget.setActive(true);
+      investTarget.setLooped(true);
+      }
+  }
+
+void Npc::tickInvestEffects() {
+  if(!investActive)
+    return;
+  if(castLevel<CS_Invest_0 || castLevel>CS_Invest_Last) {
+    stopInvestEffects();
+    return;
+    }
+  if(investToItem)
+    if(auto* item = owner.script().telekinesisTarget())
+      visual.setInvestTarget(item->position());
+  if(investOnNpc && currentTarget!=nullptr) {
+    Matrix4x4 at;
+    at.identity();
+    at.translate(currentTarget->centerPosition());
+    investTarget.setObjMatrix(at);
+    }
+  }
+
+void Npc::stopInvestEffects() {
+  if(!investActive)
+    return;
+  investActive = false;
+  investOnNpc  = false;
+  investToItem = false;
+  investTarget = Effect();
+  visual.setInvestEffect(Effect());
+  }
+
 bool Npc::tickCast(uint64_t dt) {
+  tickInvestEffects();
   if(castLevel==CS_NoCast)
     return false;
 
@@ -4435,6 +4511,7 @@ bool Npc::tickCast(uint64_t dt) {
         if(castLvl<15)
           castLevel = CastState(castLevel+1);
         visual.setMagicWeaponKey(owner,SpellFxKey::Invest,castLvl+1);
+        startInvestEffects();
         }
       auto& spl = owner.script().spellDesc(active->spellId());
       castNextTime += uint64_t(spl.time_per_mana);

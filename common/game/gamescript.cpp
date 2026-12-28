@@ -1964,6 +1964,10 @@ void GameScript::setItemFocus(Item* item) {
     dma->setItemFocus(item);
   }
 
+Item* GameScript::telekinesisTarget() {
+  return dma!=nullptr ? dma->telekinesisTarget() : nullptr;
+  }
+
 int GameScript::focusBarY(int height) {
   return dma==nullptr ? 10 : dma->focusBarY(height);
   }

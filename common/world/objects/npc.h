@@ -454,6 +454,10 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    void      startInvestEffects();
+    void      tickInvestEffects();
+    void      stopInvestEffects();
+
     struct ItemTaken;
     struct Routine final {
       gtime            start;
@@ -633,6 +637,10 @@ class Npc final {
     CastState                      castLevel        = CS_NoCast;
     int32_t                        manaInvested     = 0;
     int32_t                        aiExpectedInvest = 1;
+    Effect                         investTarget;            // on the target of the spell
+    bool                           investActive     = false;
+    bool                           investOnNpc      = false;
+    bool                           investToItem     = false;
     size_t                         currentSpellCast = size_t(-1);
     uint64_t                       castNextTime     = 0;
     int32_t                        spellInfo        = 0;

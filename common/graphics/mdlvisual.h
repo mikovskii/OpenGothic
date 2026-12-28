@@ -61,6 +61,9 @@ class MdlVisual final {
     void                           setMagicWeapon(Effect&& spell, World& owner);
     void                           setMagicWeaponKey(World& owner, SpellFxKey key, int32_t keyLvl=0);
 
+    void                           setInvestEffect(Effect&& fx);
+    void                           setInvestTarget(const Tempest::Vec3& pos);
+
     void                           startEffect (World& owner, Effect&& pfx, int32_t slot, bool noSlot);
     void                           stopEffect  (const VisualFx& vfx);
     void                           stopEffect  (int32_t slot);
@@ -188,6 +191,7 @@ class MdlVisual final {
 
     std::vector<PfxSlot>           effects;
     PfxSlot                        pfx;
+    Effect                         invest; // around the caster, while mana is invested
 
     TorchSlot                      torch;
 
