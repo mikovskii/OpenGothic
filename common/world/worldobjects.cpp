@@ -700,8 +700,8 @@ void WorldObjects::onItemRemoved(const Item& itm) {
   owner.script().onWldItemRemoved(itm);
   }
 
-Bullet& WorldObjects::shootBullet(const Item& itmId, const Vec3& pos, const Vec3& dir, float tgRange, float speed) {
-  bullets.emplace_back(owner,itmId,pos);
+Bullet& WorldObjects::shootBullet(const Item& itmId, const Vec3& pos, const Vec3& dir, float tgRange, float speed, const ParticleFx* shown) {
+  bullets.emplace_back(owner,itmId,pos,shown);
   auto& b = bullets.back();
 
   const float rgnBias = 0.f;

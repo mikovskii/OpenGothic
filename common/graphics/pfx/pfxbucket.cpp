@@ -151,6 +151,7 @@ size_t PfxBucket::allocEmitter() {
     auto& b = impl[i];
     if(b.st==S_Free) {
       b.st = S_Inactive;
+      b.gravity.reset();
       return i;
       }
     }
@@ -407,7 +408,7 @@ void PfxBucket::tick(Block& sys, ImplEmitter& emitter, size_t particle, uint64_t
   ps.life  = uint16_t(ps.life-dt);
   if(decl.flyCollDet==ParticleFx::Collision::None) {
     ps.pos  += (ps.dir + windVelocity())*dtF;
-    ps.dir  += decl.flyGravity*dtF;
+    ps.dir  += emitter.gravity.value_or(decl.flyGravity)*dtF;
     }
   else if(!tickCollision(ps,emitter,dtF)) {
     ps.life = 0;
@@ -428,11 +429,13 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
   if(ps.rest)
     return true;
 
+  const Vec3 gravity = emitter.gravity.value_or(decl.flyGravity);
+
   const Vec3 origin = decl.useEmittersFOR ? emitter.pos : Vec3();
   if(ps.freeTime<=0) {
     const float t   = std::min(rayTime, float(ps.life)+dt);
     ps.wind = windVelocity();
-    const Vec3  way = (ps.dir + ps.wind)*t + decl.flyGravity*(0.5f*t*t);
+    const Vec3  way = (ps.dir + ps.wind)*t + gravity*(0.5f*t*t);
     const Vec3  at  = origin+ps.pos;
     if(way.quadLength()<1.f || (at-parent.viewerPos).quadLength()>CollisionRange*CollisionRange) {
       ps.freeTime = t;
@@ -454,7 +457,7 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
   ps.freeTime -= dt;
   if(!ps.willHit || ps.freeTime>0) {
     ps.pos += (ps.dir + ps.wind)*dt;
-    ps.dir += decl.flyGravity*dt;
+    ps.dir += gravity*dt;
     return true;
     }
 
@@ -477,7 +480,7 @@ bool PfxBucket::tickCollision(ParState& ps, ImplEmitter& emitter, float dt) {
       const float k = decl.flyCollDet==ParticleFx::Collision::Bounce ? 0.6f : 1.6f;
       ps.dir = (ps.dir - ps.hitNormal*(2.f*Vec3::dotProduct(ps.dir,ps.hitNormal)))*k;
       // too slow to leave the ground again
-      if(k<1.f && ps.hitNormal.y>0.6f && ps.dir.length()<0.03f && decl.flyGravity.y<0) {
+      if(k<1.f && ps.hitNormal.y>0.6f && ps.dir.length()<0.03f && gravity.y<0) {
         ps.dir  = Vec3();
         ps.rest = true;
         }

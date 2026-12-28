@@ -19,12 +19,17 @@ Effect::Effect(const VisualFx& vfx, World& owner, const Npc& src, SpellFxKey key
   :Effect(vfx, owner, src.centerPosition(), key) {
   }
 
-Effect::Effect(const VisualFx& v, World& owner, const Vec3& inPos, SpellFxKey k) {
+Effect::Effect(const VisualFx& v, World& owner, const Vec3& inPos, SpellFxKey k, const ParticleFx* visual) {
   root      = &v;
+  shown     = visual;
   nodeSlot  = root->emTrjOriginNode;
   pos.identity();
   pos.translate(inPos);
-  setKey(owner,k);
+  if(root->emFXTriggerDelay>0) {
+    delay      = root->emFXTriggerDelay;
+    delayWorld = &owner;
+    }
+  applyKey(owner,k,root->key(k));
   }
 
 Effect::~Effect() {
@@ -57,15 +62,26 @@ void Effect::setupPfx(World& owner) {
     uint64_t emFXLifeSpan = root->emFXLifeSpan;
     if(key!=nullptr && key->emFXLifeSpan!=0)
       emFXLifeSpan = key->emFXLifeSpan;
+    // Gothic2.exe 0x496eab: the life span includes the delay
+    if(emFXLifeSpan>root->emFXTriggerDelay)
+      emFXLifeSpan -= root->emFXTriggerDelay;
     gfx = owner.addGlobalEffect(root->visName_S,emFXLifeSpan,root->userString, zenkit::IEffectBase::user_string_count);
     return;
     }
 
-  const ParticleFx* pfxDecl = Gothic::inst().loadParticleFx(root->visName_S);
-  if(key!=nullptr && key->visName!=nullptr)
-    pfxDecl = key->visName;
+  // Gothic2.exe 0x48ddc0: a key without a visual changes the emitter, that is already shown
+  if(key!=nullptr && key->visName==nullptr && shown!=nullptr && !pfx.isEmpty() && !key->changesParticles()) {
+    if(key->pfx_flyGravity.has_value())
+      pfx.setGravity(*key->pfx_flyGravity);
+    return;
+    }
 
-  pfxDecl = Gothic::inst().loadParticleFx(pfxDecl,key);
+  if(key!=nullptr && key->visName!=nullptr)
+    shown = key->visName;
+  else if(shown==nullptr)
+    shown = Gothic::inst().loadParticleFx(root->visName_S);
+
+  auto pfxDecl = Gothic::inst().loadParticleFx(shown,key);
   if(pfxDecl==nullptr)
     return;
 
@@ -102,6 +118,20 @@ void Effect::tick(uint64_t dt) {
 
   if(root==nullptr)
     return;
+
+  if(delay>0) {
+    // Gothic2.exe 0x498b70
+    delay -= std::min(delay,dt);
+    if(delay==0) {
+      setupPfx      (*delayWorld);
+      setupLight    (*delayWorld);
+      setupSfx      (*delayWorld);
+      setupCollision(*delayWorld);
+      if(target!=nullptr)
+        pfx.setTarget(target);
+      syncAttachesSingle(pos);
+      }
+    }
 
   Vec3 vel = root->emSelfRotVel;
   if(key!=nullptr)
@@ -219,7 +249,16 @@ void Effect::setKey(World& owner, SpellFxKey k, int32_t keyLvl) {
   if(root==nullptr)
     return;
 
-  key = root->key(k,keyLvl);
+  const auto* nextKey = root->key(k,keyLvl);
+  if(k==SpellFxKey::Open || k==SpellFxKey::Init)
+    shown = nullptr; // from the beginning: the effect of the hand is used again for the next spell
+  else if(nextKey==nullptr)
+    return;
+  applyKey(owner,k,nextKey);
+  }
+
+void Effect::applyKey(World& owner, SpellFxKey k, const VisualFx::Key* nextKey) {
+  key = nextKey;
 
   const VisualFx* vfx = root->emFXCreate;
   if(key!=nullptr && key->emCreateFXID!=nullptr)
@@ -238,10 +277,12 @@ void Effect::setKey(World& owner, SpellFxKey k, int32_t keyLvl) {
     next.reset(nullptr);
     }
 
-  setupPfx      (owner);
-  setupLight    (owner);
-  setupSfx      (owner);
-  setupCollision(owner);
+  if(delay==0) {
+    setupPfx      (owner);
+    setupLight    (owner);
+    setupSfx      (owner);
+    setupCollision(owner);
+    }
   syncAttachesSingle(pos);
   }
 
@@ -287,6 +328,12 @@ bool Effect::isAlive() const {
 void Effect::setPhysicsDisable() {
   noPhysics = true;
   pfx.setPhysicsDisable();
+  }
+
+void Effect::stopEmission() {
+  if(next!=nullptr)
+    next->stopEmission();
+  pfx.setActive(false);
   }
 
 void Effect::bindAttaches(const Pose& p, const Skeleton& to) {

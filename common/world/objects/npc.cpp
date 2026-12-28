@@ -3594,7 +3594,7 @@ void Npc::commitSpell() {
     // NOTE: use pfx_ppsIsLoopingChg ?
     const VisualFx* vfx = owner.script().spellVfx(splId);
     if(vfx!=nullptr) {
-      auto e = Effect(*vfx,owner,Vec3(x,y,z),SpellFxKey::Cast);
+      auto e = Effect(*vfx,owner,Vec3(x,y,z),SpellFxKey::Cast,spellParticles());
       e.setOrigin(this);
       e.setTarget((currentTarget==nullptr) ? this : currentTarget);
       e.setSpellId(splId,owner);
@@ -4566,6 +4566,10 @@ void Npc::endCastSpell(bool playerCtrl) {
 
 void Npc::setActiveSpellInfo(int32_t info) {
   spellInfo = info;
+  }
+
+const ParticleFx* Npc::spellParticles() const {
+  return visual.magicWeaponParticles();
   }
 
 int32_t Npc::activeSpellLevel() const {

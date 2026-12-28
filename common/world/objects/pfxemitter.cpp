@@ -97,6 +97,13 @@ void PfxEmitter::setTargetPos(const Vec3& pos) {
   bucket->get(id).targetPos = pos;
   }
 
+void PfxEmitter::setGravity(const Vec3& g) {
+  if(bucket==nullptr)
+    return;
+  std::lock_guard<std::recursive_mutex> guard(bucket->parent.sync);
+  bucket->get(id).gravity = g;
+  }
+
 void PfxEmitter::setDirection(const Matrix4x4& d) {
   if(bucket==nullptr)
     return;

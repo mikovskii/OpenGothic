@@ -54,6 +54,12 @@ VisualFx::Key::Key(const zenkit::IParticleEffectEmitKey& k) {
   emFXLifeSpan            = k.em_fx_lifespan<0 ? 0 : uint64_t(k.em_fx_lifespan*1000.f);
   }
 
+bool VisualFx::Key::changesParticles() const {
+  return pfx_ppsValue>0 || pfx_shpDim.has_value() || pfx_shpIsVolumeChg || pfx_shpScaleFPS>0 || pfx_shpDistribWalkSpeed!=0 ||
+         pfx_shpOffsetVec.has_value() || !pfx_shpDistribType_S.empty() || !pfx_dirMode_S.empty() || !pfx_dirFOR_S.empty() ||
+         !pfx_dirModeTargetFOR_S.empty() || !pfx_dirModeTargetPos_S.empty() || pfx_velAvg>0 || pfx_lspPartAvg>0 || pfx_visAlphaStart>0;
+  }
+
 VisualFx::VisualFx(const zenkit::IEffectBase& fx, zenkit::DaedalusVm& vm, std::string_view name) {
   visName_S                = fx.vis_name_s;
   visSize                  = Parser::loadVec2(fx.vis_size_s);

@@ -60,6 +60,7 @@ class MdlVisual final {
     void                           dropShield    (Npc& owner);
 
     void                           setMagicWeapon(Effect&& spell, World& owner);
+    const ParticleFx*              magicWeaponParticles() const { return pfx.view.shownParticles(); }
     void                           setMagicWeaponKey(World& owner, SpellFxKey key, int32_t keyLvl=0);
 
     void                           setInvestEffect(Effect&& fx);

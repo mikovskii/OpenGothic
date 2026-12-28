@@ -11,7 +11,7 @@
 
 using namespace Tempest;
 
-Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos)
+Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos, const ParticleFx* shown)
   :wrld(&owner) {
   obj = wrld->physic()->bulletObj(this);
   if(itm.isSpellOrRune()) {
@@ -23,7 +23,7 @@ Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos)
     int32_t id = itm.spellId();
     const VisualFx* vfx = owner.script().spellVfx(id);
     if(vfx!=nullptr) {
-      auto e = Effect(*vfx,owner,pos,SpellFxKey::Cast);
+      auto e = Effect(*vfx,owner,pos,SpellFxKey::Cast,shown);
       setView(std::move(e));
       }
     } else {
@@ -155,6 +155,8 @@ void Bullet::onCollide(zenkit::MaterialGroup matId) {
     }
   addMark();
   Effect::onCollide(*wrld,vfx.handle(),obj->position(),nullptr,ow,spellId());
+  vfx.setKey(*wrld,SpellFxKey::Collide);
+  vfx.stopEmission(); // Gothic2.exe 0x496f84
   vfx.setLooped(false);
   vfx.setPhysicsDisable();
   wrld->runEffect(std::move(vfx));
@@ -182,6 +184,7 @@ bool Bullet::onCollide(Npc& npc) {
       }
     }
   vfx.setKey(*wrld,SpellFxKey::Collide);
+  vfx.stopEmission();
   vfx.setLooped(false);
   vfx.setPhysicsDisable();
   wrld->runEffect(std::move(vfx));

@@ -295,6 +295,8 @@ class Npc final {
     void      endCastSpell(bool playerCtrl = false);
     void      setActiveSpellInfo(int32_t info);
     int32_t   activeSpellLevel() const;
+    //! particles of the spell in the hand: invested spells look different
+    const ParticleFx* spellParticles() const;
     bool      aimBow();
     bool      shootBow(Interactive* focOverride = nullptr);
     bool      isAimBow() const;

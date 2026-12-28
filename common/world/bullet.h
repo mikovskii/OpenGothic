@@ -15,7 +15,7 @@ class Npc;
 class Bullet final : public DynamicWorld::BulletCallback {
   public:
     Bullet()=default;
-    Bullet(World &owner, const Item &itm, const Tempest::Vec3& pos);
+    Bullet(World &owner, const Item &itm, const Tempest::Vec3& pos, const ParticleFx* shown=nullptr);
     Bullet(World &owner, const VisualFx& vfx, int32_t spellId, const Tempest::Vec3& pos);
     Bullet(Bullet&&)=default;
     ~Bullet() override;

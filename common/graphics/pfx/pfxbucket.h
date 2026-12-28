@@ -36,6 +36,8 @@ class PfxBucket {
       const Npc*    targetNpc    = nullptr;
       std::optional<Tempest::Vec3> targetPos; // particles fly to this point, if any
 
+      std::optional<Tempest::Vec3> gravity;   // set by a key of the effect for all particles
+
       const PfxEmitterMesh* mesh = nullptr;
       const Pose*           pose = nullptr;
 

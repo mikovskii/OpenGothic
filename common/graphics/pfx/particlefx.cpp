@@ -115,12 +115,20 @@ ParticleFx::ParticleFx(const zenkit::IParticleEffect& src, std::string_view name
 ParticleFx::ParticleFx(const ParticleFx& proto, const VisualFx::Key& key)
   :ParticleFx(proto) {
   shpDim              = key.pfx_shpDim.value_or(shpDim);
-  shpIsVolume         = key.pfx_shpIsVolumeChg!=0;
+  // Gothic2.exe 0x48ddc0: zero means no change, the flag of the volume is switched
+  if(key.pfx_shpIsVolumeChg!=0)
+    shpIsVolume       = !shpIsVolume;
+
+  if(key.pfx_ppsValue>0)
+    ppsValue          = key.pfx_ppsValue;
+
+  flyGravity          = key.pfx_flyGravity.value_or(flyGravity);
 
   if(key.pfx_shpScaleFPS>0)
     shpScaleFPS       = key.pfx_shpScaleFPS;
 
-  shpDistribWalkSpeed = key.pfx_shpDistribWalkSpeed;
+  if(key.pfx_shpDistribWalkSpeed!=0)
+    shpDistribWalkSpeed = key.pfx_shpDistribWalkSpeed;
   shpOffsetVec        = key.pfx_shpOffsetVec.value_or(shpOffsetVec);
   if(!key.pfx_shpDistribType_S.empty())
     shpDistribType    = loadDistribType(key.pfx_shpDistribType_S);

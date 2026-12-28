@@ -22,12 +22,13 @@ class Effect final {
     Effect(Effect&&) = default;
     Effect(PfxEmitter&& pfx, std::string_view node);
     Effect(const VisualFx& vfx, World& owner, const Npc& src,           SpellFxKey key = SpellFxKey::Count);
-    Effect(const VisualFx& vfx, World& owner, const Tempest::Vec3& pos, SpellFxKey key = SpellFxKey::Count);
+    Effect(const VisualFx& vfx, World& owner, const Tempest::Vec3& pos, SpellFxKey key = SpellFxKey::Count, const ParticleFx* shown = nullptr);
     ~Effect();
 
     Effect&  operator = (Effect&&) = default;
     bool     is(const VisualFx& vfx) const;
     const VisualFx* handle() const { return root; }
+    const ParticleFx* shownParticles() const { return shown; }
 
     void     tick(uint64_t dt);
 
@@ -47,11 +48,14 @@ class Effect final {
     uint64_t effectPrefferedTime() const;
     bool     isAlive() const;
     void     setPhysicsDisable();
+    //! no new particles, the living ones stay until the end of their life
+    void     stopEmission();
 
     void     bindAttaches  (const Pose& pose, const Skeleton& to);
     static void onCollide  (World& owner, const VisualFx* root, const Tempest::Vec3& pos, Npc* npc, Npc* other, int32_t splId);
 
   private:
+    void               applyKey(World& owner, SpellFxKey k, const VisualFx::Key* next);
     void               syncAttaches(const Tempest::Matrix4x4& pos);
     void               syncAttachesSingle(const Tempest::Matrix4x4& inPos);
     void               setupLight(World& owner);
@@ -62,6 +66,7 @@ class Effect final {
     const VisualFx::Key*  key  = nullptr;
     const VisualFx*       root = nullptr;
 
+    const ParticleFx*     shown = nullptr; // without the changes of the key
     PfxEmitter            pfx;
     Sound                 sfx;
     GlobalFx              gfx;
@@ -86,6 +91,9 @@ class Effect final {
     bool                  active    = false;
     bool                  looped    = false;
     bool                  noPhysics = false;
+
+    uint64_t              delay = 0;       // emFXTriggerDelay: time before the effect is visible
+    World*                delayWorld = nullptr;
 
     std::unique_ptr<Effect> next;
   };

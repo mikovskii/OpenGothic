@@ -97,6 +97,9 @@ class VisualFx final {
         float             emTrjEaseVel=0.f;
         bool              emCheckCollision=0;
         uint64_t          emFXLifeSpan=0;
+
+        //! false, if only the gravity is changed: it also works for the living particles
+        bool              changesParticles() const;
       private:
       };
 

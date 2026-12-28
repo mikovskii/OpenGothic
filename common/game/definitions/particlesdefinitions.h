@@ -4,6 +4,7 @@
 #include <zenkit/addon/daedalus.hh>
 
 #include <unordered_map>
+#include <map>
 #include <memory>
 #include <mutex>
 
@@ -24,7 +25,8 @@ class ParticlesDefinitions final {
     std::unique_ptr<zenkit::DaedalusVm> vm;
 
     std::unordered_map<std::string,          std::unique_ptr<ParticleFx>> pfx;
-    std::unordered_map<const VisualFx::Key*, std::unique_ptr<ParticleFx>> pfxKey;
+    // a key without a visual changes the particles, that are already shown
+    std::map<std::pair<const ParticleFx*,const VisualFx::Key*>, std::unique_ptr<ParticleFx>> pfxKey;
 
     const ParticleFx* implGet(std::string_view name, bool relaxed);
     const ParticleFx* implGet(const ParticleFx& base, const VisualFx::Key& key);

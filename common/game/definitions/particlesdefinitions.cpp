@@ -48,12 +48,13 @@ const ParticleFx* ParticlesDefinitions::implGet(std::string_view name, bool rela
   }
 
 const ParticleFx* ParticlesDefinitions::implGet(const ParticleFx& base, const VisualFx::Key& key) {
-  auto it = pfxKey.find(&key);
+  const auto id = std::make_pair(&base,&key);
+  auto       it = pfxKey.find(id);
   if(it!=pfxKey.end())
     return it->second.get();
 
   std::unique_ptr<ParticleFx> p{new ParticleFx(base,key)};
-  auto elt = pfxKey.insert(std::make_pair(&key,std::move(p)));
+  auto elt = pfxKey.insert(std::make_pair(id,std::move(p)));
 
   return elt.first->second.get();
   }
