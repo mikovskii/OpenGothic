@@ -117,6 +117,7 @@ class WorldObjects final {
     void           onItemRemoved(const Item& itm);
 
     Bullet&        shootBullet(const Item &itmId, const Tempest::Vec3& pos, const Tempest::Vec3& dir, float tgRange, float speed);
+    Bullet&        shootEffect(const VisualFx& vfx, int32_t spellId, const Tempest::Vec3& pos, const Tempest::Vec3& dir, float speed);
 
     void           addInteractive(Interactive*         obj);
     void           addStatic     (StaticObj*           obj);

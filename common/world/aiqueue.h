@@ -37,6 +37,7 @@ class AiQueue {
 
     size_t   size() const { return aiActions.size(); }
     void     clear();
+    Action   nextAction() const { return aiActions.empty() ? AI_None : aiActions.front().act; }
     void     pushBack (AiAction&& a);
     void     pushFront(AiAction&& a);
     AiAction pop();
@@ -101,6 +102,9 @@ class AiQueue {
     static AiAction aiPrintScreen(int time, std::string_view font, int x,int y, std::string_view msg);
     static AiAction aiSndPlay(std::string_view sound);
     static AiAction aiSndPlay3d(Npc& source, std::string_view sound);
+    static AiAction aiAimAt(Npc& target);
+    static AiAction aiStopAim();
+    static AiAction aiShootAt(Npc& target);
 
   private:
     std::deque<AiAction> aiActions;

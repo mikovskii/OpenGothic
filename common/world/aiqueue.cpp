@@ -489,3 +489,23 @@ AiQueue::AiAction AiQueue::aiSndPlay3d(Npc& source, std::string_view sound) {
   a.s0     = sound;
   return a;
   }
+
+AiQueue::AiAction AiQueue::aiAimAt(Npc& target) {
+  AiAction a;
+  a.act    = AI_AimAt;
+  a.target = &target;
+  return a;
+  }
+
+AiQueue::AiAction AiQueue::aiStopAim() {
+  AiAction a;
+  a.act = AI_StopAim;
+  return a;
+  }
+
+AiQueue::AiAction AiQueue::aiShootAt(Npc& target) {
+  AiAction a;
+  a.act    = AI_ShootAt;
+  a.target = &target;
+  return a;
+  }

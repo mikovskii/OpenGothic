@@ -901,6 +901,26 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
   return b;
   }
 
+void World::shootEffect(const VisualFx& vfx, Npc& npc, const Npc& target, int32_t damage, int32_t damageType) {
+  const auto pos = vfx.emTrjOriginNode.empty() ? npc.collosionCenter()    : npc.mapBone(vfx.emTrjOriginNode);
+  const auto to  = vfx.emTrjTargetNode.empty() ? target.collosionCenter() : target.mapBone(vfx.emTrjTargetNode);
+  if((to-pos).length()<=0.f)
+    return;
+
+  DamageCalculator::Damage dmg = {};
+  for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+    if((damageType&(1<<i))!=0)
+      dmg[i] = damage;
+
+  // spell id of an effect without a spell is zero, same as in oCVisualFX
+  auto& b = wobj.shootEffect(vfx,0,pos,to-pos,DynamicWorld::spellSpeed);
+  b.setOrigin(&npc);
+  b.setTarget(&target);
+  b.setVictim(&target);
+  b.setDamage(dmg);
+  b.setDamageType(damageType);
+  }
+
 Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, const Interactive* inter) {
   Tempest::Vec3 dir = {1.f,0.f,0.f};
   auto          pos = npc.mapWeaponBone();

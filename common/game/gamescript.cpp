@@ -333,6 +333,9 @@ void GameScript::initCommon() {
 
   bindExternal("ai_snd_play",                    &GameScript::ai_snd_play);
   bindExternal("ai_snd_play3d",                  &GameScript::ai_snd_play3d);
+  bindExternal("ai_aimat",                       &GameScript::ai_aimat);
+  bindExternal("ai_stopaim",                     &GameScript::ai_stopaim);
+  bindExternal("ai_shootat",                     &GameScript::ai_shootat);
   bindExternal("snd_play",                       &GameScript::snd_play);
   bindExternal("snd_play3d",                     &GameScript::snd_play3d);
 
@@ -2141,11 +2144,6 @@ void GameScript::wld_playeffect(std::string_view visual, std::shared_ptr<zenkit:
   if(aiProcessPolicy>=NpcProcessPolicy::AiFar2)
     return;
 
-  if(isProjectile!=0 || damageType!=0 || damage!=0 || effectLevel!=0) {
-    // TODO
-    Log::i("effect not implemented [",visual.data(),"]");
-    return;
-    }
   const VisualFx* vfx = Gothic::inst().loadVisualFx(visual);
   if(vfx==nullptr) {
     Log::i("invalid effect [",visual.data(),"]");
@@ -2157,6 +2155,16 @@ void GameScript::wld_playeffect(std::string_view visual, std::shared_ptr<zenkit:
 
   auto dstItm = findItemById(targetId);
   auto srcItm = findItemById(sourceId);
+
+  if(isProjectile!=0 && srcNpc!=nullptr && dstNpc!=nullptr) {
+    world().shootEffect(*vfx,*srcNpc,*dstNpc,damage,damageType);
+    return;
+    }
+  if(isProjectile!=0 || damageType!=0 || damage!=0 || effectLevel!=0) {
+    // TODO: the mod uses only projectiles between npc's
+    Log::i("effect not implemented [",visual.data(),"]");
+    return;
+    }
 
   if(srcNpc!=nullptr && dstNpc!=nullptr) {
     srcNpc->startEffect(*dstNpc,*vfx);
@@ -3928,6 +3936,26 @@ void GameScript::ai_snd_play(std::shared_ptr<zenkit::INpc> npcRef, std::string_v
   auto npc = findNpc(npcRef);
   if(npc!=nullptr && !fileS.empty())
     npc->aiPush(AiQueue::aiSndPlay(fileS));
+  }
+
+void GameScript::ai_aimat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef) {
+  auto target = findNpc(targetRef);
+  auto npc    = findNpc(npcRef);
+  if(npc!=nullptr && target!=nullptr)
+    npc->aiPushDialog(AiQueue::aiAimAt(*target));
+  }
+
+void GameScript::ai_stopaim(std::shared_ptr<zenkit::INpc> npcRef) {
+  auto npc = findNpc(npcRef);
+  if(npc!=nullptr)
+    npc->aiPushDialog(AiQueue::aiStopAim());
+  }
+
+void GameScript::ai_shootat(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> targetRef) {
+  auto target = findNpc(targetRef);
+  auto npc    = findNpc(npcRef);
+  if(npc!=nullptr && target!=nullptr)
+    npc->aiPushDialog(AiQueue::aiShootAt(*target));
   }
 
 void GameScript::ai_snd_play3d(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::INpc> sourceRef, std::string_view fileS) {

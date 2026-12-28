@@ -296,6 +296,7 @@ class Npc final {
     int32_t   activeSpellLevel() const;
     bool      aimBow();
     bool      shootBow(Interactive* focOverride = nullptr);
+    bool      isAimBow() const;
     bool      hasAmmunition() const;
 
     bool      isEnemy(const Npc& other) const;
@@ -517,6 +518,10 @@ class Npc final {
     auto      currentRoutine(bool assertWp = false) const -> const Routine&;
     gtime     endTime(const Routine& r) const;
 
+    int       implAimAt(const Npc& to, uint64_t dt); // 1: ready to shoot, 0: not yet, -1: never
+    void      tickAim(uint64_t dt);
+    void      stopAim();
+    bool      shootBow(Npc* target, Interactive* focOverride, bool scripted);
     bool      implPointAt(const Tempest::Vec3& to);
     bool      implLookAtWp(uint64_t dt);
     bool      implLookAtNpc(uint64_t dt);
@@ -658,6 +663,7 @@ class Npc final {
 
     const WayPoint*                currentLookAt=nullptr;
     Npc*                           currentLookAtNpc=nullptr;
+    Npc*                           aimTarget=nullptr;
     Npc*                           currentTarget  =nullptr;
     Npc*                           nearestEnemy   =nullptr;
     AiOuputPipe*                   outputPipe     =nullptr;

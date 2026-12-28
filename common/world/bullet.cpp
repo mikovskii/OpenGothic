@@ -32,6 +32,15 @@ Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos)
   setPosition(pos);
   }
 
+Bullet::Bullet(World& owner, const VisualFx& fx, int32_t spellId, const Vec3& pos)
+  :wrld(&owner) {
+  obj = wrld->physic()->bulletObj(this);
+  obj->setSpellId(spellId);
+  material = ItemMaterial::MAT_COUNT;
+  setView(Effect(fx,owner,pos,SpellFxKey::Cast));
+  setPosition(pos);
+  }
+
 Bullet::~Bullet() {
   vfx.setBullet(nullptr,*wrld);
   wrld->physic()->deleteObj(obj);
@@ -143,7 +152,7 @@ bool Bullet::onCollide(Npc& npc) {
 
   if(ow!=nullptr) {
     // no damage between ally npc's, only emit pfx effect
-    const bool friendlyFire = wrld->script().isFriendlyFire(*ow, npc);
+    const bool friendlyFire = &npc!=victim && wrld->script().isFriendlyFire(*ow, npc);
     if(!friendlyFire) {
       if(isSpell())
         npc.takeDamage(*ow,this,vfx.handle(),spellId()); else

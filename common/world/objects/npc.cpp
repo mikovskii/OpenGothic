@@ -2217,7 +2217,12 @@ DamageEvent Npc::damageEvent(Npc& other, const Bullet* b, const VisualFx* vfx, C
   for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
     if((spl.damage_type&(1<<i))!=0)
       hit.damage[i] = spl.damage_per_level;
-  if(b!=nullptr) {
+  if(b!=nullptr && b->damageType()!=0) {
+    hit.damageType    = b->damageType();
+    hit.spellCategory = int32_t(SpellCategory::SPELL_BAD);
+    hit.damage        = b->damage();
+    }
+  else if(b!=nullptr) {
     // A charged projectile keeps the damage of its level.
     const auto base = hit.damage.total();
     hit.damage = b->damage();
@@ -2249,6 +2254,10 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, const Col
     auto& spl  = owner.script().spellDesc(splId);
     splCat     = SpellCategory(spl.spell_type);
     damageType = spl.damage_type;
+    if(b!=nullptr && b->damageType()!=0) {
+      splCat     = SpellCategory::SPELL_BAD;
+      damageType = b->damageType();
+      }
     for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
       if((damageType&(1<<i))!=0)
         dmg[i] = spl.damage_per_level;
@@ -2615,8 +2624,10 @@ void Npc::tick(uint64_t dt) {
   if(tickCast(dt))
     return;
 
+  tickAim(dt);
+
   if(waitTime>=owner.tickCount() || aniWaitTime>=owner.tickCount() || outWaitTime>owner.tickCount()) {
-    if(!isPlayer() && go2.flag!=GT_Flee && faiWaitTime<owner.tickCount() && currentTarget!=nullptr) {
+    if(!isPlayer() && go2.flag!=GT_Flee && faiWaitTime<owner.tickCount() && currentTarget!=nullptr && aimTarget==nullptr) {
       implTurnToFai(*currentTarget,dt);
       }
     mvAlgo.tick(dt,MoveAlgo::WaitMove);
@@ -3146,6 +3157,36 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
         break;
       if(!implPointAt(act.target->position()))
         queue.pushFront(std::move(act));
+      break;
+      }
+    case AI_AimAt:
+      // Aiming goes on in parallel with other actions, until the end of the target or AI_StopAim.
+      aimTarget = act.target;
+      break;
+    case AI_StopAim:
+      stopAim();
+      break;
+    case AI_ShootAt: {
+      if(act.target==nullptr)
+        break;
+      auto      prev  = aimTarget;
+      const int ready = implAimAt(*act.target,dt);
+      if(ready>0 && shootBow(act.target,nullptr,true)) {
+        if(prev==nullptr)
+          setAnim(Anim::Idle);
+        break;
+        }
+      if(ready<0)
+        break;
+      if(weaponState()!=WeaponState::Bow && weaponState()!=WeaponState::CBow) {
+        // The original waits for a weapon forever, the scene would never end.
+        act.i0 += int(dt);
+        if(act.i0>MAX_WEAPON_WAIT) {
+          Log::e("AI_ShootAt: no bow in hands of \"",displayName(),"\"");
+          break;
+          }
+        }
+      queue.pushFront(std::move(act));
       break;
       }
     case AI_StopPointAt:{
@@ -4424,7 +4465,52 @@ bool Npc::aimBow() {
   return true;
   }
 
+bool Npc::isAimBow() const {
+  const auto bs = bodyStateMasked();
+  return bs==BS_AIMNEAR || bs==BS_AIMFAR;
+  }
+
+int Npc::implAimAt(const Npc& to, uint64_t dt) {
+  // same rules as in oCNpc::EV_AimAt
+  if(to.attribute(ATR_HITPOINTS)<=0)
+    return -1;
+  const auto ws = weaponState();
+  if(ws!=WeaponState::Bow && ws!=WeaponState::CBow)
+    return 0; // wait for a weapon
+  if(!hasAmmunition())
+    return -1;
+  const auto bs = bodyStateMasked();
+  if(bs!=BS_STAND && bs!=BS_AIMNEAR && bs!=BS_AIMFAR && bs!=BS_HIT)
+    return 0;
+  const bool turn = implTurnTo(to,AnimationSolver::TurnType::None,dt);
+  return (aimBow() && isAimBow() && !turn) ? 1 : 0;
+  }
+
+void Npc::tickAim(uint64_t dt) {
+  if(aimTarget==nullptr)
+    return;
+  if(isDown()) {
+    aimTarget = nullptr;
+    return;
+    }
+  const auto next = aiQueue.nextAction();
+  if(go2.flag!=GT_No || next==AI_TurnToNpc || next==AI_TurnAway || next==AI_WhirlToNpc)
+    return;
+  if(implAimAt(*aimTarget,dt)<0)
+    stopAim();
+  }
+
+void Npc::stopAim() {
+  aimTarget = nullptr;
+  if(isAimBow() && !isDown())
+    setAnim(Anim::Idle);
+  }
+
 bool Npc::shootBow(Interactive* focOverride) {
+  return shootBow(currentTarget,focOverride,false);
+  }
+
+bool Npc::shootBow(Npc* target, Interactive* focOverride, bool scripted) {
   auto active=invent.activeWeapon();
   if(active==nullptr)
     return false;
@@ -4446,7 +4532,9 @@ bool Npc::shootBow(Interactive* focOverride) {
   if(itm==nullptr)
     return false;
 
-  auto& b = owner.shootBullet(*itm,*this,currentTarget,focOverride);
+  auto& b = owner.shootBullet(*itm,*this,target,focOverride);
+  if(scripted)
+    b.setVictim(target);
 
   invent.delItem(size_t(munition),1,*this);
   b.setOrigin(this);
@@ -4950,6 +5038,8 @@ void Npc::clearAiQueue() {
   currentLookAt    = nullptr;
   currentLookAtNpc = nullptr;
   visual.setHeadRotation(0,0);
+  if(aimTarget!=nullptr)
+    stopAim();
 
   aiQueue.clear();
   aiQueueOverlay.clear();

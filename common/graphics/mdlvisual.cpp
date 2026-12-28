@@ -915,9 +915,10 @@ bool MdlVisual::startAnim(Npc &npc, WeaponState st) {
   const Animation::Sequence *sq = solver.solveAnim(st,fgtMode,run);
   if(sq==nullptr)
     return false;
-  if(skInst->startAnim(solver,sq,0,run ? BS_RUN : BS_STAND,Pose::NoHint,npc.world().tickCount()))
-    return true;
-  return false;
+  if(!skInst->startAnim(solver,sq,0,run ? BS_RUN : BS_STAND,Pose::NoHint,npc.world().tickCount()))
+    return false;
+  // A guard first has to stand straight: only the transition is started, the weapon is not drawn yet.
+  return skInst->isInAnim(sq);
   }
 
 void MdlVisual::setAnimRotate(Npc &npc, int dir) {

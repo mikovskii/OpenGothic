@@ -708,6 +708,14 @@ Bullet& WorldObjects::shootBullet(const Item& itmId, const Vec3& pos, const Vec3
   return b;
   }
 
+Bullet& WorldObjects::shootEffect(const VisualFx& vfx, int32_t spellId, const Vec3& pos, const Vec3& dir, float speed) {
+  bullets.emplace_back(owner,vfx,spellId,pos);
+  auto& b = bullets.back();
+  b.setDirection(Vec3::normalize(dir)*speed);
+  b.setTargetRange(vfx.emTrjTargetRange);
+  return b;
+  }
+
 Item *WorldObjects::addItem(size_t itemInstance, std::string_view at) {
   Item* item = nullptr;
   Tempest::Vec3 pos;

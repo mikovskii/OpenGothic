@@ -16,6 +16,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
   public:
     Bullet()=default;
     Bullet(World &owner, const Item &itm, const Tempest::Vec3& pos);
+    Bullet(World &owner, const VisualFx& vfx, int32_t spellId, const Tempest::Vec3& pos);
     Bullet(Bullet&&)=default;
     ~Bullet() override;
     Bullet& operator=(Bullet&&)=default;
@@ -41,12 +42,17 @@ class Bullet final : public DynamicWorld::BulletCallback {
     Npc*     origin() const;
 
     void     setTarget(const Npc* n);
+    // Npc chosen by a script: gets damage regardless of attitudes.
+    void     setVictim(const Npc* n) { victim=n; }
 
     Flg      flags()     const { return flg;  }
     ItemMaterial itemMaterial() const;
 
     auto     damage() const -> const DamageCalculator::Damage& { return dmg; }
     void     setDamage(DamageCalculator::Damage d) { dmg=d; }
+    // Damage types given by a script. Zero: types of the weapon or the spell.
+    int32_t  damageType() const { return dmgType; }
+    void     setDamageType(int32_t t) { dmgType=t; }
 
     float    critChance() const { return critCh; }
     void     setCritChance(float v) { critCh=v; }
@@ -68,8 +74,10 @@ class Bullet final : public DynamicWorld::BulletCallback {
     DynamicWorld::BulletBody* obj=nullptr;
     World*                    wrld=nullptr;
     Npc*                      ow=nullptr;
+    const Npc*                victim=nullptr; // only for comparison
 
     DamageCalculator::Damage  dmg        = {};
+    int32_t                   dmgType    = 0;
     float                     hitCh      = 1.f;
     float                     critCh     = 0.f;
 
