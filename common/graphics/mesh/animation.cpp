@@ -38,6 +38,7 @@ Animation::Animation(zenkit::ModelScript& p, std::string_view name, const bool i
     data.data->gfx = std::move(ani.sfx_ground);
     data.data->events = std::move(ani.events);
     data.data->mmStartAni = std::move(ani.morph);
+    data.data->tremors = std::move(ani.tremors);
 
     data.data->pfx.resize(ani.pfx.size() + ani.pfx_stop.size());
     for(size_t i=0; i<ani.pfx.size(); ++i) {
@@ -442,6 +443,12 @@ void Animation::Sequence::processEvents(uint64_t barrier, uint64_t sTime, uint64
     uint64_t fr = frameClamp(i.frame,d.firstFrame,d.numFrames,d.lastFrame);
     if((frameA<=fr && fr<frameB) ^ invert)
       ev.groundSounds++;
+    }
+
+  for(auto& i:d.tremors){
+    uint64_t fr = frameClamp(i.frame,d.firstFrame,d.numFrames,d.lastFrame);
+    if((frameA<=fr && fr<frameB) ^ invert)
+      ev.tremor.push_back(CameraTremor::event(i.field1,i.field2,i.field3,i.field4));
     }
 
   for(auto& i:d.mmStartAni){

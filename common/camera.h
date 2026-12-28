@@ -6,6 +6,8 @@
 
 #include <zenkit/addon/daedalus.hh>
 
+#include "utils/cameratremor.h"
+
 class World;
 class Npc;
 class DbgPainter;
@@ -117,7 +119,8 @@ class Camera final {
     Tempest::Matrix4x4 viewShadowVsmLwc(const Tempest::Vec3& ldir) const;
 
     ListenerPos        listenerPosition() const;
-    Tempest::Vec3      originLwc() const { return origin+shake; };
+    Tempest::Vec3      originLwc() const { return origin+shake+tremor.offset(); };
+    void               addTremor(const CameraTremor::Event& e, const Tempest::Vec3& at);
 
     float              zNear() const;
     float              zFar()  const;
@@ -148,6 +151,7 @@ class Camera final {
     Tempest::Vec3         veloTrans = {};
     float                 userRange  = 0;
     Tempest::Vec3         shake      = {};
+    CameraTremor          tremor;
 
     float                 targetVelo = 0;
 

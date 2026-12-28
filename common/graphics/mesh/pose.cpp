@@ -615,6 +615,7 @@ bool Pose::hasLayerEvents(const Pose::Layer& l) {
   return
       l.seq->data->events.size()>0 ||
       l.seq->data->mmStartAni.size()>0 ||
+      l.seq->data->tremors.size()>0 ||
       l.seq->data->gfx.size()>0;
   }
 

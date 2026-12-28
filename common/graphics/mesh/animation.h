@@ -6,6 +6,8 @@
 #include <Tempest/Vec>
 #include <memory>
 
+#include "utils/cameratremor.h"
+
 class Npc;
 class MdlVisual;
 class Interactive;
@@ -37,6 +39,7 @@ class Animation final {
       zenkit::MdsFightMode weaponCh = zenkit::MdsFightMode::INVALID;
       std::vector<EvTimed> timed;
       std::vector<EvMorph> morph;
+      std::vector<CameraTremor::Event> tremor;
       };
 
     struct MdsParticleEffect : zenkit::MdsParticleEffect {
@@ -64,6 +67,7 @@ class Animation final {
       std::vector<zenkit::MdsEventTag>            events;
 
       std::vector<zenkit::MdsMorphAnimation>      mmStartAni;
+      std::vector<zenkit::MdsCameraTremor>        tremors;
 
       std::vector<uint64_t>                       defHitEnd;   // hit-end time
       std::vector<uint64_t>                       defParFrame;

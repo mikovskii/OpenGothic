@@ -397,7 +397,7 @@ Matrix4x4 Camera::viewShadowVsm(const Tempest::Vec3& ldir) const {
   }
 
 Matrix4x4 Camera::viewShadowVsmLwc(const Tempest::Vec3& ldir) const {
-  return mkViewShadowVsm(inter.target-(origin+shake),ldir);
+  return mkViewShadowVsm(inter.target-originLwc(),ldir);
   }
 
 Matrix4x4 Camera::mkViewShadowVsm(const Vec3& cameraPos, const Vec3& ldir) const {
@@ -790,9 +790,15 @@ void Camera::followAng(float& ang, float dest, float speed, float dtF) {
   ang += shift;
   }
 
+void Camera::addTremor(const CameraTremor::Event& e, const Tempest::Vec3& at) {
+  tremor.add(e,(at-origin).quadLength());
+  }
+
 void Camera::tick(uint64_t dt) {
   if(Gothic::inst().isPause() || (camMarvinMod==M_Freeze && camMod!=Dialog))
     return;
+
+  tremor.tick(dt,[]() { return float(std::rand()%10001)/10000.f; });
 
   if(isCutscene()) {
     return; // handle pass thru water ?
@@ -1199,7 +1205,7 @@ Matrix4x4 Camera::viewProj() const {
   }
 
 Matrix4x4 Camera::view() const {
-  return mkView(origin+shake, angles);
+  return mkView(originLwc(), angles);
   }
 
 Matrix4x4 Camera::viewLwc() const {
