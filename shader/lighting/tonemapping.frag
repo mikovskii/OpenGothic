@@ -9,8 +9,6 @@
 #include "lighting/tonemapping.glsl"
 #include "lighting/purkinje_shift.glsl"
 
-#include "upscale/lanczos.glsl"
-
 layout(push_constant, std140) uniform PushConstant {
   VideoSettings settings;
   } push;
@@ -77,11 +75,7 @@ float luminance(vec3 rgb) {
 void main() {
   float exposure   = scene.exposure;
 
-#if defined(UPSCALE)
-  vec3  color      = lanczosUpscale(textureD, uv).rgb;
-#else
   vec3  color      = textureLod(textureD, uv, 0).rgb;
-#endif
 
   {
     // outColor = vec4(srgbEncode(color), 1);

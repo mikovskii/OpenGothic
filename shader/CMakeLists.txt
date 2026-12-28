@@ -255,7 +255,8 @@ add_shader(irradiance.comp           lighting/irradiance.comp)
 add_shader(sky_exposure.comp         lighting/sky_exposure.comp)
 
 add_shader(tonemapping.frag          lighting/tonemapping.frag)
-add_shader(tonemapping_up.frag       lighting/tonemapping.frag -DUPSCALE)
+add_shader(upscale.frag              upscale/upscale.frag)
+add_shader(upscale_lanczos.frag      upscale/upscale.frag -DLANCZOS)
 
 add_shader(water_reflection.mesh     water/water_reflection.mesh)
 add_shader(water_reflection.frag     water/water_reflection.frag)

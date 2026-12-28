@@ -57,7 +57,7 @@ if [[ "${1:-}" != --run ]]; then
       git -C lib/ZenKit apply "$patchFile"
     fi
   done
-  for patchFile in "$root"/patches/tempest-{profile,keys,gamepad,upload}.patch; do
+  for patchFile in "$root"/patches/tempest-{profile,keys,gamepad,upload,metalfx}.patch; do
     if ! git -C lib/Tempest apply --reverse --check "$patchFile" 2>/dev/null; then
       git -C lib/Tempest apply "$patchFile"
     fi

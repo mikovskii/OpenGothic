@@ -126,7 +126,9 @@ class Renderer final {
     void drawClouds       (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawSky          (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
     void drawAmbient      (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& view);
+    void drawImage        (Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview, bool aa);
     void drawTonemapping  (Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
+    void drawUpscale      (Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void drawCMAA2        (Tempest::Attachment& result, Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawReflections  (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
     void drawUnderwater   (Tempest::Encoder<Tempest::CommandBuffer>& cmd, const WorldView& wview);
@@ -171,6 +173,7 @@ class Renderer final {
       bool           wetSurfaces        = true;
       bool           groundFog          = true;
       bool           fireHalo           = true;
+      bool           metalFx            = true;
       bool           zFogRadial         = false;
 
       bool           zWaterAniEnabled   = true;
@@ -280,6 +283,11 @@ class Renderer final {
       Tempest::StorageBuffer    controlBuffer;
       Tempest::StorageBuffer    indirectBuffer;
       } cmaa2;
+
+    struct {
+      Tempest::Attachment       src; // image with tonemapping and antialiasing, internal resolution
+      Tempest::Attachment       dst; // same, resolution of the screen
+      } upscale;
 
     struct {
       Tempest::StorageImage     hiZ;

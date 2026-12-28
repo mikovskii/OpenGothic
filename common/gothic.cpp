@@ -242,6 +242,7 @@ Gothic::Gothic(GameModDescriptor desc) {
   defaults->set("VIDEO", "wetSurfaces",    1);
   defaults->set("VIDEO", "groundFog",      1);
   defaults->set("VIDEO", "fireHalo",       1);
+  defaults->set("VIDEO", "metalFx",        1); // upscaler for vidResIndex=1,2
   defaults->set("GAME",  "bloodDetail",    3);
   defaults->set("VIDEO", "rayTracing",     CommandLine::inst().isRayQuery() ? 1 : 0);
 

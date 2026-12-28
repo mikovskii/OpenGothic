@@ -1,0 +1,173 @@
+diff --git a/Engine/CMakeLists.txt b/Engine/CMakeLists.txt
+index 5b7f2e7..f6bd552 100644
+--- a/Engine/CMakeLists.txt
++++ b/Engine/CMakeLists.txt
+@@ -211,6 +211,7 @@ if(TEMPEST_BUILD_METAL)
+   add_definitions(-DTEMPEST_BUILD_METAL)
+   add_subdirectory("thirdparty/metal-cpp" EXCLUDE_FROM_ALL)
+   target_include_directories(${PROJECT_NAME} PRIVATE "thirdparty/metal-cpp")
++  target_link_libraries(${PROJECT_NAME} PRIVATE "-weak_framework MetalFX")
+ endif()
+ 
+ ### Wayland
+diff --git a/Engine/gapi/abstractgraphicsapi.h b/Engine/gapi/abstractgraphicsapi.h
+index efdbcca..4cf480c 100644
+--- a/Engine/gapi/abstractgraphicsapi.h
++++ b/Engine/gapi/abstractgraphicsapi.h
+@@ -569,6 +569,8 @@ namespace Tempest {
+ 
+         virtual void generateMipmap(Texture& image, uint32_t texWidth, uint32_t texHeight, uint32_t mipLevels) = 0;
+         virtual void copy(Buffer& dest, size_t offset, Texture& src, uint32_t width, uint32_t height, uint32_t mip) = 0;
++        // upscaler of the platform; false, if there is none
++        virtual bool upscale(Texture& /*dest*/, Texture& /*src*/) { return false; }
+ 
+         virtual bool isRecording() const = 0;
+         virtual void begin(Detail::SyncHint hint);
+diff --git a/Engine/gapi/metal/metal_cpp.mm b/Engine/gapi/metal/metal_cpp.mm
+index 7fa7137..1117ce5 100644
+--- a/Engine/gapi/metal/metal_cpp.mm
++++ b/Engine/gapi/metal/metal_cpp.mm
+@@ -1,6 +1,8 @@
+ #define NS_PRIVATE_IMPLEMENTATION
+ #define CA_PRIVATE_IMPLEMENTATION
+ #define MTL_PRIVATE_IMPLEMENTATION
++#define MTLFX_PRIVATE_IMPLEMENTATION
+ #include <Foundation/Foundation.hpp>
+ #include <Metal/Metal.hpp>
+ #include <QuartzCore/QuartzCore.hpp>
++#include <MetalFX/MetalFX.hpp>
+diff --git a/Engine/gapi/metal/mtcommandbuffer.cpp b/Engine/gapi/metal/mtcommandbuffer.cpp
+index eaa35d1..7c924c8 100644
+--- a/Engine/gapi/metal/mtcommandbuffer.cpp
++++ b/Engine/gapi/metal/mtcommandbuffer.cpp
+@@ -65,6 +65,7 @@ void MtCommandBuffer::end() {
+   }
+ 
+ void MtCommandBuffer::reset() {
++  usedScalers.clear();
+   auto pool = NsPtr<NS::AutoreleasePool>::init();
+   auto desc = NsPtr<MTL::CommandBufferDescriptor>::init();
+   desc->setRetainedReferences(false);
+@@ -794,4 +795,42 @@ void MtCommandBuffer::copy(AbstractGraphicsApi::Buffer& dest, size_t offset,
+                            offset, bpp*width,bpp*width*height);
+   }
+ 
++bool MtCommandBuffer::upscale(AbstractGraphicsApi::Texture& dest, AbstractGraphicsApi::Texture& src) {
++  auto& s = *reinterpret_cast<MtTexture&>(src) .impl;
++  auto& d = *reinterpret_cast<MtTexture&>(dest).impl;
++
++  auto pool = NsPtr<NS::AutoreleasePool>::init();
++  if(!MTLFX::SpatialScalerDescriptor::supportsDevice(device.impl.get()))
++    return false;
++
++  std::lock_guard<std::mutex> guard(device.scalerSync);
++  auto& fx = device.scaler;
++  if(fx==nullptr ||
++     fx->inputWidth() !=s.width() || fx->inputHeight() !=s.height() || fx->colorTextureFormat() !=s.pixelFormat() ||
++     fx->outputWidth()!=d.width() || fx->outputHeight()!=d.height() || fx->outputTextureFormat()!=d.pixelFormat()) {
++    auto desc = NsPtr<MTLFX::SpatialScalerDescriptor>::init();
++    desc->setInputWidth  (s.width());
++    desc->setInputHeight (s.height());
++    desc->setOutputWidth (d.width());
++    desc->setOutputHeight(d.height());
++    desc->setColorTextureFormat (s.pixelFormat());
++    desc->setOutputTextureFormat(d.pixelFormat());
++    desc->setColorProcessingMode(MTLFX::SpatialScalerColorProcessingModePerceptual);
++
++    fx = NsPtr<MTLFX::SpatialScaler>(desc->newSpatialScaler(device.impl.get()));
++    if(fx==nullptr)
++      return false;
++    }
++  if((s.usage() & fx->colorTextureUsage())!=fx->colorTextureUsage() || (d.usage() & fx->outputTextureUsage())!=fx->outputTextureUsage())
++    return false;
++
++  setEncoder(E_None,nullptr);
++  fx->setColorTexture (&s);
++  fx->setOutputTexture(&d);
++  fx->encodeToCommandBuffer(impl.get());
++  if(usedScalers.empty() || usedScalers.back().get()!=fx.get())
++    usedScalers.emplace_back(NsPtr<MTLFX::SpatialScaler>::retain(fx.get()));
++  return true;
++  }
++
+ #endif
+diff --git a/Engine/gapi/metal/mtcommandbuffer.h b/Engine/gapi/metal/mtcommandbuffer.h
+index 0d49c76..a48fac4 100644
+--- a/Engine/gapi/metal/mtcommandbuffer.h
++++ b/Engine/gapi/metal/mtcommandbuffer.h
+@@ -2,6 +2,7 @@
+ 
+ #include <Tempest/AbstractGraphicsApi>
+ #include <Metal/Metal.hpp>
++#include <MetalFX/MetalFX.hpp>
+ 
+ #include "gapi/shaderreflection.h"
+ #include "mtfbolayout.h"
+@@ -66,6 +67,7 @@ class MtCommandBuffer : public AbstractGraphicsApi::CommandBuffer {
+     void generateMipmap(AbstractGraphicsApi::Texture& image, uint32_t texWidth, uint32_t texHeight, uint32_t mipLevels) override;
+     void copy          (AbstractGraphicsApi::Buffer& dst, size_t offset,
+                         AbstractGraphicsApi::Texture& src, uint32_t width, uint32_t height, uint32_t mip) override;
++    bool upscale       (AbstractGraphicsApi::Texture& dst, AbstractGraphicsApi::Texture& src) override;
+ 
+   private:
+     enum EncType:uint8_t {
+@@ -113,6 +115,7 @@ class MtCommandBuffer : public AbstractGraphicsApi::CommandBuffer {
+     NsPtr<MTL::BlitCommandEncoder>    encBlit;
+ 
+     std::vector<const void*>          usedResources;
++    std::vector<NsPtr<MTLFX::SpatialScaler>> usedScalers; // command buffer has no references on its own
+ 
+     MtFboLayout                       curFbo;
+     Push                              pushData;
+diff --git a/Engine/gapi/metal/mtdevice.h b/Engine/gapi/metal/mtdevice.h
+index 44f385a..484ec53 100644
+--- a/Engine/gapi/metal/mtdevice.h
++++ b/Engine/gapi/metal/mtdevice.h
+@@ -6,6 +6,7 @@
+ #include <Tempest/Except>
+ 
+ #include <Metal/Metal.hpp>
++#include <MetalFX/MetalFX.hpp>
+ #include <Foundation/Foundation.hpp>
+ 
+ #include "gapi/shaderreflection.h"
+@@ -308,6 +309,9 @@ class MtDevice : public AbstractGraphicsApi::Device {
+     MtSamplerCache             samplers;
+     bool                       validation = false;
+ 
++    std::mutex                    scalerSync;
++    NsPtr<MTLFX::SpatialScaler>   scaler; // last used
++
+     static void deductProps(AbstractGraphicsApi::Props& prop, MTL::Device& dev);
+   };
+ 
+diff --git a/Engine/graphics/encoder.cpp b/Engine/graphics/encoder.cpp
+index a7f5a06..ff0cee8 100644
+--- a/Engine/graphics/encoder.cpp
++++ b/Engine/graphics/encoder.cpp
+@@ -315,3 +315,11 @@ void Encoder<CommandBuffer>::generateMipmaps(Attachment& img) {
+   uint32_t w   = tex.w(), h = tex.h();
+   impl->generateMipmap(*tex.impl.handler,w,h,tex.mipCount());
+   }
++
++bool Encoder<CommandBuffer>::upscale(const Attachment& src, Attachment& dest) {
++  if(state.stage==Rendering)
++    setFramebuffer({});
++  auto& s = *textureCast<const Texture2d&>(src).impl.handler;
++  auto& d = *textureCast<Texture2d&>(dest).impl.handler;
++  return impl->upscale(d,s);
++  }
+diff --git a/Engine/graphics/encoder.h b/Engine/graphics/encoder.h
+index 457666d..3e0ffef 100644
+--- a/Engine/graphics/encoder.h
++++ b/Engine/graphics/encoder.h
+@@ -119,6 +119,9 @@ class Encoder<Tempest::CommandBuffer> {
+ 
+     void generateMipmaps(Attachment& tex);
+ 
++    /// spatial upscaling of an image with gamma applied; false, if platform has no upscaler - dest is not changed then
++    bool upscale(const Attachment& src, Attachment& dest);
++
+   private:
+     explicit Encoder(CommandBuffer* ow);
+ 

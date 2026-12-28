@@ -148,7 +148,8 @@ void Renderer::setupSettings() {
   if(CommandLine::inst().hasAaArg())
     settings.aaPreset = AaPreset(CommandLine::inst().aaPreset()); else
     settings.aaPreset = Gothic::settingsGetI("VIDEO","antiAliasing")!=0 ? AaPreset::ULTRA : AaPreset::OFF;
-  settings.aaEnabled   = settings.aaPreset!=AaPreset::OFF && settings.vidResIndex==0;
+  settings.aaEnabled   = settings.aaPreset!=AaPreset::OFF;
+  settings.metalFx     = Gothic::settingsGetI("VIDEO","metalFx")!=0;
 
   switch(settings.shadowMethod) {
     case ShadowMethod::None:
@@ -711,8 +712,7 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
 
   if(settings.pathTraceEnabled) {
     drawPathtrace(cmd, wview, fId);
-    cmd.setDebugMarker("Tonemapping");
-    drawTonemapping(result, cmd, wview);
+    drawImage(result, cmd, wview, false);
     wview.postFrameupdate();
     return;
     }
@@ -802,19 +802,30 @@ void Renderer::draw(Attachment& result, Encoder<CommandBuffer>& cmd, uint8_t fId
     drawFireHalo(cmd, wview);
     }
 
-  if(settings.aaEnabled) {
-    cmd.setDebugMarker("CMAA2 & Tonemapping");
-    drawCMAA2(result, cmd, wview);
-    } else {
-    cmd.setDebugMarker("Tonemapping");
-    drawTonemapping(result, cmd, wview);
-    }
+  drawImage(result, cmd, wview, settings.aaEnabled);
 
   drawDbgCounters(cmd);
   //drawRayQueryDbg(cmd, wview);
   //drawHashDbg(result, cmd, wview);
 
   wview.postFrameupdate();
+  }
+
+void Renderer::drawImage(Attachment& result, Encoder<CommandBuffer>& cmd, const WorldView& wview, bool aa) {
+  const bool upscaling = sceneLinear.size()!=result.size();
+  auto&      image     = upscaling ? usesAttachment(upscale.src, TextureFormat::RGBA8, sceneLinear.size()) : result;
+  if(aa) {
+    cmd.setDebugMarker("CMAA2 & Tonemapping");
+    drawCMAA2(image, cmd, wview);
+    } else {
+    cmd.setDebugMarker("Tonemapping");
+    drawTonemapping(image, cmd, wview);
+    }
+
+  if(upscaling) {
+    cmd.setDebugMarker("Upscale");
+    drawUpscale(result, cmd);
+    }
   }
 
 void Renderer::drawTonemapping(Attachment& result, Encoder<CommandBuffer>& cmd, const WorldView& wview) {
@@ -834,16 +845,28 @@ void Renderer::drawTonemapping(Attachment& result, Encoder<CommandBuffer>& cmd, 
   if(mul>0)
     p.mul = mul;
 
-  auto& pso = (settings.vidResIndex==0) ? shaders.tonemapping : shaders.tonemappingUpscale;
   cmd.setFramebuffer({ {result, Tempest::Discard, Tempest::Preserve} });
   cmd.setBinding(0, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
-  // This Lanczos implementation pairs adjacent weights using bilinear sampling.
-  // Keep nearest sampling at native resolution.
-  const auto sampler = settings.vidResIndex==0 ? Sampler::nearest(ClampMode::ClampToEdge) :
-                                               Sampler::bilinear(ClampMode::ClampToEdge);
-  cmd.setBinding(1, sceneLinear, sampler);
+  cmd.setBinding(1, sceneLinear, Sampler::nearest(ClampMode::ClampToEdge));
   cmd.setPushData(p);
-  cmd.setPipeline(pso);
+  cmd.setPipeline(shaders.tonemapping);
+  cmd.draw(nullptr, 0, 3);
+  }
+
+void Renderer::drawUpscale(Attachment& result, Encoder<CommandBuffer>& cmd) {
+  if(settings.metalFx && cmd.upscale(upscale.src, usesAttachment(upscale.dst, TextureFormat::RGBA8, result.size()))) {
+    cmd.setFramebuffer({ {result, Tempest::Discard, Tempest::Preserve} });
+    cmd.setBinding(0, upscale.src, Sampler::bilinear(ClampMode::ClampToEdge));
+    cmd.setBinding(1, upscale.dst, Sampler::nearest(ClampMode::ClampToEdge));
+    cmd.setPipeline(shaders.upscale);
+    cmd.draw(nullptr, 0, 3);
+    return;
+    }
+
+  cmd.setFramebuffer({ {result, Tempest::Discard, Tempest::Preserve} });
+  // This Lanczos implementation pairs adjacent weights using bilinear sampling.
+  cmd.setBinding(0, upscale.src, Sampler::bilinear(ClampMode::ClampToEdge));
+  cmd.setPipeline(shaders.upscaleLanczos);
   cmd.draw(nullptr, 0, 3);
   }
 
@@ -889,12 +912,11 @@ void Renderer::drawCMAA2(Tempest::Attachment& result, Tempest::Encoder<Tempest::
   if(mul>0)
     p.mul = mul;
 
-  auto& psoTone = (settings.vidResIndex==0) ? shaders.tonemapping : shaders.tonemappingUpscale;
   cmd.setFramebuffer({{result, Tempest::Discard, Tempest::Preserve}});
   cmd.setBinding(0, wview.sceneGlobals().uboGlobal[SceneGlobals::V_Main]);
   cmd.setBinding(1, sceneLinear, Sampler::nearest());
   cmd.setPushData(&p, sizeof(p));
-  cmd.setPipeline(psoTone);
+  cmd.setPipeline(shaders.tonemapping);
   cmd.draw(nullptr, 0, 3);
 
   cmd.setBinding(0, sceneLinear);
